@@ -78,4 +78,12 @@ Controller human_controller(void);
 
 Controller ai_controller(void);
 
+/*
+    The AI's score for `player` in this state (higher is
+    better). Exposed for tests and tuning.
+*/
+double ai_evaluate(
+    const GameState *game,
+    int player);
+
 #endif

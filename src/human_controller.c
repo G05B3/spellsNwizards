@@ -146,6 +146,8 @@ static int human_choose_card_to_cast(
 
     (void)self;
 
+    flush_pending_input();
+
     for (int i = 0; i < MAX_HAND_SIZE; i++)
     {
         if (p->hand[i] == NULL)
@@ -195,6 +197,8 @@ static int human_choose_attack(
     int target_option_count;
 
     (void)self;
+
+    flush_pending_input();
 
     /*
         1. Attacker.
@@ -288,6 +292,8 @@ static int human_choose_target(
     int selected;
 
     (void)self;
+
+    flush_pending_input();
 
     if (count > MAX_TARGETS)
         count = MAX_TARGETS;

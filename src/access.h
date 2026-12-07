@@ -116,6 +116,26 @@ void show_cursor(void);
 
 
 /*=========================================================
+    Keyboard Input
+=========================================================*/
+
+/*
+    Turn off echo and line buffering for the whole game, so
+    keys pressed while the opponent plays are not printed
+    over the board. Call end_game_input() before exiting.
+*/
+void begin_game_input(void);
+
+void end_game_input(void);
+
+/*
+    Discard keys that were pressed before now (e.g. while
+    the AI was playing), so they don't count as choices.
+*/
+void flush_pending_input(void);
+
+
+/*=========================================================
     Colors
 =========================================================*/
 

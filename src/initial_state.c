@@ -19,6 +19,7 @@
 int main(void)
 {
     Deck selected_deck;
+    Deck ai_deck;
 
     /*
         Seed random number generator.
@@ -31,7 +32,7 @@ int main(void)
     CardDatabase cards;
     DeckDatabase decks;
     GameState game;
-    init_game_state_with_players(&game, "Coninhas", "Coninhas2");
+    init_game_state_with_players(&game, "Coninhas", "AI");
 
     int selected;
 
@@ -107,9 +108,13 @@ int main(void)
 
     selected_deck = decks.decks[selected];
 
+    /*
+        The AI plays a random deck.
+    */
+    ai_deck = decks.decks[rand() % decks.deck_count];
+
     /*-----------------------------------------------------
         Players: human (bottom) vs AI (top).
-        For now both use the selected deck.
     -----------------------------------------------------*/
 
     game.card_db = &cards;
@@ -117,13 +122,14 @@ int main(void)
     game.controllers[PLAYER_TWO] = &ai;
 
     add_deck_to_player(&game.players[PLAYER_ONE], &selected_deck);
-    add_deck_to_player(&game.players[PLAYER_TWO], &selected_deck);
+    add_deck_to_player(&game.players[PLAYER_TWO], &ai_deck);
 
     shuffle_deck(&game.players[PLAYER_ONE].deck);
     shuffle_deck(&game.players[PLAYER_TWO].deck);
 
     renderer_attach(&game, PLAYER_ONE);
 
+    begin_game_input();
     hide_cursor();
     render_full(&game);
 
@@ -132,8 +138,10 @@ int main(void)
     /*
         Leave the result on screen until a key is pressed.
     */
+    flush_pending_input();
     getchar();
 
+    end_game_input();
     show_cursor();
     reset_color();
     gotoxy(1, terminal_height);

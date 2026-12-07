@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include <sys/ioctl.h>
+#include <termios.h>
 #include <unistd.h>
 
 
@@ -377,4 +378,47 @@ void draw7(
     printf("%s", s7);
 
     reset_color();
+}
+
+/*=========================================================
+    Keyboard Input
+=========================================================*/
+
+static struct termios saved_termios;
+static int game_input_active = 0;
+
+
+void begin_game_input(void)
+{
+    struct termios raw;
+
+    if (game_input_active)
+        return;
+
+    if (tcgetattr(STDIN_FILENO, &saved_termios) != 0)
+        return;
+
+    raw = saved_termios;
+    raw.c_lflag &= ~(ICANON | ECHO);
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw);
+
+    game_input_active = 1;
+}
+
+
+void end_game_input(void)
+{
+    if (!game_input_active)
+        return;
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &saved_termios);
+
+    game_input_active = 0;
+}
+
+
+void flush_pending_input(void)
+{
+    tcflush(STDIN_FILENO, TCIFLUSH);
 }

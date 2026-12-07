@@ -324,9 +324,9 @@ static void on_event(
 
     case EV_GAME_OVER:
         if (event->player < 0)
-            write_event("GAME OVER - It's a draw!");
+            write_event("GAME OVER - It's a draw! (press any key)");
         else
-            log_line("GAME OVER - %s wins!",
+            log_line("GAME OVER - %s wins! (press any key)",
                      player_name(game, event->player), NULL, 0);
 
         pause_ms(RENDER_EVENT_DELAY_MS * 2);

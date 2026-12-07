@@ -23,7 +23,7 @@ All binaries are built at the repo root by the Makefile (`make` builds all; `mak
 | `deck_builder` | `./deck_builder <deck.txt>` | `deck_builder.c` | Converts a text deck list (see `test_deck.txt`: `name:`, `front_card:`, then `Nx Card Name` lines) into a JSON deck |
 | `board_viewer` | `./board_viewer` | `board_viewer.c` | Renders the empty board |
 | `deckui` | `./deckui` | `deck_ui.c` | Interactive deck selection screen |
-| `initialstate` | `./initialstate` | `initial_state.c` | The game: pick a deck, play human (bottom) vs AI (top), both using that deck |
+| `initialstate` | `./initialstate` | `initial_state.c` | The game: pick a deck, play human (bottom) vs AI (top, random deck) until someone wins |
 | `test` | `make test` | `tests/test_rules.c` | Headless rule tests (no renderer). One binary: to run a single test, comment out the other `run(...)` lines in `main()` |
 
 Every `src/*.c` file without a `main()` is shared (`LIB_SRC`) and linked into each program and the tests automatically. **A new file containing `main()` must be added to `ENTRY_SRC`** in the Makefile. `carddb` and `deck_builder` link only the card loader.
@@ -67,7 +67,11 @@ Modules:
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`** (AI is a stub until Phase 3), **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
 
-Not built yet: card effects (`on_cast` / `on_death` are parsed integers with no code behind them), statuses (parsed, no rules), the real AI (`ai_controller.c` casts its most expensive card and never attacks).
+**AI (`ai_controller.c`)**: for each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI.
+
+**Terminal input**: `initial_state.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
+
+Not built yet: card effects (`on_cast` / `on_death` are parsed integers with no code behind them) and statuses (parsed, no rules).
 
 Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
 
@@ -80,7 +84,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 
 ## Game rules
 
-**Start**: 20 HP, 1 mana, 5-card opening hand (`player.h`).
+**Start**: 20 HP, 1 mana, 5-card opening hand (`player.h`). Player one goes first. No player HP cap. No summoning sickness (a creature can attack the turn it is cast).
 
 **Turn**: Draw step (+1 mana, except on a player's first turn; only environments change income; draw 1) → Main 1 → Attack → Main 2. A **round** = one player's turn followed by the opponent's. At the start of your turn your creatures' attacks reset (Multiple Attacks X = X attacks per round, on your turn).
 

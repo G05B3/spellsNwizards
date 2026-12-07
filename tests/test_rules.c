@@ -13,6 +13,7 @@
 
 #include "rules.h"
 #include "turn.h"
+#include "controller.h"
 
 static CardDatabase db;
 static GameState game;
@@ -656,6 +657,152 @@ static void test_game_over_draw(void)
 
 
 /*=========================================================
+    AI (Phase 3)
+=========================================================*/
+
+static Controller ai;
+
+static void test_ai_takes_good_attack(void)
+{
+    SlotRef from;
+    Target to;
+
+    reset("Warrior");
+    ai = ai_controller();
+    put(1, 1, "Big Goblin");                 /* AI: 4/7 */
+    put(0, 1, "Warrior");
+    put(0, 2, "Soldier");                    /* guardian 1/1 */
+
+    CHECK(ai.choose_attack(&ai, &game, 1, &from, &to) == 1);
+    CHECK(from.side == 1 && from.slot == 1);
+    CHECK(to.kind == TARGET_CREATURE && to.side == 0 && to.slot == 2);
+}
+
+static void test_ai_avoids_bad_attack(void)
+{
+    SlotRef from;
+    Target to;
+
+    reset("Warrior");
+    ai = ai_controller();
+    put(1, 1, "Goblin");                     /* 1/1 would die for 1 damage */
+    put(0, 1, "Warrior");                    /* 2/3 */
+
+    CHECK(ai.choose_attack(&ai, &game, 1, &from, &to) == CHOICE_PASS);
+}
+
+static void test_ai_attacks_face(void)
+{
+    SlotRef from;
+    Target to;
+
+    reset("Warrior");
+    ai = ai_controller();
+    put(1, 1, "Goblin");
+
+    CHECK(ai.choose_attack(&ai, &game, 1, &from, &to) == 1);
+    CHECK(to.kind == TARGET_PLAYER && to.side == 0);
+}
+
+static void test_ai_heals(void)
+{
+    SlotRef from;
+    Target to;
+
+    reset("Warrior");
+    ai = ai_controller();
+    put(1, 1, "White Mage");
+    put(1, 2, "Warrior");
+    put(0, 1, "Skeleton");                   /* nothing worth attacking */
+    at(1, 2)->hp = 1;
+
+    CHECK(ai.choose_attack(&ai, &game, 1, &from, &to) == 1);
+    CHECK(from.slot == 1 && to.kind == TARGET_CREATURE && to.side == 1 && to.slot == 2);
+}
+
+static void test_ai_casting(void)
+{
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[1].mana = 3;
+    game.players[1].hand[0] = card("Lightning Bolt");   /* no effect yet */
+    game.players[1].hand[1] = card("Goblin");
+    game.players[1].hand[2] = card("Warrior");
+
+    CHECK(ai.choose_card_to_cast(&ai, &game, 1) == 2);  /* best creature */
+
+    game.players[1].hand[1] = NULL;
+    game.players[1].hand[2] = NULL;
+
+    CHECK(ai.choose_card_to_cast(&ai, &game, 1) == CHOICE_PASS);
+    CHECK(recorded_count == 0);                         /* simulations emit nothing */
+}
+
+/*
+    Two AIs play complete games with every deck in decks/.
+    Checks that games end, and that the AI never tries an
+    illegal action.
+*/
+static void test_ai_vs_ai_games(void)
+{
+    static DeckDatabase decks;
+    Controller a = ai_controller();
+    Controller b = ai_controller();
+    int finished = 0;
+    int games = 0;
+    int total_rounds = 0;
+    int hp_wins = 0;
+
+    CHECK(load_decks(&decks, &db, "decks"));
+
+    for (int d1 = 0; d1 < decks.deck_count; d1++)
+    {
+        for (int d2 = 0; d2 < decks.deck_count; d2++)
+        {
+            int turns = 0;
+
+            init_game_state_with_players(&game, "A", "B");
+            game.card_db = &db;
+            game.controllers[0] = &a;
+            game.controllers[1] = &b;
+
+            add_deck_to_player(&game.players[0], &decks.decks[d1]);
+            add_deck_to_player(&game.players[1], &decks.decks[d2]);
+            shuffle_deck(&game.players[0].deck);
+            shuffle_deck(&game.players[1].deck);
+
+            recorded_count = 0;
+            add_event_listener(&game, record_event, NULL);
+
+            start_game(&game, PLAYER_ONE);
+
+            while (!game.game_over && turns < 400)
+            {
+                play_turn(&game);
+                turns++;
+            }
+
+            games++;
+            finished += game.game_over;
+            total_rounds += game.round;
+
+            if (game.game_over && game.winner >= 0 &&
+                game.players[1 - game.winner].hp <= 0)
+            {
+                hp_wins++;
+            }
+
+            CHECK(count_events(EV_ACTION_FAILED) == 0);
+        }
+    }
+
+    printf("  %d/%d AI games finished, %d won by HP, %.1f rounds on average\n",
+           finished, games, hp_wins,
+           games > 0 ? (double)total_rounds / games : 0.0);
+    CHECK(finished == games);
+}
+
+/*=========================================================
     Main
 =========================================================*/
 
@@ -698,6 +845,12 @@ int main(void)
     run("game over: HP", test_game_over_hp);
     run("game over: deck out", test_game_over_deck_out);
     run("game over: draw", test_game_over_draw);
+    run("ai: takes a good attack", test_ai_takes_good_attack);
+    run("ai: avoids a bad attack", test_ai_avoids_bad_attack);
+    run("ai: attacks the player on an empty board", test_ai_attacks_face);
+    run("ai: heals a damaged ally", test_ai_heals);
+    run("ai: casting", test_ai_casting);
+    run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);
 

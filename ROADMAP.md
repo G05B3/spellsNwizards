@@ -16,6 +16,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 - [x] Board layout (2×[artifact + 4 creatures], hand, 3 stack slots, environment slot, event log, player info)
 - [x] `Player` (deck, hand, drawing), shuffling
 - [x] `CardInstance` runtime state, graveyard
+- [x] `cast_card` (mana check, creature/artifact/environment placement, environment overwrite), `main_phase` loop
 - [~] `attack()` creature vs creature: first strike, attack immunity, vampirism
 
 ---
@@ -65,14 +66,19 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] Prompts and log say whose turn and which phase it is.
 - [ ] Proper end screen (currently a message in the event log, then any key exits).
 
-## Phase 3 — Simple AI → **first playable milestone**
+## Phase 3 — Simple AI → **first playable milestone** ✅
 
-- [ ] `ai_controller` v1, greedy:
-  - Cast the most expensive affordable cards.
-  - Take attacks that kill without dying (respecting first strike and immunities), then attack face if possible.
-  - Healers target the most damaged ally.
-- [ ] Opponent deck choice, a game loop that alternates human and AI, readable pacing.
-- [ ] Starter content for the milestone: Humans and Goblins with no on-cast effects are enough (Warrior, Blue/White Mage, Soldier, Knight, Archer, Thief\*, Goblin, Goblin Shaman\*, Hobgoblin, Big Goblin, Spear Goblin, Mana Hoarder). \*Poison works fully from Phase 4.
+`./initialstate` is a complete game: pick your deck, the AI gets a random one, play until someone wins.
+
+- [x] `ai_controller` v1 (`ai_controller.c`): **one-move lookahead by simulation**. Every legal cast / attack is played on a copy of the GameState with no listeners, scored with `ai_evaluate()`, and the best move is taken if it gains at least `AI_MIN_GAIN`.
+  - The evaluation is the AI's side minus 1.2 × the enemy's side: player HP, mana, and creature value (ATK, HP, abilities, stored mana). The 1.2 "aggression" makes it accept even trades instead of stalling.
+  - Because moves go through the real rules, statuses and effects will be valued automatically once their *results* are scored (e.g. add status counters to `creature_value` in Phase 4).
+  - It doesn't cast spells / environments / artifacts yet: they have no effects, so simulating them shows only lost mana.
+- [x] Opponent gets a random deck; human picks theirs.
+- [x] Pacing: renderer pauses on important events; the opponent's phases are announced.
+- [x] Input: echo is off for the whole game (`begin_game_input`), and keys pressed while it wasn't your turn are discarded (`flush_pending_input`).
+- [x] Tests: AI decisions (good/bad attacks, face, healing, casting) and AI-vs-AI games over every deck pairing. They all finish, won by HP, in ~14 rounds with no illegal actions.
+- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; choose effect targets by simulation (Phase 5); respond on the stack (Phase 7).
 
 ## Phase 4 — Status system
 
@@ -201,14 +207,14 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 
 Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), direct attacks only on an empty board, stacking, freeze/parry/invincibility, deck-out, stack depth, artifacts. Answers are recorded in CLAUDE.md "Game rules".
 
-1. **Who goes first**, and does the first player get any compensation? *(Currently: player one always starts; nobody gets +1 mana or a draw on their very first turn, since the hand is full anyway.)*
-2. **Summoning sickness**: can a creature attack on the turn it is cast? *(Currently: yes, as in the old game.)*
+1. *(answered: player one starts; no +1 mana on a player's first turn)*
+2. *(answered: no summoning sickness)*
 3. **Mana cap**: is there a maximum? *(Currently: none.)*
 4. **Void damage** (Ancient Dragon, Grand Wizard): what makes it special? Ignores immunities? Nothing is immune to it?
 5. **Reach** (Arachna): what does it do?
 6. **Races**: is Imp the same as Demon?
-7. **Berserk**: +X per **kill** or per attack? *(Currently: per kill.)*
+7. *(answered: Berserk is +X per kill)*
 8. **Regeneration**: is +1 HP a heal (capped at max HP) or gain HP (raises max)? Ancient Treant ("also get HP +1") suggests heal.
 9. **Artifact Usage**: "6 turns" counts down each of the owner's turns, and a plain "8" (Ballista) counts activations — right?
 10. **Triggered effects and the stack**: on-enter/on-death effects resolve immediately and can't be responded to — right?
-11. **Player HP cap**: can healing take a player above 20 HP? *(Currently: no cap.)*
+11. *(answered: no player HP cap)*
