@@ -1,4 +1,5 @@
 #include "turn.h"
+#include "status.h"
 
 
 const char *phase_name(
@@ -80,13 +81,20 @@ void begin_turn(
     emit_event(game, &event);
 
     /*
+        Statuses: Decay (every creature), then the current
+        player's Poison / Burn / Regeneration, and their
+        Invincibility / Parry counting down.
+    */
+    tick_statuses_turn_start(game, player);
+
+    check_deaths(game);
+
+    /*
         The player's creatures can attack again: Multiple
         Attacks X = X attacks per round, on their own turn.
 
         Mana Generation stores mana for each of the owner's
         turns.
-
-        Phase 4: status ticks happen here.
     */
     for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
     {
@@ -136,10 +144,13 @@ void end_turn(
     if (game == NULL)
         return;
 
-    /*
-        Phase 4: end-of-turn effects.
-    */
     set_phase(game, PHASE_END);
+
+    /*
+        Freeze / Flinch count down at the end of their
+        controller's turn.
+    */
+    tick_statuses_turn_end(game, game->current_player);
 
     check_deaths(game);
     check_game_over(game);

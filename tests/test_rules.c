@@ -14,6 +14,7 @@
 #include "rules.h"
 #include "turn.h"
 #include "controller.h"
+#include "status.h"
 
 static CardDatabase db;
 static GameState game;
@@ -803,6 +804,310 @@ static void test_ai_vs_ai_games(void)
 }
 
 /*=========================================================
+    Statuses (Phase 4)
+=========================================================*/
+
+static SlotRef NOBODY = { -1, NO_SLOT };
+
+static int st(
+    int side,
+    int slot,
+    StatusEffect status)
+{
+    return at(side, slot)->current_status[status];
+}
+
+/*
+    A test-only copy of a card, so on-hit statuses can be
+    set without touching the database.
+*/
+static Card custom;
+
+static void put_custom(
+    int side,
+    int slot,
+    const char *base)
+{
+    custom = *card(base);
+    init_card_instance(at(side, slot), &custom, side);
+}
+
+static void test_poison_ticks(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Warrior");                    /* 2/3 */
+
+    CHECK(apply_status(&game, ref(0, 1), STATUS_POISON, 2, NOBODY) == 2);
+    CHECK(apply_status(&game, ref(0, 1), STATUS_POISON, 1, NOBODY) == 1);   /* stacks */
+    CHECK(st(0, 1, STATUS_POISON) == 3);
+
+    begin_turn(&game);                       /* P1's turn: tick */
+    CHECK(at(0, 1)->atk == 1 && at(0, 1)->hp == 2);
+    CHECK(st(0, 1, STATUS_POISON) == 2);
+
+    next_turn();                             /* P2's turn: no tick for P1's creature */
+    CHECK(at(0, 1)->hp == 2);
+
+    next_turn();
+    CHECK(at(0, 1)->atk == 0 && at(0, 1)->hp == 1);
+
+    next_turn();
+    next_turn();                             /* 3rd tick: ATK stays 0, dies */
+    CHECK(!at(0, 1)->active);
+    CHECK(last_fallen_creature(&game.board)->instance.last_damage.status == STATUS_POISON);
+}
+
+static void test_burn_and_regeneration(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Big Goblin");                 /* 4/7 */
+    put(0, 2, "Warrior");
+    at(0, 2)->hp = 1;
+
+    apply_status(&game, ref(0, 1), STATUS_BURN, 2, NOBODY);
+    apply_status(&game, ref(0, 2), STATUS_REGENERATION, 5, NOBODY);
+
+    begin_turn(&game);
+    CHECK(at(0, 1)->hp == 6 && at(0, 1)->atk == 4);
+    CHECK(at(0, 2)->hp == 2);
+
+    next_turn();
+    next_turn();
+    next_turn();
+    next_turn();                             /* 3 P1 turns: burn ran out */
+    CHECK(at(0, 1)->hp == 5);
+    CHECK(st(0, 1, STATUS_BURN) == 0);
+    CHECK(at(0, 2)->hp == 3);                /* regeneration is a heal: capped */
+}
+
+static void test_status_immunity(void)
+{
+    reset("Warrior");
+    put(0, 1, "Flaming Dragon");             /* immune to burn */
+
+    CHECK(apply_status(&game, ref(0, 1), STATUS_BURN, 3, NOBODY) == 0);
+    CHECK(st(0, 1, STATUS_BURN) == 0);
+    CHECK(count_events(EV_STATUS_RESISTED) == 1);
+}
+
+static void test_burn_thaws_freeze(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+
+    apply_status(&game, ref(1, 1), STATUS_FREEZE, 2, NOBODY);
+    apply_status(&game, ref(1, 1), STATUS_BURN, 1, NOBODY);
+    CHECK(st(1, 1, STATUS_FREEZE) == 0);
+
+    /*
+        A hit that inflicts both: thawed straight away.
+    */
+    put_custom(0, 2, "Warrior");
+    custom.inflicts[STATUS_FREEZE] = 2;
+    custom.inflicts[STATUS_BURN] = 1;
+    put(1, 2, "Big Goblin");
+
+    attack(&game, ref(0, 2), creature_target(1, 2));
+    CHECK(st(1, 2, STATUS_FREEZE) == 0);
+    CHECK(st(1, 2, STATUS_BURN) == 1);
+}
+
+static void test_freeze_and_flinch(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(0, 2, "Warrior");
+    put(1, 1, "Warrior");
+
+    apply_status(&game, ref(0, 1), STATUS_FREEZE, 1, NOBODY);
+    apply_status(&game, ref(0, 2), STATUS_FLINCH, 1, NOBODY);
+
+    CHECK(can_attack(&game, ref(0, 1)) == ACTION_CANNOT_ATTACK);
+    CHECK(can_attack(&game, ref(0, 2)) == ACTION_CANNOT_ATTACK);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_CANNOT_ATTACK);
+
+    /*
+        Enemy attacks them: the frozen one can't counter,
+        the flinched one can.
+    */
+    CHECK(attack(&game, ref(1, 1), creature_target(0, 1)) == ACTION_OK);
+    CHECK(at(1, 1)->hp == 3);
+
+    at(1, 1)->attacks_remaining = 1;
+    CHECK(attack(&game, ref(1, 1), creature_target(0, 2)) == ACTION_OK);
+    CHECK(at(1, 1)->hp == 1);
+}
+
+static void test_freeze_timing(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+
+    begin_turn(&game);                       /* P1 freezes P2's creature */
+    apply_status(&game, ref(1, 1), STATUS_FREEZE, 1, NOBODY);
+
+    next_turn();                             /* P2: still frozen, can't attack */
+    CHECK(can_attack(&game, ref(1, 1)) == ACTION_CANNOT_ATTACK);
+
+    next_turn();                             /* end of P2's turn: thawed */
+    CHECK(st(1, 1, STATUS_FREEZE) == 0);
+}
+
+static void test_invincibility(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Big Goblin");
+
+    begin_turn(&game);                       /* P1 makes its creature invincible */
+    apply_status(&game, ref(0, 1), STATUS_INVINCIBILITY, 1, NOBODY);
+    apply_status(&game, ref(0, 1), STATUS_BURN, 1, NOBODY);
+
+    next_turn();                             /* P2's turn: still protected */
+    CHECK(st(0, 1, STATUS_INVINCIBILITY) == 1);
+
+    attack(&game, ref(1, 1), creature_target(0, 1));
+    CHECK(at(0, 1)->hp == 3);                /* no damage */
+    CHECK(at(1, 1)->hp == 5);                /* but it still deals damage */
+
+    CHECK(destroy_card(&game, ref(0, 1)) == 0);
+
+    next_turn();                             /* P1: invincibility ends, then burn hits */
+    CHECK(st(0, 1, STATUS_INVINCIBILITY) == 0);
+
+    CHECK(annihilate_card(&game, ref(0, 1)) == 1);
+}
+
+static void test_invincible_status_damage(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Warrior");
+    apply_status(&game, ref(0, 1), STATUS_INVINCIBILITY, 2, NOBODY);
+    apply_status(&game, ref(0, 1), STATUS_DECAY, 1, NOBODY);
+
+    begin_turn(&game);                       /* decay prevented */
+    CHECK(at(0, 1)->hp == 3);
+}
+
+static void test_parry(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");                    /* 2/3 */
+    put(1, 1, "Warrior");
+    apply_status(&game, ref(1, 1), STATUS_PARRY, 1, NOBODY);
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(at(1, 1)->hp == 3);                /* parried */
+    CHECK(at(0, 1)->hp == -1 || !at(0, 1)->active);  /* 2 reflected + 2 counter */
+    CHECK(count_events(EV_PARRIED) == 1);
+}
+
+static void test_parry_against_parry(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+    apply_status(&game, ref(0, 1), STATUS_PARRY, 1, NOBODY);
+    apply_status(&game, ref(1, 1), STATUS_PARRY, 1, NOBODY);
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    /*
+        Each hit is parried and reflected once; reflected
+        damage is not parried again.
+    */
+    CHECK(at(0, 1)->hp == 1);
+    CHECK(at(1, 1)->hp == 1);
+}
+
+static void test_blight(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");                 /* 4/7 */
+
+    apply_status(&game, ref(0, 1), STATUS_BLIGHT, 2, NOBODY);
+    CHECK(at(0, 1)->atk == 2 && at(0, 1)->hp == 5);
+    CHECK(check_deaths(&game) == 0);
+
+    apply_status(&game, ref(0, 1), STATUS_INVINCIBILITY, 1, NOBODY);
+    apply_status(&game, ref(0, 1), STATUS_BLIGHT, 1, NOBODY);
+    CHECK(at(0, 1)->atk == 1 && at(0, 1)->hp == 5);  /* HP loss prevented */
+    CHECK(check_deaths(&game) == 0);                  /* invincible: survives */
+
+    remove_status(&game, ref(0, 1), STATUS_INVINCIBILITY, -1);
+    CHECK(check_deaths(&game) == 1);                  /* 3 blight: destroyed */
+}
+
+static void test_decay(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Big Goblin");                 /* 4/7 */
+    apply_status(&game, ref(0, 1), STATUS_DECAY, 2, NOBODY);
+
+    begin_turn(&game);                       /* P1 */
+    CHECK(at(0, 1)->hp == 5);
+
+    next_turn();                             /* P2: decay ticks on every turn */
+    CHECK(at(0, 1)->hp == 3);
+    CHECK(st(0, 1, STATUS_DECAY) == 2);      /* permanent */
+}
+
+static void test_inflict_on_hit(void)
+{
+    reset("Warrior");
+    put(0, 1, "Thief");                      /* 1/3, Poison Tip 2 */
+    put(1, 1, "Big Goblin");
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+    CHECK(st(1, 1, STATUS_POISON) == 2);
+
+    /*
+        Counter-attacks inflict too.
+    */
+    put(1, 2, "Thief");
+    put(0, 2, "Big Goblin");
+    attack(&game, ref(0, 2), creature_target(1, 2));
+    CHECK(st(0, 2, STATUS_POISON) == 2);
+
+    /*
+        No infliction when the hit is prevented.
+    */
+    put(0, 3, "Thief");
+    put(1, 3, "Hobgoblin");                  /* immune to magic... */
+    put(1, 4, "Skeleton");                   /* ...immune to physical */
+    attack(&game, ref(0, 3), creature_target(1, 4));
+    CHECK(st(1, 4, STATUS_POISON) == 0);
+}
+
+static void test_status_cleansing(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    put(0, 2, "Big Goblin");
+    put(1, 1, "Big Goblin");
+
+    apply_status(&game, ref(0, 1), STATUS_POISON, 2, NOBODY);
+    apply_status(&game, ref(0, 1), STATUS_DECAY, 1, NOBODY);
+    apply_status(&game, ref(0, 1), STATUS_BLIGHT, 1, NOBODY);
+    apply_status(&game, ref(1, 1), STATUS_POISON, 3, NOBODY);
+
+    CHECK(count_status_on_board(&game, STATUS_POISON) == 5);
+
+    CHECK(clear_statuses(&game, ref(0, 1), true) == 2);    /* Nullify */
+    CHECK(st(0, 1, STATUS_DECAY) == 1 && st(0, 1, STATUS_BLIGHT) == 1);
+
+    CHECK(transfer_statuses(&game, ref(0, 1), ref(0, 2)) == 2);
+    CHECK(st(0, 1, STATUS_DECAY) == 0);
+    CHECK(st(0, 2, STATUS_DECAY) == 1 && st(0, 2, STATUS_BLIGHT) == 1);
+
+    CHECK(remove_status(&game, ref(1, 1), STATUS_POISON, 1) == 1);
+    CHECK(clear_statuses(&game, ref(1, 1), false) == 2);   /* Void Zone */
+}
+
+/*=========================================================
     Main
 =========================================================*/
 
@@ -845,6 +1150,20 @@ int main(void)
     run("game over: HP", test_game_over_hp);
     run("game over: deck out", test_game_over_deck_out);
     run("game over: draw", test_game_over_draw);
+    run("status: poison ticks", test_poison_ticks);
+    run("status: burn and regeneration", test_burn_and_regeneration);
+    run("status: immunity", test_status_immunity);
+    run("status: burn thaws freeze", test_burn_thaws_freeze);
+    run("status: freeze and flinch", test_freeze_and_flinch);
+    run("status: freeze timing", test_freeze_timing);
+    run("status: invincibility", test_invincibility);
+    run("status: invincibility blocks status damage", test_invincible_status_damage);
+    run("status: parry", test_parry);
+    run("status: parry against parry", test_parry_against_parry);
+    run("status: blight", test_blight);
+    run("status: decay", test_decay);
+    run("status: inflicted on hit", test_inflict_on_hit);
+    run("status: cleansing / transfer / counting", test_status_cleansing);
     run("ai: takes a good attack", test_ai_takes_good_attack);
     run("ai: avoids a bad attack", test_ai_avoids_bad_attack);
     run("ai: attacks the player on an empty board", test_ai_attacks_face);

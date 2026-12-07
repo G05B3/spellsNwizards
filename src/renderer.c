@@ -243,12 +243,74 @@ static void on_event(
 
     case EV_DAMAGED:
         draw_slot(game, event->target.side, event->target.slot);
-        log_line("%s takes %d damage", name, NULL, event->amount);
+
+        if (event->damage.cause == DAMAGE_STATUS)
+        {
+            {
+                char message[512];
+
+                snprintf(message, sizeof(message),
+                         "%s takes %d damage (%s)", name,
+                         event->amount, status_name(event->damage.status));
+
+                write_event(message);
+            }
+        }
+        else if (event->damage.cause == DAMAGE_REFLECTED)
+        {
+            log_line("%s takes %d reflected damage", name, NULL, event->amount);
+        }
+        else
+        {
+            log_line("%s takes %d damage", name, NULL, event->amount);
+        }
+
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;
 
     case EV_DAMAGE_PREVENTED:
-        log_line("%s is immune!", name, NULL, 0);
+        if (game->board.cards[event->target.side][event->target.slot]
+                .current_status[STATUS_INVINCIBILITY] > 0)
+        {
+            log_line("%s is invincible!", name, NULL, 0);
+        }
+        else
+        {
+            log_line("%s is immune!", name, NULL, 0);
+        }
+
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_STATUS_APPLIED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s gets %s %d", name, status_name(event->status), event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_STATUS_REMOVED:
+        /*
+            Counters ticking down are only redrawn; a status
+            ending gets a log line.
+        */
+        draw_slot(game, event->target.side, event->target.slot);
+
+        if (game->board.cards[event->target.side][event->target.slot]
+                .current_status[event->status] == 0)
+        {
+            log_line("%s is no longer affected by %s", name,
+                     status_name(event->status), 0);
+            pause_ms(RENDER_EVENT_DELAY_MS / 2);
+        }
+        break;
+
+    case EV_STATUS_RESISTED:
+        log_line("%s resists %s", name, status_name(event->status), 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_PARRIED:
+        log_line("%s parries %s's attack!", name, source, 0);
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;
 

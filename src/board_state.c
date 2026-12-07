@@ -321,6 +321,105 @@ const GraveyardEntry *last_fallen_creature(
 }
 
 
+/*
+    Status counters, drawn in the free column between the
+    cost box and the ATK box (rows +3 .. +CHEIGHT-5):
+
+        Po2   Poison 2
+        Bu1   Burn 1      ...
+
+    At most STATUS_ROWS are shown; "+n" marks more.
+*/
+#define STATUS_COLUMN_X  (CLENGTH + 2)
+#define STATUS_FIRST_ROW 3
+#define STATUS_ROWS      (CHEIGHT - 4 - STATUS_FIRST_ROW)
+
+static const char *STATUS_CODES[STATUS_COUNT] =
+{
+    [STATUS_BURN]          = "Bu",
+    [STATUS_POISON]        = "Po",
+    [STATUS_FREEZE]        = "Fr",
+    [STATUS_FLINCH]        = "Fl",
+    [STATUS_INVINCIBILITY] = "In",
+    [STATUS_BLIGHT]        = "Bl",
+    [STATUS_REGENERATION]  = "Re",
+    [STATUS_PARRY]         = "Pa",
+    [STATUS_DECAY]         = "De"
+};
+
+static const Color STATUS_COLORS[STATUS_COUNT] =
+{
+    [STATUS_BURN]          = ORANGE,
+    [STATUS_POISON]        = LIME,
+    [STATUS_FREEZE]        = LIGHT_CYAN,
+    [STATUS_FLINCH]        = YELLOW,
+    [STATUS_INVINCIBILITY] = WHITE,
+    [STATUS_BLIGHT]        = PURPLE,
+    [STATUS_REGENERATION]  = GREEN,
+    [STATUS_PARRY]         = LIGHT_BLUE,
+    [STATUS_DECAY]         = BROWN
+};
+
+static void draw_status_column(
+    int x,
+    int y,
+    const CardInstance *instance)
+{
+    int active[STATUS_COUNT];
+    int count = 0;
+    int shown;
+    int row;
+
+    for (int s = 0; s < STATUS_COUNT; s++)
+    {
+        if (instance->current_status[s] > 0)
+            active[count++] = s;
+    }
+
+    /*
+        Too many to fit: keep the last row for "+n".
+    */
+    shown = count <= STATUS_ROWS ? count : STATUS_ROWS - 1;
+
+    for (row = 0; row < shown; row++)
+    {
+        int s = active[row];
+        int n = instance->current_status[s];
+
+        draw_text(
+            x + STATUS_COLUMN_X,
+            y + STATUS_FIRST_ROW + row,
+            STATUS_COLORS[s],
+            "%s%-2d",
+            STATUS_CODES[s],
+            n > 99 ? 99 : n);
+    }
+
+    if (shown < count)
+    {
+        draw_text(
+            x + STATUS_COLUMN_X,
+            y + STATUS_FIRST_ROW + row,
+            GRAY,
+            "+%-3d",
+            count - shown);
+
+        row++;
+    }
+
+    /*
+        Clear the rest of the column (statuses that ended).
+    */
+    for (; row < STATUS_ROWS; row++)
+    {
+        gotoxy(x + STATUS_COLUMN_X, y + STATUS_FIRST_ROW + row);
+        printf("    ");
+    }
+
+    reset_color();
+}
+
+
 void draw_cardInstance(
     int x,
     int y,
@@ -492,6 +591,9 @@ void draw_cardInstance(
         x,
         y,
         card);
+
+    if (card->card_type == CARD_CREATURE)
+        draw_status_column(x, y, instance);
 
     reset_color();
     fflush(stdout);

@@ -33,6 +33,7 @@ typedef enum
     ACTION_NO_ARTIFACT_SLOT,
     ACTION_NO_ATTACKS_LEFT,
     ACTION_ILLEGAL_TARGET,
+    ACTION_CANNOT_ATTACK,       // Frozen / flinched
     ACTION_RESULT_COUNT
 } ActionResult;
 

@@ -54,6 +54,12 @@ typedef enum
     EV_HP_GAINED,           // target, amount (HP and max HP)
     EV_ATK_CHANGED,         // target, amount (signed, actual change)
 
+    /*---- Statuses ----*/
+    EV_STATUS_APPLIED,      // target, status, amount (counters added), source
+    EV_STATUS_REMOVED,      // target, status, amount (counters removed: expired / cleansed)
+    EV_STATUS_RESISTED,     // target, status, amount (status immunity)
+    EV_PARRIED,             // target = parrying creature, source = attacker, amount
+
     /*---- Players ----*/
     EV_PLAYER_DAMAGED,      // player, amount, damage
     EV_PLAYER_HEALED,       // player, amount
@@ -109,6 +115,11 @@ typedef struct
     const Card *source_card;
 
     int hand_index;
+
+    /*
+        Status involved (EV_STATUS_*). STATUS_COUNT if none.
+    */
+    StatusEffect status;
 
     /*
         Generic number: damage dealt, HP healed, ATK delta,

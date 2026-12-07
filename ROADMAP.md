@@ -83,13 +83,12 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [ ] Inspect *any* card at any time (e.g. a free-look cursor over the whole board, including the opponent's cards outside of targeting).
 - [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; choose effect targets by simulation (Phase 5); respond on the stack (Phase 7).
 
-## Card coverage (as of Phase 3)
+## Card coverage (as of Phase 4)
 
 `src/card_info.json` has **35 cards** (25 creatures, 7 spells, 3 environments, 0 artifacts). The ideas file has ~128.
 
-- **Fully working (13)**, plain stats + working keywords: Warrior, Blue Mage, White Mage, Soldier, Knight, Archer, Goblin, Hobgoblin, Big Goblin, Spear Goblin, Mana Hoarder, Vampire, Ancient Dragon.
+- **Fully working (16)**, plain stats + working keywords: Warrior, Blue Mage, White Mage, Soldier, Knight, Archer, Goblin, Hobgoblin, Big Goblin, Spear Goblin, Mana Hoarder, Vampire, Ancient Dragon, and since Phase 4 Thief, Goblin Shaman, Flaming Dragon.
 - **Playable, but part of their text is missing:**
-  - statuses (Phase 4): Thief, Goblin Shaman, Bone Dragon (Poison Tip), Flaming Dragon (Flammable, burn immunity);
   - Army / Call Kin (Phase 5): Commander, King, Goblin Chieftain;
   - on-cast / on-death effects (Phase 5): King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon. Several of these are really statuses on self (Decay, Invincibility), so they also need Phase 4.
 - **Castable but do nothing yet:**
@@ -97,28 +96,31 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
   - environments (Phase 6): Cursed Grove, Snow Storm, Graveyard.
 - **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 8 by race theme. Mechanics-driven cards can also be added in the phase that introduces their mechanic (e.g. Antidote / Purify / Frostbite in Phase 4).
 
-## Phase 4 — Status system
+## Phase 4 — Status system ✅
 
-All statuses are counters in `current_status[]`. Inflicting a status the creature already has **adds** counters. Ticks happen at the **start of the affected creature's controller's turn**; Decay ticks at the start of **every** turn.
+Done in `status.c/h` (+ hooks in `rules.c`, `turn.c`, renderer, AI). Rules are in CLAUDE.md "Game rules".
 
-| Status | Rule | Duration counters? |
+| Status | Rule | Counts down |
 |---|---|---|
-| Poison X | −1 ATK & −1 HP per tick (permanent) | yes, −1 per tick |
-| Burn X | 1 damage per tick | yes |
-| Regeneration X | +1 HP per tick (heal or gain? see open questions) | yes |
-| Freeze X | cannot attack **or counter-attack**. Burn applied at any time (including in the same hit) removes all freeze | yes |
-| Flinch X | cannot attack, can counter-attack | yes |
-| Invincibility X | takes no damage from anything (combat, spells, statuses), and cannot be destroyed (but can be annihilated). Still deals damage | yes |
-| Parry X | combat only: takes no damage and deals the incoming damage back to the attacker | yes |
-| Blight X | −X/−X once, when inflicted. **3+ counters at any moment → destroyed** | no (permanent) |
-| Decay X | −X HP every player turn | no (permanent) |
+| Poison X | −1 ATK & −1 HP per tick (permanent), ATK ≥ 0 | start of controller's turn |
+| Burn X | 1 damage per tick | start of controller's turn |
+| Regeneration X | heal 1 per tick (capped at max HP) | start of controller's turn |
+| Invincibility X | no damage from anything, can't be destroyed (only annihilated); still deals damage | start of controller's turn |
+| Parry X | combat damage it would take is dealt back to the hitter (reflected damage can't be parried) | start of controller's turn |
+| Freeze X | can't attack or counter-attack; inflicting Burn removes all Freeze | **end** of controller's turn |
+| Flinch X | can't attack, can counter-attack | **end** of controller's turn |
+| Blight X | −X/−X when inflicted; **3+ counters → destroyed** (not while invincible) | never |
+| Decay X | X damage at the start of **every** turn | never |
 
-- [ ] `apply_status` (immunities, burn-thaws-freeze, blight check, environment modifiers) and `tick_statuses`.
-- [ ] Combat integration: freeze/flinch/parry/invincibility.
-- [ ] Inflict-on-attack: Poison Tip, burn X / Flammable, freeze X / Cold Touch, Blight Touch, "Inflicts Regeneration" (Elf Druid healing).
-- [ ] Status removal/transfer primitives: Antidote, Purify, Nullify (all except Decay/Blight), Void Zone, Curse Transfer.
-- [ ] Show counters on the card face.
-- [ ] AI: don't attack into Parry/Invincible; value statuses.
+- [x] `apply_status` (stacking, immunities, Burn thaws Freeze, Blight's −X/−X), `remove_status`, `clear_statuses` (Nullify / Void Zone), `transfer_statuses` (Curse Transfer), `count_status_on_board` ("per poison counter on the board").
+- [x] Ticks in `begin_turn` / `end_turn`; deaths checked after.
+- [x] Combat: Freeze/Flinch can't attack (`ACTION_CANNOT_ATTACK`), frozen defenders don't counter-attack, Parry reflects, Invincibility prevents damage and destruction.
+- [x] On-hit statuses (`inflicts[]`: Poison Tip, Flammable, Cold Touch, Blight Touch) on attacks *and* counter-attacks, only when the hit isn't prevented. 0-ATK creatures still inflict (Arachna). Healers inflict on the creature they heal (Elf Druid's Regeneration).
+- [x] Status immunities (Flaming Dragon resists Burn).
+- [x] Counters on the card face ("Po2", "Fr1"... between the cost and ATK boxes) and in inspection; log messages.
+- [x] AI values statuses (`status_value`); attacks into Parry / Invincible are simulated with the real rules, so it avoids them.
+- [x] 14 status tests.
+- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...) need the effect system: Phase 5. Their primitives are ready.
 
 ## Phase 5 — Effects & triggers
 
@@ -227,11 +229,12 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 1. *(answered: player one starts; no +1 mana on a player's first turn)*
 2. *(answered: no summoning sickness)*
 3. **Mana cap**: is there a maximum? *(Currently: none.)*
-4. **Void damage** (Ancient Dragon, Grand Wizard): what makes it special? Ignores immunities? Nothing is immune to it?
+4. *(answered: Void is just a third attack type; few cards will be immune to it)*
 5. **Reach** (Arachna): what does it do?
 6. **Races**: is Imp the same as Demon?
 7. *(answered: Berserk is +X per kill)*
-8. **Regeneration**: is +1 HP a heal (capped at max HP) or gain HP (raises max)? Ancient Treant ("also get HP +1") suggests heal.
+8. **Regeneration**: is +1 HP a heal (capped at max HP) or gain HP (raises max)? *(Currently: heal, since Ancient Treant's "also get HP +1" suggests it.)*
 9. **Artifact Usage**: "6 turns" counts down each of the owner's turns, and a plain "8" (Ballista) counts activations — right?
 10. **Triggered effects and the stack**: on-enter/on-death effects resolve immediately and can't be responded to — right?
 11. *(answered: no player HP cap)*
+12. **Status timing**: Freeze/Flinch count down at the *end* of their controller's turn, Invincibility/Parry at the *start* (see Phase 4 table), so that X always means "X turns that matter". Confirm?

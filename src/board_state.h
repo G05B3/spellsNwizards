@@ -50,6 +50,7 @@ typedef enum
     DAMAGE_COUNTER,      // Hit by the defender's counter-attack
     DAMAGE_EFFECT,       // Spell / triggered effect
     DAMAGE_STATUS,       // Burn, poison, decay, ... (see `status`)
+    DAMAGE_REFLECTED,    // Combat damage sent back by Parry
     DAMAGE_CAUSE_COUNT
 } DamageCause;
 

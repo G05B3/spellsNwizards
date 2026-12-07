@@ -1,4 +1,5 @@
 #include "rules.h"
+#include "status.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,7 @@ const char *action_result_text(
     case ACTION_NO_ARTIFACT_SLOT: return "No artifact slot available";
     case ACTION_NO_ATTACKS_LEFT:  return "That creature cannot attack anymore";
     case ACTION_ILLEGAL_TARGET:   return "Illegal target";
+    case ACTION_CANNOT_ATTACK:    return "That creature cannot attack right now";
     default:                      return "Unknown result";
     }
 }
@@ -318,6 +320,22 @@ int find_targets(
     Creature Stats
 =========================================================*/
 
+/*
+    Would this damage be prevented entirely?
+*/
+static int damage_prevented(
+    const CardInstance *instance,
+    const DamageInfo *info)
+{
+    if (instance->current_status[STATUS_INVINCIBILITY] > 0)
+        return 1;
+
+    return info->type > ATTACK_NONE &&
+           info->type < ATTACK_TYPE_COUNT &&
+           instance->attack_immunity[info->type];
+}
+
+
 DamageInfo make_damage(
     const GameState *game,
     AttackType type,
@@ -375,12 +393,10 @@ int deal_damage(
         return 0;
 
     /*
-        Immunity to the damage type.
-        (Phase 4: Invincibility also prevents damage here.)
+        Immunity to the damage type, or Invincibility (no
+        damage from anything).
     */
-    if (info->type > ATTACK_NONE &&
-        info->type < ATTACK_TYPE_COUNT &&
-        instance->attack_immunity[info->type])
+    if (damage_prevented(instance, info))
     {
         event = creature_event(
             EV_DAMAGE_PREVENTED, instance, target, amount);
@@ -648,10 +664,18 @@ int destroy_card(
     GameState *game,
     SlotRef target)
 {
+    CardInstance *instance = instance_at(game, target);
+
     /*
-        Phase 4: Invincibility (and other "cannot be
-        destroyed" effects) will prevent this.
+        Invincible creatures cannot be destroyed (only
+        annihilated).
     */
+    if (instance != NULL &&
+        instance->current_status[STATUS_INVINCIBILITY] > 0)
+    {
+        return 0;
+    }
+
     return remove_from_board(game, target, GRAVE_DESTROYED);
 }
 
@@ -751,10 +775,24 @@ int check_deaths(
                 if (!instance->active || !is_creature(instance))
                     continue;
 
-                if (instance->hp > 0)
+                /*
+                    Dead: no HP left, or 3+ Blight counters.
+                    Phase 6: Swamp (5+ Poison) goes here.
+                */
+                if (instance->hp > 0 &&
+                    instance->current_status[STATUS_BLIGHT] < 3)
+                {
+                    continue;
+                }
+
+                /*
+                    Invincible: survives until it wears off.
+                */
+                if (instance->current_status[STATUS_INVINCIBILITY] > 0)
                     continue;
 
-                award_kill(game, instance);
+                if (instance->hp <= 0)
+                    award_kill(game, instance);
 
                 removed += destroy_card(
                     game, slot_ref(side, slot));
@@ -1240,9 +1278,12 @@ ActionResult can_attack(
         return ACTION_INVALID;
     }
 
-    /*
-        Phase 4: Freeze / Flinch prevent attacking.
-    */
+    if (instance->current_status[STATUS_FREEZE] > 0 ||
+        instance->current_status[STATUS_FLINCH] > 0)
+    {
+        return ACTION_CANNOT_ATTACK;
+    }
+
     if (instance->attacks_remaining <= 0)
         return ACTION_NO_ATTACKS_LEFT;
 
@@ -1314,6 +1355,66 @@ static int is_legal_attack_target(
 }
 
 
+/*
+    One creature hitting another in combat.
+
+    - Parry: the target takes nothing, and the damage is
+      dealt back to the hitter (as DAMAGE_REFLECTED, which
+      cannot be parried again).
+    - Otherwise the damage is dealt normally; if the hit
+      landed (not prevented by immunity / invincibility),
+      the hitter's on-hit statuses are inflicted.
+
+    Returns the damage dealt (for Vampirism).
+*/
+static int combat_hit(
+    GameState *game,
+    SlotRef from,
+    SlotRef to,
+    int amount,
+    const DamageInfo *info)
+{
+    CardInstance *target = instance_at(game, to);
+    int dealt;
+
+    if (target == NULL)
+        return 0;
+
+    if (target->current_status[STATUS_PARRY] > 0)
+    {
+        GameEvent event = creature_event(
+            EV_PARRIED, target, to, amount);
+
+        event.source = from;
+        event.source_card = info->source_card;
+
+        emit_event(game, &event);
+
+        if (amount > 0)
+        {
+            DamageInfo reflected = make_damage(
+                game, info->type, DAMAGE_REFLECTED, to);
+
+            deal_damage(game, from, amount, &reflected);
+        }
+
+        return 0;
+    }
+
+    if (damage_prevented(target, info))
+    {
+        deal_damage(game, to, amount, info);  /* emits the "prevented" event */
+        return 0;
+    }
+
+    dealt = deal_damage(game, to, amount, info);
+
+    inflict_on_hit(game, from, to);
+
+    return dealt;
+}
+
+
 ActionResult attack(
     GameState *game,
     SlotRef attacker_ref,
@@ -1335,6 +1436,7 @@ ActionResult attack(
 
     int attacker_strikes_first;
     int defender_strikes_first;
+    int defender_counters;
 
     result = can_attack(game, attacker_ref);
 
@@ -1404,6 +1506,12 @@ ActionResult attack(
     {
         heal_creature(game, defender_ref, attacker->atk);
 
+        /*
+            Healers that inflict (e.g. Regeneration) do it
+            on the creature they heal.
+        */
+        inflict_on_hit(game, attacker_ref, defender_ref);
+
         attacker->attacks_remaining--;
 
         return ACTION_OK;
@@ -1422,45 +1530,51 @@ ActionResult attack(
     defender_hit = make_damage(
         game, defender->atk_type, DAMAGE_COUNTER, defender_ref);
 
+    /*
+        A frozen defender cannot counter-attack.
+    */
+    defender_counters =
+        defender->current_status[STATUS_FREEZE] == 0;
+
     attacker_strikes_first =
         attacker->first_strike && !defender->first_strike;
 
     defender_strikes_first =
+        defender_counters &&
         defender->first_strike && !attacker->first_strike;
 
-    /*
-        Phase 4: Freeze (no counter-attack), Parry, and
-        Invincibility change this exchange.
-    */
     if (attacker_strikes_first)
     {
-        attacker_dealt = deal_damage(
-            game, defender_ref, attacker_atk, &attacker_hit);
+        attacker_dealt = combat_hit(
+            game, attacker_ref, defender_ref, attacker_atk, &attacker_hit);
 
-        if (defender->hp > 0)
+        if (defender_counters && defender->hp > 0)
         {
-            defender_dealt = deal_damage(
-                game, attacker_ref, defender_atk, &defender_hit);
+            defender_dealt = combat_hit(
+                game, defender_ref, attacker_ref, defender_atk, &defender_hit);
         }
     }
     else if (defender_strikes_first)
     {
-        defender_dealt = deal_damage(
-            game, attacker_ref, defender_atk, &defender_hit);
+        defender_dealt = combat_hit(
+            game, defender_ref, attacker_ref, defender_atk, &defender_hit);
 
         if (attacker->hp > 0)
         {
-            attacker_dealt = deal_damage(
-                game, defender_ref, attacker_atk, &attacker_hit);
+            attacker_dealt = combat_hit(
+                game, attacker_ref, defender_ref, attacker_atk, &attacker_hit);
         }
     }
     else
     {
-        attacker_dealt = deal_damage(
-            game, defender_ref, attacker_atk, &attacker_hit);
+        attacker_dealt = combat_hit(
+            game, attacker_ref, defender_ref, attacker_atk, &attacker_hit);
 
-        defender_dealt = deal_damage(
-            game, attacker_ref, defender_atk, &defender_hit);
+        if (defender_counters)
+        {
+            defender_dealt = combat_hit(
+                game, defender_ref, attacker_ref, defender_atk, &defender_hit);
+        }
     }
 
     attacker->attacks_remaining--;

@@ -64,6 +64,8 @@ Modules:
 - **`player.c/h`** – `Player` (hp, mana, `Deck`, hand, `deck_position` draw index); starting values `PLAYER_STARTING_HP/MANA`, `OPENING_HAND_SIZE`.
 - **`game_state.c/h`** – `GameState` (players, board, `card_db`, `controllers[2]`, event listeners, turn tracking: `current_player`, `phase`, `round`, `game_over`, `winner`) and the game / phase loops.
 - **`turn.c/h`** – turn structure: `start_game`, `begin_turn` (attacks reset, Mana Generation, draw step), `set_phase`, `end_turn`, `check_game_over`.
+- **`status.c/h`** – statuses: apply / remove / clear / transfer, on-hit infliction, turn ticks (rules only).
+- **`inspection.c/h`** – the CARD INSPECTION box (press I while selecting a card).
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`** (AI is a stub until Phase 3), **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
 
@@ -71,7 +73,7 @@ Modules:
 
 **Terminal input**: `initial_state.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
 
-Not built yet: card effects (the `on_cast` / `on_death` numbers in `card_info.json` are ignored by the loader, see `cards.c`) and statuses (parsed, no rules).
+Not built yet: card effects (the `on_cast` / `on_death` numbers in `card_info.json` are ignored by the loader, see `cards.c`), environments and artifacts.
 
 Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
 
@@ -101,19 +103,21 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - **Destroy** respects Invincibility / "cannot be destroyed". **Annihilate** always removes the card.
 - A card returned to a full hand is annihilated.
 
-**Statuses** are counters in `CardInstance.current_status[]`:
-- Inflicting a status the creature already has **adds** counters.
-- Duration statuses tick at the start of their creature's controller's turn. Decay ticks at the start of every player's turn.
+**Statuses** are counters in `CardInstance.current_status[]` (code: `status.c`, summary table in its header):
+- Inflicting a status the creature already has **adds** counters. Status immunities prevent infliction.
+- HP lost to statuses is damage (`DAMAGE_STATUS`, recorded with the status), so Invincibility prevents it; ATK loss is not prevented.
+- Timing: Poison / Burn / Regeneration act at the start of their creature's controller's turn and then lose a counter. Invincibility / Parry count down at the start of the controller's turn (X = protected through X enemy turns). Freeze / Flinch count down at the **end** of the controller's turn (X = X of its own turns affected). Decay ticks at the start of every turn. Blight and Decay never count down.
 
 - **Poison X**: −1 ATK and −1 HP per tick, for X ticks.
 - **Burn X**: 1 damage per tick, for X ticks.
-- **Regeneration X**: +1 HP per tick, for X ticks.
-- **Freeze X**: cannot attack or counter-attack. Burn inflicted at any time (including when the freeze is applied) removes all freeze counters.
+- **Regeneration X**: heal 1 per tick (capped at max HP), for X ticks.
+- **Freeze X**: cannot attack or counter-attack. Burn inflicted at any time (including in the same hit) removes all freeze counters.
 - **Flinch X**: cannot attack, can still counter-attack.
 - **Invincibility X**: takes no damage from anything (combat, spells, statuses) and can't be destroyed (only annihilated). Still deals damage.
-- **Parry X**: combat only. Takes no damage and deals the incoming damage back to the attacker.
-- **Blight X**: −X ATK / −X HP once, when inflicted. Permanent counters. **3+ blight counters at any moment → destroyed.**
-- **Decay X**: −X HP every player turn. Permanent. Needs `STATUS_DECAY` added to the enum.
+- **Parry X**: combat only (attacks and counter-attacks). Takes no damage, and the damage is dealt back to the hitter (reflected damage can't be parried again).
+- **Blight X**: −X ATK / −X HP once, when inflicted. Permanent counters. **3+ blight counters → destroyed** (checked in `check_deaths`; not while invincible).
+- **Decay X**: −X HP at the start of every player turn. Permanent.
+- On-hit statuses (`Card.inflicts[]`) are inflicted by attacks *and* counter-attacks whose hit isn't prevented (immunity, invincibility, parry), even with 0 ATK. Healers inflict on the creature they heal. Freeze is applied before Burn.
 
 **Standard abilities**:
 - **First Strike**: if its hit kills, no counter-damage.
@@ -126,7 +130,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - **Berserk X**: +X ATK per kill (not if the killer dies in the same exchange).
 - **Army**: on enter, fill your side with a named creature or race.
 - **Call Kin**: each turn add one creature that is weaker or cheaper than the caller.
-- **Immunities**: to attack types (Physical / Magic / Void) and to statuses.
+- **Immunities**: to attack types (Physical / Magic / Void) and to statuses. Void is just a third attack type that few cards are immune to.
 - **Inflict on attack**: Poison Tip → poison, Flammable / "burn X" → burn, Cold Touch / "freeze X" → freeze, Blight Touch → blight.
 
 Unsettled rules (starting HP/mana, summoning sickness, Void damage, Reach, …) are listed in ROADMAP.md "Open design questions". Don't guess them in code; ask.

@@ -10,14 +10,15 @@
     Turn structure (rules only, no UI):
 
         begin_turn   -> EV_TURN_START
+                        status ticks (status.h), deaths
                         reset attacks of the player's creatures
                         Mana Generation stores mana
-                        (Phase 4: status ticks)
         draw step    -> +1 mana (not on the player's first turn),
                         draw 1 (skipped if the hand is full or
                         the deck is empty)
         set_phase(MAIN_1 / ATTACK / MAIN_2)
-        end_turn     -> PHASE_END, next player
+        end_turn     -> PHASE_END, Freeze / Flinch count down,
+                        next player
 
     The decision loops for the phases are in game_state.c.
 =========================================================*/

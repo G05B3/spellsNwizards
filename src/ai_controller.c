@@ -62,6 +62,47 @@ static GameState simulation;
     Evaluation
 =========================================================*/
 
+/*
+    Rough worth of a creature's status counters (negative
+    for harmful ones), estimated over the next few turns.
+*/
+static double status_value(
+    const CardInstance *instance)
+{
+    const int *s = instance->current_status;
+    double value = 0.0;
+
+    /* Harmful */
+    value -= (AI_ATK_WEIGHT + AI_HP_WEIGHT) * s[STATUS_POISON];
+    value -= AI_HP_WEIGHT * s[STATUS_BURN];
+    value -= AI_HP_WEIGHT * 4.0 * s[STATUS_DECAY];   /* ticks on both turns */
+
+    if (s[STATUS_FREEZE] > 0)
+        value -= AI_ATK_WEIGHT * instance->atk;      /* skips its next attacks */
+
+    if (s[STATUS_FLINCH] > 0)
+        value -= AI_ATK_WEIGHT * instance->atk * 0.7;
+
+    /*
+        Blight: 3 counters destroy it, so 2 is very bad.
+    */
+    if (s[STATUS_BLIGHT] >= 2)
+        value -= AI_HP_WEIGHT * instance->hp + AI_ATK_WEIGHT * instance->atk;
+    else if (s[STATUS_BLIGHT] == 1)
+        value -= 2.0;
+
+    /* Helpful */
+    value += AI_HP_WEIGHT * 0.8 * s[STATUS_REGENERATION];
+
+    if (s[STATUS_INVINCIBILITY] > 0)
+        value += 2.0 + AI_HP_WEIGHT * 0.5 * instance->hp;
+
+    value += 2.0 * s[STATUS_PARRY];
+
+    return value;
+}
+
+
 static double creature_value(
     const CardInstance *instance)
 {
@@ -96,7 +137,12 @@ static double creature_value(
             value += 1.5 * AI_ABILITY_WEIGHT;
     }
 
-    return value;
+    value += status_value(instance);
+
+    /*
+        A creature is never worth less than nothing.
+    */
+    return value > 0.0 ? value : 0.0;
 }
 
 

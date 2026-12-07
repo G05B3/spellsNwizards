@@ -14,6 +14,7 @@ GameEvent make_event(
     event.type = type;
     event.player = -1;
     event.hand_index = -1;
+    event.status = STATUS_COUNT;
 
     event.target.side = -1;
     event.target.slot = NO_SLOT;
