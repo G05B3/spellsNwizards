@@ -96,6 +96,8 @@ static int target_options(
                 player_info_slots[targets[i].side];
             options[option_count].normal_color = WHITE;
             options[option_count].label = player_labels[targets[i].side];
+            options[option_count].card = NULL;
+            options[option_count].instance = NULL;
             options[option_count].index = i;
 
             map[option_count] = i;
@@ -119,6 +121,8 @@ static int target_options(
             normal_outline(instance->card);
 
         options[option_count].label = NULL;
+        options[option_count].card = instance->card;
+        options[option_count].instance = instance;
         options[option_count].index = i;
 
         map[option_count] = i;
@@ -156,12 +160,14 @@ static int human_choose_card_to_cast(
         options[option_count].position = hand_slots[i];
         options[option_count].normal_color = normal_outline(p->hand[i]);
         options[option_count].label = NULL;
+        options[option_count].card = p->hand[i];
+        options[option_count].instance = NULL;
         options[option_count].index = i;
 
         option_count++;
     }
 
-    prompt(game, player, "choose a card to cast (P to pass)");
+    prompt(game, player, "choose a card to cast (I: inspect, P: pass)");
 
     selected = select_target(options, option_count);
 
@@ -217,6 +223,8 @@ static int human_choose_attack(
         options[option_count].normal_color =
             normal_outline(game->board.cards[player][slot].card);
         options[option_count].label = NULL;
+        options[option_count].card = game->board.cards[player][slot].card;
+        options[option_count].instance = &game->board.cards[player][slot];
         options[option_count].index = slot;
 
         option_count++;
@@ -231,7 +239,7 @@ static int human_choose_attack(
         return CHOICE_PASS;
     }
 
-    prompt(game, player, "choose an attacker (P to pass)");
+    prompt(game, player, "choose an attacker (I: inspect, P: pass)");
 
     selected = select_target(options, option_count);
 
@@ -261,8 +269,8 @@ static int human_choose_attack(
 
     prompt(game, player,
            game->board.cards[player][attacker->slot].healer ?
-           "choose who to heal (Esc to go back)" :
-           "choose a target (Esc to go back)");
+           "choose who to heal (I: inspect, Esc: back)" :
+           "choose a target (I: inspect, Esc: back)");
 
     selected = select_target(target_opts, target_option_count);
 

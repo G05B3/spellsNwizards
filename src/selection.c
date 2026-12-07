@@ -8,6 +8,7 @@
 
 #include "access.h"
 #include "card_artwork.h"
+#include "inspection.h"
 
 /*=========================================================
     Terminal Input
@@ -181,6 +182,23 @@ int select_target(
 
         if (option_count == 0)
             continue;
+
+        /*
+            ------------------------------------------------
+            Inspect
+            ------------------------------------------------
+        */
+        if (key == 'i' || key == 'I')
+        {
+            if (options[current].card != NULL)
+            {
+                inspect_card(
+                    options[current].card,
+                    options[current].instance);
+            }
+
+            continue;
+        }
 
         /*
             ------------------------------------------------

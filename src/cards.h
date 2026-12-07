@@ -157,4 +157,12 @@ Card *get_card(
 
 void print_statistics(const CardDatabase *db);
 
+/*
+    Display names for enums (inspection, logs).
+*/
+const char *card_type_name(CardType type);
+const char *attack_type_name(AttackType type);
+const char *status_name(StatusEffect status);
+const char *race_name(RaceType race);
+
 #endif

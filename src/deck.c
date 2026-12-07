@@ -731,6 +731,15 @@ static int read_key(void)
 int deck_selector(
     const DeckDatabase *db)
 {
+    return deck_selector_titled(db, NULL, NULL);
+}
+
+
+int deck_selector_titled(
+    const DeckDatabase *db,
+    const char *title,
+    const char *escape_label)
+{
     int selected;
     int running;
 
@@ -820,6 +829,18 @@ int deck_selector(
         }
 
         /*
+            Title.
+        */
+        if (title != NULL)
+        {
+            set_color(YELLOW);
+            gotoxy(
+                terminal_width / 2 - (int)strlen(title) / 2,
+                y - 2);
+            printf("%s", title);
+        }
+
+        /*
             Controls.
         */
         set_color(WHITE);
@@ -838,12 +859,16 @@ int deck_selector(
         printf(
             "ENTER: choose");
 
+        if (escape_label == NULL)
+            escape_label = "ESC: cancel";
+
         gotoxy(
-            terminal_width / 2 - 8,
+            terminal_width / 2 - (int)strlen(escape_label) / 2,
             y + CHEIGHT + 9);
 
         printf(
-            "ESC: cancel");
+            "%s",
+            escape_label);
 
         reset_color();
 

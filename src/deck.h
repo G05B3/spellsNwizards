@@ -139,6 +139,15 @@ void draw_deck(
 int deck_selector(
     const DeckDatabase *db);
 
+/*
+    Same, with a title above the decks (may be NULL) and
+    the text shown for the Escape key (NULL = "ESC: cancel").
+*/
+int deck_selector_titled(
+    const DeckDatabase *db,
+    const char *title,
+    const char *escape_label);
+
 
 /*=========================================================
     Utilities

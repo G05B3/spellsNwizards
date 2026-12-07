@@ -1354,3 +1354,73 @@ void print_statistics(const CardDatabase *db)
     printf("\n");
     printf("============================================================\n");
 }
+
+/*=========================================================
+    Display Names
+=========================================================*/
+
+const char *card_type_name(
+    CardType type)
+{
+    switch (type)
+    {
+    case CARD_SPELL:       return "Spell";
+    case CARD_CREATURE:    return "Creature";
+    case CARD_ARTIFACT:    return "Artifact";
+    case CARD_ENVIRONMENT: return "Environment";
+    default:               return "None";
+    }
+}
+
+
+const char *attack_type_name(
+    AttackType type)
+{
+    switch (type)
+    {
+    case ATTACK_PHYSICAL: return "Physical";
+    case ATTACK_MAGIC:    return "Magic";
+    case ATTACK_VOID:     return "Void";
+    default:              return "None";
+    }
+}
+
+
+const char *status_name(
+    StatusEffect status)
+{
+    switch (status)
+    {
+    case STATUS_BURN:          return "Burn";
+    case STATUS_POISON:        return "Poison";
+    case STATUS_FREEZE:        return "Freeze";
+    case STATUS_FLINCH:        return "Flinch";
+    case STATUS_INVINCIBILITY: return "Invincibility";
+    case STATUS_BLIGHT:        return "Blight";
+    case STATUS_REGENERATION:  return "Regeneration";
+    case STATUS_PARRY:         return "Parry";
+    case STATUS_DECAY:         return "Decay";
+    default:                   return "?";
+    }
+}
+
+
+const char *race_name(
+    RaceType race)
+{
+    switch (race)
+    {
+    case RACE_HUMAN:             return "Human";
+    case RACE_GOBLIN:            return "Goblin";
+    case RACE_UNDEAD:            return "Undead";
+    case RACE_DEMON:             return "Demon";
+    case RACE_ELF:               return "Elf";
+    case RACE_SEA_CREATURE:      return "Sea Creature";
+    case RACE_DRAGON:            return "Dragon";
+    case RACE_MYTHICAL_CREATURE: return "Mythical";
+    case RACE_SPIRIT:            return "Spirit";
+    case RACE_MANA_CREATURE:     return "Mana Creature";
+    case RACE_ROCK:              return "Rock";
+    default:                     return "?";
+    }
+}

@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include "access.h"
 #include "board_art.h"
+#include "board_state.h"
 
 /*=========================================================
     Selection Colors
@@ -40,6 +41,15 @@ typedef struct
     */
     const char *label;
 
+    /*
+        Card shown when the player presses I on this option
+        (NULL = nothing to inspect). instance is the board
+        instance for cards on the board, NULL for cards in
+        hand.
+    */
+    const Card *card;
+    const CardInstance *instance;
+
 } SelectionOption;
 
 
@@ -59,6 +69,9 @@ typedef struct
 
         Escape:
             Cancel.
+
+        I:
+            Inspect the hovered card (inspection.c).
 
     Returns:
         >= 0 : index of selected option

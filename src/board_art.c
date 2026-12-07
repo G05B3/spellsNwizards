@@ -14,6 +14,7 @@ BoardPosition hand_slots[HAND_SLOTS];
 BoardPosition stack_slots[STACK_SLOTS];
 BoardPosition environment_slot;
 BoardPosition player_info_slots[2];
+BoardPosition inspection_slot;
 
 static int round_box_x;
 static int round_box_y;
@@ -743,11 +744,8 @@ static void draw_inspection_box(
     int width,
     int height)
 {
-    int card_width;
-    int card_height;
-
-    int text_x;
-    int text_y;
+    inspection_slot.x = x;
+    inspection_slot.y = y;
 
     draw_box(
         x,
@@ -764,85 +762,15 @@ static void draw_inspection_box(
         BLUE);
 
     /*
-        Placeholder card.
-
-        Eventually this will simply call draw_card()
-        for the currently selected card.
+        Filled in by inspection.c when the player presses I
+        on a card.
     */
-    card_width = CLENGTH;
-    card_height = CHEIGHT + 1;
-
-    draw_box(
-        x + 2,
-        y + 2,
-        card_width,
-        card_height,
-        WHITE);
-
     draw_label(
-        x + 2,
-        y + 4,
-        card_width,
-        "CARD",
-        WHITE);
-
-    /*
-        Placeholder information.
-    */
-    text_x = x + card_width + 6;
-    text_y = y + 2;
-
-    set_color(WHITE);
-
-    gotoxy(text_x, text_y);
-    printf("Name: Warrior");
-
-    gotoxy(text_x, text_y + 2);
-    printf("Type: Creature");
-
-    gotoxy(text_x, text_y + 3);
-    printf("Race: Human");
-
-    gotoxy(text_x, text_y + 4);
-    printf("Cost: 2");
-
-    gotoxy(text_x, text_y + 5);
-    printf("ATK: 2");
-
-    gotoxy(text_x, text_y + 6);
-    printf("HP:  3");
-
-    gotoxy(text_x, text_y + 8);
-    printf("Abilities:");
-
-    gotoxy(text_x + 2, text_y + 9);
-    printf("First Strike");
-
-    gotoxy(text_x + 2, text_y + 10);
-    printf("Guardian");
-
-    /*
-        Description section.
-    */
-    gotoxy(
-        x + 2,
-        y + card_height + 5);
-
-    printf("Description:");
-
-    gotoxy(
-        x + 2,
-        y + card_height + 7);
-
-    printf(
-        "This brave warrior fights for you");
-
-    gotoxy(
-        x + 2,
-        y + card_height + 8);
-
-    printf(
-        "with every ounce of strength he has!");
+        x,
+        y + height / 2,
+        width,
+        "Press I on a card to inspect it",
+        GRAY);
 
     reset_color();
 }
@@ -988,8 +916,8 @@ void draw_board(Color* c)
     draw_inspection_box(
         info_x,
         player_y,
-        48,
-        27);
+        INSPECTION_WIDTH,
+        INSPECTION_HEIGHT);
 
 
 

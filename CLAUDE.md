@@ -71,7 +71,7 @@ Modules:
 
 **Terminal input**: `initial_state.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
 
-Not built yet: card effects (`on_cast` / `on_death` are parsed integers with no code behind them) and statuses (parsed, no rules).
+Not built yet: card effects (the `on_cast` / `on_death` numbers in `card_info.json` are ignored by the loader, see `cards.c`) and statuses (parsed, no rules).
 
 Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
 

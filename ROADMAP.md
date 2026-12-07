@@ -10,7 +10,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 
 ## Already done
 
-- [x] Card database in JSON (`src/card_info.json`, 34 cards) + `carddb` CLI to add cards
+- [x] Card database in JSON (`src/card_info.json`, 35 cards) + `carddb` CLI to add cards
 - [x] Card art for most `image_id`s, card viewer
 - [x] Deck text → JSON builder, deck loading/validation, deck selection UI
 - [x] Board layout (2×[artifact + 4 creatures], hand, 3 stack slots, environment slot, event log, player info)
@@ -78,7 +78,24 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] Pacing: renderer pauses on important events; the opponent's phases are announced.
 - [x] Input: echo is off for the whole game (`begin_game_input`), and keys pressed while it wasn't your turn are discarded (`flush_pending_input`).
 - [x] Tests: AI decisions (good/bad attacks, face, healing, casting) and AI-vs-AI games over every deck pairing. They all finish, won by HP, in ~14 rounds with no illegal actions.
+- [x] Deck choice: you pick your deck, then the AI's (Esc = random).
+- [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Phase 5 adds effect text.
+- [ ] Inspect *any* card at any time (e.g. a free-look cursor over the whole board, including the opponent's cards outside of targeting).
 - [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; choose effect targets by simulation (Phase 5); respond on the stack (Phase 7).
+
+## Card coverage (as of Phase 3)
+
+`src/card_info.json` has **35 cards** (25 creatures, 7 spells, 3 environments, 0 artifacts). The ideas file has ~128.
+
+- **Fully working (13)**, plain stats + working keywords: Warrior, Blue Mage, White Mage, Soldier, Knight, Archer, Goblin, Hobgoblin, Big Goblin, Spear Goblin, Mana Hoarder, Vampire, Ancient Dragon.
+- **Playable, but part of their text is missing:**
+  - statuses (Phase 4): Thief, Goblin Shaman, Bone Dragon (Poison Tip), Flaming Dragon (Flammable, burn immunity);
+  - Army / Call Kin (Phase 5): Commander, King, Goblin Chieftain;
+  - on-cast / on-death effects (Phase 5): King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon. Several of these are really statuses on self (Decay, Invincibility), so they also need Phase 4.
+- **Castable but do nothing yet:**
+  - spells (Phase 5): Nature's Blessing, Embers, Goblin Horn, Amnesia, Mind Mist, Vampiric Rite, Lightning Bolt;
+  - environments (Phase 6): Cursed Grove, Snow Storm, Graveyard.
+- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 8 by race theme. Mechanics-driven cards can also be added in the phase that introduces their mechanic (e.g. Antidote / Purify / Frostbite in Phase 4).
 
 ## Phase 4 — Status system
 

@@ -100,8 +100,10 @@ int main(void)
     -----------------------------------------------------*/
 
     selected =
-        deck_selector(
-            &decks);
+        deck_selector_titled(
+            &decks,
+            "Choose YOUR deck",
+            NULL);
 
     if (selected < 0)
         return 0;
@@ -109,9 +111,18 @@ int main(void)
     selected_deck = decks.decks[selected];
 
     /*
-        The AI plays a random deck.
+        The AI's deck: chosen by the player, or random.
     */
-    ai_deck = decks.decks[rand() % decks.deck_count];
+    selected =
+        deck_selector_titled(
+            &decks,
+            "Choose the AI's deck",
+            "ESC: random deck");
+
+    if (selected < 0)
+        selected = rand() % decks.deck_count;
+
+    ai_deck = decks.decks[selected];
 
     /*-----------------------------------------------------
         Players: human (bottom) vs AI (top).

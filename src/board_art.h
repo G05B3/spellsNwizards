@@ -105,6 +105,15 @@ extern BoardPosition player_info_slots[2];
 
 #define PLAYER_INFO_WIDTH (SLOT_WIDTH - 3)
 
+/*
+    Top-left corner of the CARD INSPECTION box (set by
+    draw_board). See inspection.c.
+*/
+extern BoardPosition inspection_slot;
+
+#define INSPECTION_WIDTH  48
+#define INSPECTION_HEIGHT 27
+
 /*=========================================================
     Board Drawing
 =========================================================*/
