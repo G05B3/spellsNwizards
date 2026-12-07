@@ -1,0 +1,217 @@
+#include "turn.h"
+
+
+const char *phase_name(
+    GamePhase phase)
+{
+    switch (phase)
+    {
+    case PHASE_DRAW:   return "Draw";
+    case PHASE_MAIN_1: return "Main phase 1";
+    case PHASE_ATTACK: return "Attack phase";
+    case PHASE_MAIN_2: return "Main phase 2";
+    case PHASE_END:    return "End of turn";
+    default:           return "";
+    }
+}
+
+
+void start_game(
+    GameState *game,
+    int first_player)
+{
+    if (game == NULL)
+        return;
+
+    game->first_player = first_player;
+    game->current_player = first_player;
+    game->phase = PHASE_NONE;
+    game->round = 0;
+    game->game_over = false;
+    game->winner = -1;
+
+    for (int p = 0; p < PLAYER_COUNT; p++)
+    {
+        game->turns_taken[p] = 0;
+        draw_cards(game, p, OPENING_HAND_SIZE);
+    }
+}
+
+
+void set_phase(
+    GameState *game,
+    GamePhase phase)
+{
+    GameEvent event;
+
+    if (game == NULL)
+        return;
+
+    game->phase = phase;
+
+    event = make_event(EV_PHASE_START);
+    event.player = game->current_player;
+    event.amount = phase;
+
+    emit_event(game, &event);
+}
+
+
+void begin_turn(
+    GameState *game)
+{
+    GameEvent event;
+    int player;
+
+    if (game == NULL)
+        return;
+
+    player = game->current_player;
+
+    if (player == game->first_player)
+        game->round++;
+
+    game->turns_taken[player]++;
+
+    event = make_event(EV_TURN_START);
+    event.player = player;
+    event.amount = game->round;
+
+    emit_event(game, &event);
+
+    /*
+        The player's creatures can attack again: Multiple
+        Attacks X = X attacks per round, on their own turn.
+
+        Mana Generation stores mana for each of the owner's
+        turns.
+
+        Phase 4: status ticks happen here.
+    */
+    for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+    {
+        CardInstance *instance = &game->board.cards[player][slot];
+
+        if (!instance->active)
+            continue;
+
+        instance->attacks_remaining = instance->multiple_attacks;
+
+        if (instance->mana_generation > 0)
+        {
+            instance->stored_mana += instance->mana_generation;
+
+            event = make_event(EV_MANA_STORED);
+            event.player = player;
+            event.target.side = player;
+            event.target.slot = slot;
+            event.card = instance->card;
+            event.amount = instance->mana_generation;
+
+            emit_event(game, &event);
+        }
+    }
+
+    check_deaths(game);
+
+    /*
+        Draw step. The player starts the game with
+        PLAYER_STARTING_MANA, so the first turn gives no
+        extra mana.
+    */
+    set_phase(game, PHASE_DRAW);
+
+    if (game->turns_taken[player] > 1)
+        change_mana(game, player, 1);
+
+    draw_cards(game, player, 1);
+
+    check_game_over(game);
+}
+
+
+void end_turn(
+    GameState *game)
+{
+    if (game == NULL)
+        return;
+
+    /*
+        Phase 4: end-of-turn effects.
+    */
+    set_phase(game, PHASE_END);
+
+    check_deaths(game);
+    check_game_over(game);
+
+    game->current_player = 1 - game->current_player;
+    game->phase = PHASE_NONE;
+}
+
+
+static bool has_lost(
+    const GameState *game,
+    int player)
+{
+    const Player *p = &game->players[player];
+
+    if (p->hp <= 0)
+        return true;
+
+    /*
+        Decked out, empty hand, nothing on the board.
+    */
+    if (p->deck_position < DECK_SIZE &&
+        p->deck.cards[p->deck_position] != NULL)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] != NULL)
+            return false;
+    }
+
+    for (int slot = 0; slot < BOARD_SLOTS; slot++)
+    {
+        if (game->board.cards[player][slot].active)
+            return false;
+    }
+
+    return true;
+}
+
+
+bool check_game_over(
+    GameState *game)
+{
+    bool lost[PLAYER_COUNT];
+    GameEvent event;
+
+    if (game == NULL)
+        return false;
+
+    if (game->game_over)
+        return true;
+
+    for (int p = 0; p < PLAYER_COUNT; p++)
+        lost[p] = has_lost(game, p);
+
+    if (!lost[PLAYER_ONE] && !lost[PLAYER_TWO])
+        return false;
+
+    game->game_over = true;
+
+    if (lost[PLAYER_ONE] && lost[PLAYER_TWO])
+        game->winner = -1;
+    else
+        game->winner = lost[PLAYER_ONE] ? PLAYER_TWO : PLAYER_ONE;
+
+    event = make_event(EV_GAME_OVER);
+    event.player = game->winner;
+
+    emit_event(game, &event);
+
+    return true;
+}

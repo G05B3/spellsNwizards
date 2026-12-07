@@ -13,6 +13,11 @@ BoardPosition board_slots[2][BOARD_SLOTS];
 BoardPosition hand_slots[HAND_SLOTS];
 BoardPosition stack_slots[STACK_SLOTS];
 BoardPosition environment_slot;
+BoardPosition player_info_slots[2];
+
+static int round_box_x;
+static int round_box_y;
+#define ROUND_BOX_WIDTH 20
 
 static int event_x;
 static int event_y;
@@ -504,6 +509,33 @@ static void draw_stack(
     reset_color();
 }
 
+void format_player_info(
+    char *buffer,
+    int size,
+    const char *name,
+    int hp,
+    int mana)
+{
+    /*
+        Padded to the box width so that shorter values
+        overwrite longer old ones.
+    */
+    snprintf(
+        buffer,
+        size,
+        "%s  HP: %d  Mana: %d",
+        name,
+        hp,
+        mana);
+
+    for (int i = strlen(buffer); i < PLAYER_INFO_WIDTH && i < size - 1; i++)
+        buffer[i] = ' ';
+
+    if (PLAYER_INFO_WIDTH < size)
+        buffer[PLAYER_INFO_WIDTH] = '\0';
+}
+
+
 void draw_players_info(
     const char *player_one_name,
     int player_one_hp,
@@ -512,25 +544,19 @@ void draw_players_info(
     int player_two_hp,
     int player_two_mana)
 {
+    char line[PLAYER_INFO_WIDTH + 1];
     int x = 2;
     int y = 4 * SLOT_HEIGHT - 4;
 
-    if (player_one_name == NULL || player_two_name == NULL)
-    {
-        draw_box_double(
-            x,
-            y,
-            SLOT_WIDTH,
-            3,
-            LIGHT_YELLOW);
-
-        return;
-    }
-
     /*
-        Adjust these dimensions/position to wherever your
-        player information box is located.
+        Player one (bottom side) is listed first.
     */
+    player_info_slots[PLAYER_SIDE].x = x + 2;
+    player_info_slots[PLAYER_SIDE].y = y + 1;
+
+    player_info_slots[OPPONENT_SIDE].x = x + 2;
+    player_info_slots[OPPONENT_SIDE].y = y + 3;
+
     draw_box_double(
         x,
         y,
@@ -538,29 +564,30 @@ void draw_players_info(
         3,
         LIGHT_YELLOW);
 
-    /*
-        Player one.
-    */
-    draw_text(
-        x + 2,
-        y + 1,
-        WHITE,
-        "%s  HP: %d  Mana: %d",
-        player_one_name,
-        player_one_hp,
-        player_one_mana);
+    if (player_one_name == NULL || player_two_name == NULL)
+        return;
 
-    /*
-        Player two.
-    */
+    format_player_info(
+        line, sizeof(line),
+        player_one_name, player_one_hp, player_one_mana);
+
     draw_text(
-        x + 2, 
-        y + 3,
+        player_info_slots[PLAYER_SIDE].x,
+        player_info_slots[PLAYER_SIDE].y,
         WHITE,
-        "%s  HP: %d  Mana: %d",
-        player_two_name,
-        player_two_hp,
-        player_two_mana);
+        "%s",
+        line);
+
+    format_player_info(
+        line, sizeof(line),
+        player_two_name, player_two_hp, player_two_mana);
+
+    draw_text(
+        player_info_slots[OPPONENT_SIDE].x,
+        player_info_slots[OPPONENT_SIDE].y,
+        WHITE,
+        "%s",
+        line);
 }
 
 /*=========================================================*
@@ -677,11 +704,32 @@ static void draw_round_box(
         "ROUND",
         ORANGE);
 
+    round_box_x = x;
+    round_box_y = y;
+
+    draw_round_number(1);
+}
+
+
+void draw_round_number(
+    int round)
+{
+    char text[32];
+
+    snprintf(text, sizeof(text), "NO. %d", round);
+
     draw_label(
-        x,
-        y + 2,
-        width,
-        "NO. 1",
+        round_box_x,
+        round_box_y + 2,
+        ROUND_BOX_WIDTH,
+        "          ",
+        WHITE);
+
+    draw_label(
+        round_box_x,
+        round_box_y + 2,
+        ROUND_BOX_WIDTH,
+        text,
         WHITE);
 }
 
@@ -924,7 +972,7 @@ void draw_board(Color* c)
     draw_round_box(
         info_x,
         round_y,
-        20,
+        ROUND_BOX_WIDTH,
         2);
 
     gotoxy(info_x, player_y - 3);

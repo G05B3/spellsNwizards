@@ -11,7 +11,8 @@
 
 void init_card_instance(
     CardInstance *instance,
-    Card *card)
+    Card *card,
+    int owner)
 {
     if (instance == NULL)
         return;
@@ -22,6 +23,7 @@ void init_card_instance(
     memset(instance, 0, sizeof(CardInstance));
 
     instance->card = card;
+    instance->owner = owner;
 
     if (card == NULL)
         return;
@@ -33,6 +35,7 @@ void init_card_instance(
 
     instance->atk = card->atk;
     instance->hp  = card->hp;
+    instance->max_hp = card->hp;
     instance->attacks_remaining = card->multiple_attacks;
 
     instance->atk_type = card->atk_type;
@@ -226,17 +229,35 @@ CardInstance *get_environment(
 
 int add_to_graveyard(
     BoardState *board,
-    Card *card)
+    Card *card,
+    int owner,
+    GraveReason reason,
+    const CardInstance *instance)
 {
+    GraveyardEntry *entry;
+
     if (board == NULL || card == NULL)
         return 0;
 
     if (board->graveyard.count >= MAX_GRAVEYARD_SIZE)
         return 0;
 
-    board->graveyard.cards[
-        board->graveyard.count
-    ] = card;
+    entry =
+        &board->graveyard.entries[
+            board->graveyard.count
+        ];
+
+    memset(entry, 0, sizeof(GraveyardEntry));
+
+    entry->card = card;
+    entry->owner = owner;
+    entry->reason = reason;
+
+    if (instance != NULL)
+    {
+        entry->instance = *instance;
+        entry->has_instance = true;
+    }
 
     board->graveyard.count++;
 
@@ -247,8 +268,6 @@ int add_to_graveyard(
 Card *pop_graveyard(
     BoardState *board)
 {
-    Card *card;
-
     if (board == NULL)
         return NULL;
 
@@ -257,16 +276,9 @@ Card *pop_graveyard(
 
     board->graveyard.count--;
 
-    card =
-        board->graveyard.cards[
-            board->graveyard.count
-        ];
-
-    board->graveyard.cards[
+    return board->graveyard.entries[
         board->graveyard.count
-    ] = NULL;
-
-    return card;
+    ].card;
 }
 
 
@@ -279,10 +291,35 @@ Card *peek_graveyard(
     if (board->graveyard.count <= 0)
         return NULL;
 
-    return board->graveyard.cards[
+    return board->graveyard.entries[
         board->graveyard.count - 1
-    ];
+    ].card;
 }
+
+
+const GraveyardEntry *last_fallen_creature(
+    const BoardState *board)
+{
+    if (board == NULL)
+        return NULL;
+
+    for (int i = board->graveyard.count - 1; i >= 0; i--)
+    {
+        const GraveyardEntry *entry =
+            &board->graveyard.entries[i];
+
+        if (entry->has_instance &&
+            entry->card->card_type == CARD_CREATURE &&
+            (entry->reason == GRAVE_DESTROYED ||
+             entry->reason == GRAVE_ANNIHILATED))
+        {
+            return entry;
+        }
+    }
+
+    return NULL;
+}
+
 
 void draw_cardInstance(
     int x,

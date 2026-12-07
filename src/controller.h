@@ -1,0 +1,81 @@
+#ifndef CONTROLLER_H
+#define CONTROLLER_H
+
+#include "rules.h"
+
+/*=========================================================
+    Controllers
+===========================================================
+
+    A Controller makes the decisions for one player. The
+    game loop asks it what to do, then performs the action
+    through rules.h, which checks that it is legal.
+
+        human_controller()  - keyboard + selection cursor
+        ai_controller()     - computer player (ai_controller.c)
+
+    Later: a remote (network) controller.
+
+    New kinds of decisions get a new function pointer here
+    (Phase 6: choose_activation, Phase 7: choose_response).
+=========================================================*/
+
+#define CHOICE_CANCEL (-1)
+#define CHOICE_PASS   (-2)
+
+typedef struct Controller
+{
+    const char *name;
+
+    /*
+        True if a human is deciding (actions may be retried
+        after a failure without limit).
+    */
+    bool interactive;
+
+    /*
+        Main phase: which card to cast.
+        Returns a hand index, CHOICE_CANCEL (ask again) or
+        CHOICE_PASS (end the main phase).
+    */
+    int (*choose_card_to_cast)(
+        struct Controller *self,
+        GameState *game,
+        int player);
+
+    /*
+        Attack phase: which creature attacks what.
+        Returns 1 and fills attacker/target, CHOICE_CANCEL
+        (ask again) or CHOICE_PASS (end the attack phase).
+    */
+    int (*choose_attack)(
+        struct Controller *self,
+        GameState *game,
+        int player,
+        SlotRef *attacker,
+        Target *target);
+
+    /*
+        Pick one of `count` targets (for effects).
+        Returns an index into options, or CHOICE_CANCEL.
+    */
+    int (*choose_target)(
+        struct Controller *self,
+        GameState *game,
+        int player,
+        const Target *options,
+        int count);
+
+    /*
+        Controller-specific data.
+    */
+    void *data;
+
+} Controller;
+
+
+Controller human_controller(void);
+
+Controller ai_controller(void);
+
+#endif

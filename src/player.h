@@ -12,7 +12,8 @@
 #define MAX_HAND_SIZE  HAND_SLOTS
 
 #define PLAYER_STARTING_HP    20
-#define PLAYER_STARTING_MANA   100
+#define PLAYER_STARTING_MANA   1
+#define OPENING_HAND_SIZE      5
 
 
 /*=========================================================
@@ -63,9 +64,12 @@ void add_deck_to_player(
 /*
     Draws one card from the player's deck into their hand.
 
+    Does not emit events or draw anything: game code
+    should use draw_cards() from rules.h instead.
+
     Returns:
-        1 = success
-        0 = failure
+        hand index the card went to
+        -1 = hand full or deck empty
 */
 int draw_card_to_hand(
     Player *player);

@@ -50,6 +50,7 @@ typedef enum
     STATUS_BLIGHT,
     STATUS_REGENERATION,
     STATUS_PARRY,
+    STATUS_DECAY,
 
     /* Add future statuses here. */
 
@@ -66,6 +67,9 @@ typedef enum
     RACE_SEA_CREATURE,
     RACE_DRAGON,
     RACE_MYTHICAL_CREATURE,
+    RACE_SPIRIT,
+    RACE_MANA_CREATURE,
+    RACE_ROCK,
     RACE_COUNT
 } RaceType;
 

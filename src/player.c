@@ -2,8 +2,6 @@
 
 #include <string.h>
 
-#include "board_art.h"
-#include "card_artwork.h"
 
 
 /*=========================================================
@@ -81,7 +79,8 @@ void add_deck_to_player(
     Drawing
 =========================================================*/
 
-int draw_card_to_hand(Player *player)
+int draw_card_to_hand(
+    Player *player)
 {
     int i;
 
@@ -92,30 +91,23 @@ int draw_card_to_hand(Player *player)
             break;
     }
 
-    /* Hand is full */
+    /* Hand is full: no draw */
     if (i == MAX_HAND_SIZE)
-        return 0;
+        return -1;
 
-    /* No cards left in deck */
-    if (player->deck_position >= DECK_SIZE)
-        return 0;
+    /* Decked out: cannot draw */
+    if (player->deck_position >= DECK_SIZE ||
+        player->deck.cards[player->deck_position] == NULL)
+    {
+        return -1;
+    }
 
-    /* Draw card */
     player->hand[i] =
         player->deck.cards[player->deck_position];
 
     player->deck_position++;
 
-    /*
-        Draw it on the corresponding board hand slot.
-        If your player hand uses hand_slots[] from board_art:
-    */
-    draw_card(
-        hand_slots[i].x,
-        hand_slots[i].y,
-        player->hand[i]);
-
-    return 1;
+    return i;
 }
 
 
@@ -123,12 +115,11 @@ int draw_cards_to_hand(
     Player *player,
     int amount)
 {
-    int i;
     int drawn = 0;
 
-    for (i = 0; i < amount; i++)
+    for (int i = 0; i < amount; i++)
     {
-        if (!draw_card_to_hand(player))
+        if (draw_card_to_hand(player) < 0)
             break;
 
         drawn++;

@@ -32,6 +32,14 @@ typedef struct
     // Actual slot represent by this option
     int index;
 
+    /*
+        NULL for cards (highlighted with an outline).
+        Otherwise the text drawn at `position`, which is
+        highlighted by redrawing it in another colour
+        (used for players).
+    */
+    const char *label;
+
 } SelectionOption;
 
 

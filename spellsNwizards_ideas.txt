@@ -1,0 +1,1112 @@
+Spells N Wizards
+Player Turn structure:
+- Draw
+- Cast cards ("main phase")
+- Attacks with placed creatures
+- Cast Cards ("main phase")
+During Cast phases, opposing player can respond to any card Cast with a Spell card (to which the player can respond in kind with a Spell card of their own: stack with max size 3)
+Round: 1 player Turn followed by the Opponent player turn
+Annihilation: card is destroyed, even if it has Invincibility or Cannot be destroyed some how, etc.
+
+Other Rules:
+All Cards returned to a player's hand are annihilated if the player's hand is full.
+
+Gain HP: creature's HP and maxHP increase
+Heal: creature's HP increases (up to maxHP only)
+
+Card Types:
+- Creatures [Yellow outline and name color?]
+- Spells [Blue?]
+- Artifacts [no HP, has some unique passive ability. Can only be removed by cards with specific removal effects or usage turns] [Green?]
+- Environments (?) [only one active at a time. Once a player plays One it overrides the existing environment] [white name, unique color for outline? And maybe Change the board outline accordingly too, e.g. scorched Lands would have a red outline and Turn the board outline red?]
+
+Creature Races:
+- Human
+- Goblin
+- Dragon
+- Undead
+- Imp
+- Spirit
+- Mana Creature
+- Elf
+
+Damage Types:
+- Physical
+- Magic
+- Void
+
+Status Ailments:
+- Poison [loses 1 attack and health for X rounds]
+- blight [loses X attack and health when inflicted. If a creature has, at any moment, 3 or more counters, it is destroyed]
+- Decay [loses X health per player Turn]
+- Freeze [Cannot attack or defend for X turns. If the Frozen creature is at any time (or even when Freeze is first applied) inflicted with burn, immediately thaw it out]
+- Invincible [Invincible for X rounds]
+- Burn [take 1 damage for X rounds]
+- Parry [deflects attacks for X rounds]
+- Regeneration [gains 1 health for X rounds]
+- Flinch [Cannot attack (can still counterattack) for X rounds]
+
+Standard Abilities:
+- Healer [dmg is healing instead, allies are also targeted instead]
+- Vampirism [all damage dealt (ATK > enemyHP? EnemyHP : ATK) is gained as health]
+- First Strike [Strikes first. If attack defeats Enemy, then the Enemy Strike does not land]
+- Multiple Attacks [can attack up to X Times in a Turn]
+- Mana Tip/Harvest [player gets an additional +1 mana when killing an Enemy]
+- Mana Generation [continuously stores mana per Turn, when destroyed return X*#turns mana to controller]
+- Guardian [Opponent creatures must attack this creature first]
+- Berserk [raises attack by X with each attack/Enemy defeated (?)]
+- Poison Tip [Inflicts Poison X to attacked creature]
+- Immunity to one or more damage types
+- Army [Fills controller side with a target creature card]
+- Call Kin [Every Turn add One <target creature card>], creatures called this way must be weaker than the caller (or cost less mana)
+
+Effects List:
+
+1 - Nature's Blessing
+2 - Give +A/+B to all other (ally/Enemy/both) creatures of race R
+3 - Gets +A/+B for all other (ally/Enemy/both) creature of race R active on the field
+4 - Inflict Status effect S on target creature (or all or self)
+5 - Target player draws X cards
+6 - Target player discards X cards
+7 - Summon X creatures with given name or given race with mana M or less
+8 - Add standard abilities (binary vector?) to target creature (any, self, player, Opponent, all)
+9 - Deal X damage of type T to target creature (or all)
+Cards
+Warrior
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 3
+AtkType: Physical
+Race: Human
+--------------------------------------------------
+Blue Mage
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 3
+AtkType: Magic
+Race: Human
+--------------------------------------------------
+White Mage
+Type: Creature
+Mana: 2
+ATK: 1
+HP: 3
+AtkType: Magic
+Abilities: Healer
+Race: Human
+--------------------------------------------------
+Pyromancer
+Type: Creature
+Mana: 4
+ATK: 1
+HP: 2
+AtkType: Magic
+Abilities: burn 4
+On cast: Same as Embers
+While active: every round, after draw step, get an Embers Card (if you dont have One)
+Race: Human
+--------------------------------------------------
+Cryomancer
+Type: Creature
+Mana: 4
+ATK: 1
+HP: 2
+AtkType: Magic
+Abilities: Freeze 1
+On cast: same as Frostbite
+While active: every round, after draw step, get a Frostbite card (if you dont have One)
+Race: Human
+--------------------------------------------------
+Nature's Blessing
+Type: Spell
+Mana: 2
+On cast [1]: Gives 1 Mana per creature on the field, owned by the caster, and 1 life for every empty space (owned by the caster) on the field to the caster.
+--------------------------------------------------
+Thief
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 3
+AtkType: Phys
+Abilities: Poison Tip 2
+Race: Human
+--------------------------------------------------
+Soldier
+Type: Creature
+Mana: 1
+ATK: 1
+HP: 1
+AtkType: Phys
+Abilities: Guardian
+Race: Human
+--------------------------------------------------
+Knight
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 4
+AtkType: Phys
+Abilities: Immunity [Magic], Multiple Attacks 2
+Race: Human
+--------------------------------------------------
+Commander
+Type: Creature
+Mana: 4
+ATK: 3
+HP: 4
+AtkType: Phys
+Abilities: Immunity [Magic], Army [Soldier], Multiple Attacks 2
+Race: Human
+-------------------------------------------------- 10
+Embers
+Type: Spell
+Mana: 1
+On cast [4]: Burn 5 to target creature
+--------------------------------------------------
+Archer
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 1
+AtkType: Phys
+Abilities: First Strike
+Race: Human
+--------------------------------------------------
+King
+Type: Creature
+Mana: 5
+ATK: 0
+HP: 3
+AtkType: Phys
+Abilities: Army [Random Humans? Or maybe soldiers]
+On Cast[2]: Upon entering the Battlefield, add +1/+3 to all other humans controlled by the caster
+Race: Human
+--------------------------------------------------
+Dragon Slayer
+Type: Creature
+Mana: 5
+ATK: 2
+HP: 5
+AtkType: Phys
+Abilities: Multiple Attacks 3, Berserk, Immunity [Magic]
+On cast[3]: When entering the field, gets +2 atk per enemy dragon
+Race: Human
+--------------------------------------------------
+Goblin
+Type: Creature
+Mana: 1
+ATK: 1
+HP: 1
+AtkType: Phys
+Race: Goblin
+--------------------------------------------------
+Goblin Shaman
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 2
+AtkType: Magic
+Abilities: Poison Tip 1
+Race: Goblin
+--------------------------------------------------
+HobGoblin
+Type: Creature
+Mana: 3
+ATK: 4
+HP: 3
+AtkType: Phys
+Abilities: Immunity [Magic]
+Race: Goblin
+--------------------------------------------------
+Big Goblin
+Type: Creature
+Mana: 4
+ATK: 4
+HP: 7
+AtkType: Physical
+Abilities: Multiple Attacks 2
+Race: Goblin
+--------------------------------------------------
+Spear Goblin
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 1
+AtkType: Physical
+Abilities: First Strike
+Race: Goblin
+--------------------------------------------------
+Goblin Horn
+Types: Spell
+Mana: 4
+On cast [7]: Summons Random goblins to the caster's field
+-------------------------------------------------- 20
+Goblin Chieftain
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 4
+AtkType: Physical
+Abilities: Call Kin [Random goblins of mana <= 2]
+Race: Goblin
+--------------------------------------------------
+Mana Hoarder
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 2
+AtkType: Magic
+Abilities: Mana Generation 1, Mana Harvest
+Race: Goblin
+--------------------------------------------------
+Cursed Grove
+Type: Environment (brown)
+Mana: 3
+Effect [4]: At every Turn, all active creatures get inflicted with Poison 1
+OST: Loop Hero - Pathloot Crusaders
+--------------------------------------------------
+Snowstorm
+Type: Environment
+Mana: 5
+Effect: At every Turn, all active creatures are prevented from attacking more than once. Creatures inflicted with Freeze X are instead hit with blight X + Freeze 1
+--------------------------------------------------
+Skeleton
+Types: Creature
+Mana: 1
+ATK: 2
+HP: 4
+AtkType: Phys
+Abilities: Immunity [Phys], Decay 1 ([4])
+Race: Undead
+--------------------------------------------------
+Graveyard
+Type: Environment
+Mana: 3
+Effect: At every Turn, if a creature dies, spawn a skeleton in its place (or maybe a Random Undead with mana cost <= X). Undead creatures are excluded from this effect.
+OST: Loop Hero - Entropic Rhapsody
+--------------------------------------------------
+Skeleton Mage
+Types: Creature
+Mana: 2
+ATK: 3
+HP: 7
+AtkType: Magic
+Abilities: Immunity [Phys], Decay 2([4]), healer
+Race: Undead
+--------------------------------------------------
+Amnesia
+Type: Spell
+Mana: 3
+On cast [6]: Opponent Discards One card
+--------------------------------------------------
+Mind Mist
+Type: Spell
+Mana: 6
+On cast [6]: Opponent Discards all cards
+--------------------------------------------------
+Vampire
+Type: Creature
+Mana: 3
+ATK: 3
+HP: 3
+AtkType: Phys
+Abilities: Vampirism
+Race: Undead
+-------------------------------------------------- 30
+Vampiric Rite
+Type: Spell
+Mana: 3
+On cast [8]: Target creature controlled by the caster gets Vampirism
+--------------------------------------------------
+Lightning Bolt
+Type: Spell
+Mana: 1
+On cast: Deal 4 magic damage to target creature [9]
+--------------------------------------------------
+Fireball
+Type: Spell
+Mana: 3
+On cast: Deal 7 magic damage to target creature and inflict burn 3 [9+4]
+--------------------------------------------------
+Fated Meteor
+Type: Spell
+Mana: 8
+On cast: Deal 10 Magic damage to all creatures on the board, and inflict burn 5 [9+4]
+--------------------------------------------------
+Blood Moon
+Type: Environment
+Mana: 3
+Effect: At every Turn, whenever a creature dies its owner loses [1 or X, where X is its mana cost?] HP
+OST: Loop Hero - Star Hunter
+--------------------------------------------------
+Zombie
+Type: Creature
+Mana: 3
+ATK: 3
+HP: 6
+AtkType: Phys
+Abilities: Poison Tip 2, Immunity [Phys], Decay 2 ([4])
+On death [4]: When Zombie Dies, inflict blight 1 on the creature that defeated it (if any)
+Race: Undead
+--------------------------------------------------
+Blighted Skeleton
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 4
+AtkType: Phys
+Abilities: Decay 1
+On death [4]: When this creature dies, inflict blight 1 on target creature
+Race: Undead
+--------------------------------------------------
+Lich
+Type: Creature
+Mana: 8
+Atk: 5
+HP: 6
+Abilities: Immunity [Phys], Decay 1 ([4]), Army [Random Undeads]
+Race: Undead
+--------------------------------------------------
+Purify
+Type: Spell
+Mana: 3
+Effect: Remove blight from target creature
+--------------------------------------------------
+Plague
+Type: Spell
+Mana: 5
+Effect: inflict blight 1 on all creatures. Creatures with more than 1 blight counter get another blight counter.
+-------------------------------------------------- 40
+Magic Spirit
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 1
+AtkType: Magic
+Abilities: first Strike, mana harvest
+Race: Spirit
+--------------------------------------------------
+Fire Elemental
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 1
+AtkType: Magic
+Abilities: first Strike, mana harvest, burn 3
+Race: Spirit
+--------------------------------------------------
+Ice Elemental
+Type: Creature
+Mana: 2
+ATK: 2
+HP: 1
+AtkType: Magic
+Abilities: first Strike, mana harvest, Freeze 1
+Race: Spirit
+--------------------------------------------------
+Magic Pumpkin
+Type: Creature
+Mana: 3
+ATK: 0
+HP: 5
+AtkType: Magic
+Abilities: mana generation 1
+Race: Spirit
+--------------------------------------------------
+Healing Spirit
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 1
+AtkType: Magic
+Abilities: healer
+Race: Spirit
+--------------------------------------------------
+Spirit Haven
+Type: Environment
+Mana: 6
+Effect: Additional +1 mana per Turn. Spirits cost 1 less to cast.
+OST: Loop Hero - Golden Win
+--------------------------------------------------
+Book of Wisdom
+Type: Spell
+Mana: 3
+On cast [5]: Draw cards until your hand is full.
+--------------------------------------------------
+Batgoyle
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 2
+AtkType: Magic
+Abilities: vampirism, mana harvest, Multiple Attacks 2
+Race: Mana Creature
+--------------------------------------------------
+Slime
+Type: Creature
+Mana: 1
+ATK: 1
+HP: 1
+AtkType: Physical
+Abilities: mana harvest
+Race: Mana Creature
+--------------------------------------------------
+Mana Coiler
+Type: Creature
+Mana: 3
+ATK: 4
+HP: 2
+AtkType: Physical
+Abilities: Poison Tip 1, mana harvest, mana generation 1
+Race: Mana Creature
+-------------------------------------------------- 50
+Arachna
+Type: Creature
+Mana: 3
+ATK: 0
+HP: 4
+AtkType: Physical
+Abilities: mana harvest, Poison Tip 3, Reach
+Race: Mana Creature
+--------------------------------------------------
+Cursed Statue
+Type: Creature
+Mana: 6
+ATK: 2
+HP: 10
+AtkType: Magic
+Abilities: Immunity[Physical], mana harvest
+Effect: When cursed Statue enters, all other mana creatures controlled by the caster get Regeneration 2. If the caster does not control any other mana creatures, all Enemy Creatures get burn 2 instead
+Race: Mana Creature
+--------------------------------------------------
+Darkling
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 1
+AtkType: Magic
+Abilities: Immunity [Magic], Poison Tip 1
+Effect: When darkling enters all enemy creatures take 1 magic damage
+Race: Demon
+--------------------------------------------------
+Toxic Vex
+Type: Creature
+Mana: 6
+ATK: 2
+HP: 2
+AtkType: Magic
+Abilities: Immunity [Magic], Poison Tip 2
+Effect: When Toxic Vex enters, all enemies are inflicted Poison 2
+Race: Demon
+--------------------------------------------------
+Hoomus
+Type: Creature
+Mana: 5
+ATK: 2
+HP: 5
+AtkType: Magic
+Abilities: Immunity [Physical]
+Effect: When Hoomus enters, choose target Enemy Creature. It gets Decay 1
+Race: Demon
+--------------------------------------------------
+Azroth
+Type: Creature
+Mana: 4
+ATK: 1
+HP: 2
+AtkType: Magic
+Abilities: Immunity [Phys]
+Effect: When Azroth enters, choose target creature. It gets burn 3, Poison 2 and Flinch 1
+Race: Demon
+--------------------------------------------------
+Blight Imp
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 1
+AtkType: Magic
+Abilities: burn 2
+Effect: When Blight Imp enters, choose target creature. It gets blight 1. When blight Imp dies, all Enemy creatures get burn 1
+Race: Demon
+--------------------------------------------------
+Flame Bearer
+Type: Creature
+Mana: 4
+ATK: 1
+HP: 1
+AtkType: Magic
+Abilities: burn 3
+Effect: When flame Bearer enters, it gets +1 Atk and HP per burn counter on the board. If there are at least 4 counters, then it gets Regeneration 3
+Race: Demon
+--------------------------------------------------
+Underworld Wasteland
+Type: Environment
+Mana: 4
+Effect: Mana generation and Mana Harvest abilities are nullified. Demons cost 1 less to cast.
+OST:  Loop Hero - Lich is Unbreakable
+--------------------------------------------------
+Demonic Vex
+Type: Creature
+Mana: 4
+ATK: 3
+HP: 5
+AtkType: Magic
+Abilities: Berserk 2
+Effect: When Demonic Vex dies it deals its Atk as damage to target creature
+Race: Demon
+-------------------------------------------------- 60
+Necromancer's Staff
+Type: Artifact
+Mana: 6
+Usage: 6 turns
+Effect: Undead creatures are not affected by Decay
+--------------------------------------------------
+Armored Dragon (Green)
+Type: Creature
+Mana: 7
+ATK: 8
+HP: 8
+AtkType: Physical
+Abilities: Berserk 3, Immunity [Physical]
+On cast [4]: When armored Dragon enters, it gets Invincibility 1
+Race: Dragon
+--------------------------------------------------
+Flaming Dragon (Red)
+Type: Creature
+Mana: 7
+ATK: 4
+HP: 8
+AtkType: Magic
+Abilities: Berserk 1, Burn 8, Immunity [Burn]
+Race: Dragon
+--------------------------------------------------
+Wise Dragon (Blue)
+Type: Creature
+Mana: 7
+ATK: 4
+HP: 6
+AtkType: Magic
+On cast [5]: When Wise Dragon enters, draw cards until your hand is full.
+On death [6]: Opponent also discards One card.
+Race: Dragon
+--------------------------------------------------
+Ancient Dragon (White)
+Type: Creature
+Mana: 8
+ATK: 10
+HP: 10
+AtkType: Void
+Abilities: Berserk 2
+Race: Dragon
+--------------------------------------------------
+Bone Dragon (Grey)
+Type: Creature
+Mana: 6
+ATK: 10
+HP: 20
+AtkType: Physical
+Abilities: Berserk 4, Immunity [Physical], Decay 5 ([4]), Poison Tip 3
+Race: Dragon / Undead
+--------------------------------------------------
+Dragon King
+Type: Creature
+Mana: 7
+ATK: 4
+HP: 7
+AtkType: Magic
+Abilities: Berserk 2, Burn 3, Immunity [Burn]
+On cast: When Dragon King enters, all dragons controlled by the caster (including Dragon King) get +X Atk and HP, where X is the number of dragons on the field.
+While active: Whenever a Dragon card enters, they immediately get +2 atk
+Race: Dragon
+--------------------------------------------------
+Dragon Egg
+Type: Creature
+Mana: 2
+ATK: 0
+HP: 4
+AtkType: Physical
+Abilities: Decay 1 ([4])
+Effect: When Dragon Egg dies, if it was by Decay, spawn a Random Dragon.
+Race: Dragon
+--------------------------------------------------
+Dragon's Den
+Type: Environment
+Mana: 3
+Effect: Dragons cost 2 less to cast. All creatures with Berserk get an Additional Berserk counter (does not stack)
+OST:  Killer X Chase
+--------------------------------------------------
+Elf Mage
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 4
+AtkType: Magic
+Abilities: Immunity [Poison]
+On cast [4]: When Elf mage enters, they get Regeneration 3
+Race: Elf
+-------------------------------------------------- 70
+Elf Monk
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 2
+AtkType: Magic
+Abilities: Immunity [Poison], Berserk 1
+On cast [4]: Whenever another Elf enters, Elf Monk gains Regeneration 1.
+Race: Elf
+--------------------------------------------------
+Elf Druid
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 3
+AtkType: Magic
+Abilities: Immunity [Poison], Healer, Inflicts Regeneration 2
+On cast [4]: When Elf Druid enters, all creatures controlled by the caster get Regeneration 3
+Race: Elf
+--------------------------------------------------
+Orym, the Keen Eye
+Type: Creature
+Mana: 4
+ATK: 3
+HP: 3
+AtkType: Magic
+Abilities: Immunity [Poison], First Strike, Multiple Attacks 3
+Race: Elf
+--------------------------------------------------
+Antidote
+Type: Spell
+Mana: 1
+Effect: Removes all Poison counters from all creatures controlled by the caster.
+--------------------------------------------------
+Elf Warrior
+Type: Creature
+Mana: 1
+ATK: 1
+HP: 2
+AtkType: Magic
+Abilities: Immunity [Poison]
+Race: Elf
+--------------------------------------------------
+Elf General
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 4
+AtkType: Magic
+Abilities: Immunity [Poison], Call Kin [Elf Warrior]
+Race: Elf
+--------------------------------------------------
+Nullify
+Type: Spell
+Mana: 4
+Effect: Remove all counters from target creature, except Decay and Blight
+--------------------------------------------------
+Void Zone
+Type: Spell
+Mana: 7
+Effect: Remove all counters from all creatures
+--------------------------------------------------
+Minion
+Type: Creature
+Mana: 1
+Atk: 1
+HP: 1
+Race: Demon
+--------------------------------------------------
+Minimize
+Type: Spell
+Mana: 3
+Effect: Transform target creature controlled by the Opponent into a 1/1 minion creature
+-------------------------------------------------- 80
+Necromance
+Type: Spell
+Mana: 3
+Effect: Cast a skeleton, then give it the stats and standard abilities (excluding effects) of the last creature that has fallen on the Battlefield. This Skeleton still has Decay 1.
+--------------------------------------------------
+Void Staff
+Type: Artifact
+Mana: 3
+Usage: 3 turns
+Effect: (Enemy?) Spells Cannot be Cast.
+--------------------------------------------------
+Elf Veteran
+Type: Creature
+Mana: 3
+ATK: 2
+HP: 2
+AtkType: Magic
+Abilities: Immunity [Poison]
+Effect: Whenever Elf Veteran gains life, they get that much attack as well
+Race: Elf
+--------------------------------------------------
+Reflecting Shield
+Type: Artifact
+Mana: 3
+Usage: 3 turns
+Effect: Spells targetting your creatures or you are reflected back at the Opponent (as damage only, status effects are nullified)
+--------------------------------------------------
+Amalgamation
+Type: Creature
+Mana: 4
+ATK: 0
+HP: 6
+Abilities: Immunity [Poison, blight], blight Touch, Decay 1 ([4])
+On death: create (if possible) 2 Darklings in its place
+Race: Demon???
+--------------------------------------------------
+Ancient Treant
+Type: Creature
+Mana: 5
+ATK: 2
+HP: 6
+Abilities: Immunity [Poison]
+On cast [4]: all ally creatures get Regeneration 1.
+While active: Whenever an ally creature gets Regeneration X, they also get HP +=1
+Race: Mana creature
+--------------------------------------------------
+Scorched Lands
+Type: Environment (Bright red)
+Mana: 4
+Effect: At every Turn, Burn deals +1 damage and Freeze ailments are nullified
+--------------------------------------------------
+Royal Guard
+Type: Creature
+Mana: 2
+ATK: 0
+HP: 4
+Abilities: Multiple Attacks 0, Guardian
+Race: Human
+--------------------------------------------------
+Ballista
+Type: Artifact
+Mana: 1
+Usage: 8
+While active: You can pay 1 mana to deal 2 Physical damage to target creature (or player if no creatures are on board) [once per Turn]
+--------------------------------------------------
+Counter
+Type: Spell
+Mana: 2
+Effect: Nullify target card as it is Cast.
+-------------------------------------------------- 90
+Plague Bearer
+Type: Creature
+Mana: 4
+ATK: 1
+HP: 1
+AtkType: Magic
+Abilities: poison 1
+On cast: plague bearer gets +1 Atk and HP per poison counter on the board. If there are less than 4 counters, double the existing Poison counters
+Race: Demon
+--------------------------------------------------
+Paladin's Shield
+Type: Artifact
+Mana: 1
+Usage: 4
+While active: You can pay 1 mana to give target creature Invincibility 1 [once per Turn]
+--------------------------------------------------
+Heal Force
+Type: Spell
+Mana: 3
+Effect: Heal all ally creatures by the amount equal to the number of Enemy cards on board (creatures and Artifact)
+--------------------------------------------------
+Wyvern
+Type: Creature
+Mana: 6
+ATK: 3
+HP: 6
+AtkType: Magic
+Abilities: first strike, Berserk 1
+On cast: Wyvern ambushes target Enemy creature (or player), dealing 2x its Atk
+Race: Dragon
+--------------------------------------------------
+Grand Wizard
+Type: Creature
+Mana: 6
+ATK: 6
+HP: 3
+AtkType: Void
+Abilities: Immunity[Magic]
+On cast: Choose a target creature (player's or opponent's). It is annihilated (destroyed even if Invincible).
+Race: Human
+--------------------------------------------------
+Blacksmith
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 1
+AtkType: Physical
+On cast: Draw a Random Artifact from your deck (then shuffle the deck again).
+On death: Your active Artifact gains usage+=2
+Race: Demon
+--------------------------------------------------
+Frostbite
+Type: Spell
+Mana: 1
+Effect: Inflict target creature with Freeze 2
+--------------------------------------------------
+Electromancer
+Type: Creature
+Mana: 4
+ATK: 3
+HP: 2
+AtkType: Magic
+On cast: Same as lightning bolt
+While active: every round, after draw step, get a lightning bolt Card (if you dont have One)
+Race: Human
+--------------------------------------------------
+Swamp
+Type: Environment (Purple)
+Mana: 3
+While active: creatures with Physical damage gain Poison tip 1 (if they dont already have Poison tip). Creatures with 5+ Poison counters die immediately
+OST: Loop Hero - Enter the Dungeon [Y/N]
+--------------------------------------------------
+Swamp King
+Type: Creature
+Mana: 6
+ATK: 4
+HP: 7
+AtkType: Physical
+Abilities: Poison tip 2, Call Kin [Goblin]
+On cast: draw the Swamp Environment, if it is in your deck.
+Race: Goblin
+-------------------------------------------------- 100
+Kraken's Tentacle
+Type: Creature
+Mana: 2
+ATK: 1
+HP: 2
+AtkType: Physical
+On cast: +1 Atk per ally sea creatures on the board.
+Race: Sea Creature
+--------------------------------------------------
+Kraken
+Type: Creature
+Mana: 6
+ATK: 3
+HP: 6
+AtkType: Physical
+Abilities: Multiple Attacks 3, Army [Kraken's Tentacle]
+Race: Sea Creature
+--------------------------------------------------
+Mermaid
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 2
+AtkType: Magic
+On cast: Every active ally Sea creature gets +1 Atk and HP.
+While active: Every ally Sea creature gets +1 Atk and HP When Cast.
+Race: Sea Creature
+--------------------------------------------------
+Draining Song
+Type: Spell
+Mana: 3
+On cast: Deal 4 damage to target creature. You gain the damage dealt (4 if it livre, less if it dies) back as player HP.
+--------------------------------------------------
+Sea King's Trident
+Type: Spell
+Mana: 3
+On cast: Target ally creature gets +3 Atk. If it's a sea creature, Sea King's Trident deals that creature's Atk as damage to target Enemy creature (or player). If the target ally creature is "Sea King", then do 2x ATK as damage instead.
+--------------------------------------------------
+Deep Sea Rock
+Type: Creature
+Mana: 1
+ATK: 0
+HP: 1
+AtkType: None
+Abilities: Mana Generation 1, Multiple Attacks 0
+Race: Rock
+--------------------------------------------------
+Collector Crab
+Type: Creature
+Mana: 2
+ATK: 1
+HP: 2
+AtkType: Physical
+Abilities: Call Kin [Deep Sea Rock], Guardian
+Race: Sea Creature
+--------------------------------------------------
+Harvester Crab
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 2
+AtkType: Physical
+On cast: Destroy all Deep Sea Rocks you control. You do not get the mana they would generate. Instead, target ally creature gets +X atk where X is the mana you would gain from the rocks.
+Race: Sea Creature
+--------------------------------------------------
+Tidecaller
+Type: Creature
+Mana: 3
+ATK: 1
+HP: 3
+AtkType: Magic
+On cast: Choose target ally creature. Return it to your hand.
+Race: Sea Creature
+--------------------------------------------------
+Leviathan
+Type: Creature
+Mana: 8
+ATK: 6
+HP: 12
+AtkType: Physical
+On cast: It gets +2 atk per ally Sea creature on the board. When it enters, all Enemy creatures get Flinch 1.
+Race: Sea Creature
+-------------------------------------------------- 110
+Leviathan Egg
+Type: Creature
+Mana: 3
+ATK: 0
+HP: 5
+AtkType: Physical
+Abilities: Multiple Attacks 0
+While active: after draw step, if it has 5+ atk, sacrifice it, then spawn Leviathan.
+Race: Sea Creature
+--------------------------------------------------
+Shoal Fish
+Type: Creature
+Mana: 1
+ATK: 1
+HP: 1
+AtkType: Physical
+On cast: Target ally sea creature gets +1 Atk. [There's always One, even if its just shoal fish]
+Race: Sea Creature
+--------------------------------------------------
+Remora
+Type: Creature
+Mana: 2
+ATK: 0
+HP: 3
+AtkType: Physical
+On cast: When another ally Sea creature gets atk, remora gets +1 atk
+Race: Sea Creature
+--------------------------------------------------
+Tidal Wave
+Type: Spell
+Mana: 4
+On cast: All creatures with mana cost <=3 are returned to target player.
+--------------------------------------------------
+Deep Sea Kingdom
+Type: Environment (Blue or dark Blue)
+Mana: 3
+On cast + Whenever a creature is Cast: sea creatures get Multiple Attacks +=1, while other creatures with Multiple Attacks >1 get Multiple Attacks =1. Burn is nullified.
+OST: Loop Hero - Alpha Waves
+--------------------------------------------------
+Sea King
+Type: Creature
+Mana: 5
+ATK: 3
+HP: 5
+AtkType: Physical
+On cast: All ally other sea creatures get HP+=1. Target ally Sea creature gets ATK+=3.
+Race: Sea Creature
+--------------------------------------------------
+Mana Burst
+Type: Spell
+Mana: 1
+On cast: You lose all your mana. Deal that much damage to target Enemy creature/Opponent.
+--------------------------------------------------
+Mana Furnace
+Type: Artifact
+Mana: 1
+Usage: 6 turns
+While active: You can pay 2 mana to spawn a Magic Spirit [once per Turn]
+--------------------------------------------------
+Undertow
+Type: Spell
+Mana: 1
+On cast: Choose target creature. It is returned to its owner's hands. Its owner gains mana equal to its mana cost.
+--------------------------------------------------
+Bloodmoon Vampire
+Type: Creature
+Mana: 5
+ATK: 2
+HP: 2
+AtkType: Phys
+Abilities: Vampirism
+While active: Whenever another creature dies, Bloodmoon Vampire gets +1HP.
+Race: Undead
+-------------------------------------------------- 120
+Shield Bearer
+Type: Creature
+Mana: 3
+ATK: 0
+HP: 5
+AtkType: Phys
+Abilities: Guardian, Multiple Attacks 0
+On cast: Shield Bearer gets Parry 2.
+Race: Human
+--------------------------------------------------
+Paladin's Sword
+Type: Spell
+Mana: 1
+On cast: Target creatures gets +3 ATK.
+--------------------------------------------------
+Minotaur
+Type: Creature
+Mana: 5
+ATK: 3
+HP: 6
+AtkType: Phys
+Abilities: Berserk 1
+While active: Whenever Minotaur defeats a creature, it gets Parry 1
+Race: Mythical Creature
+--------------------------------------------------
+Dragonsbane
+Type: Spell
+Mana: 2
+On cast: Deal 3 damage to target creature. If it is a dragon, deal 10 damage instead.
+--------------------------------------------------
+Ancient Hydra
+Type: Creature
+Mana: 8
+ATK: 4
+HP: 7
+AtkType: Phys
+Abilities: Multiple Attacks 7
+While active: Whenever it Kills another creature, it gets Regeneration 1.
+On death: if it dies with any type of counters (excluding Decay and blight), spawn a new hydra, set its Multiple Attacks to 1 and place 2 Poison counters on it.
+Race: Mythical Creature
+--------------------------------------------------
+Disenchant
+Type: Spell
+Mana: 2
+On cast: Destroy target Artifact.
+--------------------------------------------------
+Curse Transfer
+Type: Spell
+Mana: 6
+On cast: Transfer all counters from One target creature to another target creature
+--------------------------------------------------
+Rebirth
+Type: Spell
+Mana: 4
+On cast: Choose target creature. Annihilate it, then spawn a copy of it (as it originally entered the Battlefield)
+--------------------------------------------------
+
+
+Decks
+
+Sea Kingdom
+
+3x Kraken
+3x Leviathan Egg
+3x Sea King
+3x Mermaid
+3x Collector Crab
+3x Harvester Crab
+3x Tidecaller
+3x Shoal Fish
+2x Remora
+2x Sea King's Trident
+1x Deep Sea Kingdom
+2x Tidal Wave
+2x Draining Song
+2x Antidote
+2x Counter
+1x Disenchant
+1x Paladin's Sword
+1x Paladin's Shield 

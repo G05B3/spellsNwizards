@@ -12,6 +12,71 @@
 
 #define MAX_GRAVEYARD_SIZE 1024
 
+#define NO_SLOT (-1)
+
+
+/*=========================================================
+    Slot Reference
+=========================================================*/
+
+/*
+    Identifies a board slot: side = player index
+    (PLAYER_SIDE / OPPONENT_SIDE), slot = 0..BOARD_SLOTS-1.
+
+    slot == NO_SLOT means "no board card" (e.g. the source of
+    damage was a player or a status, not a creature).
+*/
+typedef struct
+{
+    int side;
+    int slot;
+
+} SlotRef;
+
+
+/*=========================================================
+    Damage Information
+=========================================================*/
+
+/*
+    Why a creature took damage. Kept on the instance as
+    `last_damage` so that death triggers can ask "how did
+    this creature die, and who killed it?" (Zombie,
+    Dragon Egg, Ancient Hydra, Mana Harvest, Berserk...).
+*/
+typedef enum
+{
+    DAMAGE_COMBAT = 0,   // Hit by an attacking creature
+    DAMAGE_COUNTER,      // Hit by the defender's counter-attack
+    DAMAGE_EFFECT,       // Spell / triggered effect
+    DAMAGE_STATUS,       // Burn, poison, decay, ... (see `status`)
+    DAMAGE_CAUSE_COUNT
+} DamageCause;
+
+typedef struct
+{
+    AttackType type;
+
+    DamageCause cause;
+
+    /*
+        Only meaningful when cause == DAMAGE_STATUS.
+    */
+    StatusEffect status;
+
+    /*
+        Creature (or other board card) that dealt the
+        damage. source.slot == NO_SLOT if none.
+
+        The slot may be reused after the source dies, so
+        source_card is kept as well.
+    */
+    SlotRef source;
+
+    const Card *source_card;
+
+} DamageInfo;
+
 
 /*=========================================================
     Card Instance
@@ -33,6 +98,11 @@ typedef struct
     */
     Card *card;
 
+    /*
+        Player who controls this instance.
+    */
+    int owner;
+
 
     /*-----------------------------------------------------*
         Combat state
@@ -40,6 +110,7 @@ typedef struct
 
     int atk;
     int hp;
+    int max_hp; // Heal is capped at max_hp; "gain HP" raises both
     int attacks_remaining;
 
     AttackType atk_type;
@@ -66,6 +137,12 @@ typedef struct
     int multiple_attacks;
     int mana_generation;
     int berserk;
+
+    /*
+        Mana stored by Mana Generation, given to the owner
+        when the creature dies.
+    */
+    int stored_mana;
 
 
     /*-----------------------------------------------------*
@@ -104,12 +181,53 @@ typedef struct
     */
     bool active;
 
+    /*
+        Most recent damage taken (see DamageInfo).
+    */
+    DamageInfo last_damage;
+
+    bool has_taken_damage;
+
 } CardInstance;
 
 
 /*=========================================================
     Graveyard
 =========================================================*/
+
+/*
+    How a card ended up in the graveyard.
+*/
+typedef enum
+{
+    GRAVE_CAST = 0,     // Spell that resolved
+    GRAVE_DESTROYED,    // Died / destroyed
+    GRAVE_ANNIHILATED,  // Annihilated (ignores invincibility, etc.)
+    GRAVE_DISCARDED,    // Discarded from hand
+    GRAVE_REPLACED      // Environment replaced by a new one
+} GraveReason;
+
+typedef struct
+{
+    Card *card;
+
+    int owner;
+
+    GraveReason reason;
+
+    /*
+        Snapshot of the instance as it was when it left the
+        board (stats, statuses, last damage...). Only valid
+        when has_instance is true (not for spells/discards).
+
+        Needed by e.g. Necromance ("stats of the last
+        creature that has fallen").
+    */
+    CardInstance instance;
+
+    bool has_instance;
+
+} GraveyardEntry;
 
 /*
     The graveyard is shared by both players.
@@ -119,7 +237,7 @@ typedef struct
 */
 typedef struct
 {
-    Card *cards[MAX_GRAVEYARD_SIZE];
+    GraveyardEntry entries[MAX_GRAVEYARD_SIZE];
 
     int count;
 
@@ -167,7 +285,8 @@ typedef struct
 */
 void init_card_instance(
     CardInstance *instance,
-    Card *card);
+    Card *card,
+    int owner);
 
 
 /*
@@ -248,7 +367,18 @@ int remove_card_instance(
 */
 int add_to_graveyard(
     BoardState *board,
-    Card *card);
+    Card *card,
+    int owner,
+    GraveReason reason,
+    const CardInstance *instance);
+
+
+/*
+    Most recent creature that died / was destroyed or
+    annihilated. Returns NULL if none.
+*/
+const GraveyardEntry *last_fallen_creature(
+    const BoardState *board);
 
 
 /*

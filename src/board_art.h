@@ -96,6 +96,15 @@ extern BoardPosition stack_slots[STACK_SLOTS];
 
 extern BoardPosition environment_slot;
 
+/*
+    Where each player's "Name  HP: x  Mana: y" line is drawn
+    in the player info box (set by draw_players_info).
+    Indexed by side.
+*/
+extern BoardPosition player_info_slots[2];
+
+#define PLAYER_INFO_WIDTH (SLOT_WIDTH - 3)
+
 /*=========================================================
     Board Drawing
 =========================================================*/
@@ -103,6 +112,20 @@ extern BoardPosition environment_slot;
 void draw_board(Color* c);
 void write_event(
     const char *text);
+
+/*
+    The text of one player's info line, padded to
+    PLAYER_INFO_WIDTH.
+*/
+void format_player_info(
+    char *buffer,
+    int size,
+    const char *name,
+    int hp,
+    int mana);
+
+void draw_round_number(
+    int round);
 
 void draw_players_info(
     const char *player_one_name,

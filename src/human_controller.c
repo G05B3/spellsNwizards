@@ -1,0 +1,321 @@
+#define _DEFAULT_SOURCE
+#include "controller.h"
+#include "selection.h"
+#include "card_artwork.h"
+#include "board_art.h"
+#include "turn.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+/*
+    Pause after an automatic pass, so the message can be
+    read.
+*/
+#define AUTO_PASS_DELAY_US 900000
+
+/*
+    Text for player options (highlighted in the info box).
+*/
+static char player_labels[PLAYER_COUNT][PLAYER_INFO_WIDTH + 1];
+
+/*=========================================================
+    Human Controller
+===========================================================
+
+    Turns the selection cursor (selection.c) into decisions.
+    The rules are checked afterwards by rules.c; this file
+    only offers the options that make sense.
+=========================================================*/
+
+
+static Color normal_outline(
+    const Card *card)
+{
+    if (card->card_type == CARD_ENVIRONMENT ||
+        card->card_type == CARD_NONE)
+    {
+        return card->palette[0];
+    }
+
+    return CARD_TYPE_COLORS[card->card_type];
+}
+
+
+/*
+    "Name - Main phase 1: <text>"
+*/
+static void prompt(
+    GameState *game,
+    int player,
+    const char *text)
+{
+    char message[MAX_PLAYER_NAME + 128];
+
+    snprintf(
+        message,
+        sizeof(message),
+        "%s - %s: %s",
+        game->players[player].name,
+        phase_name(game->phase),
+        text);
+
+    write_event(message);
+}
+
+
+/*
+    Build selection options for targets. Creatures and
+    artifacts are outlined on the board; players are
+    highlighted in the player info box. `map` receives the
+    index in `targets` for each option.
+*/
+static int target_options(
+    GameState *game,
+    const Target *targets,
+    int count,
+    SelectionOption *options,
+    int *map)
+{
+    int option_count = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        const CardInstance *instance;
+
+        if (targets[i].kind == TARGET_PLAYER)
+        {
+            const Player *p = &game->players[targets[i].side];
+
+            format_player_info(
+                player_labels[targets[i].side],
+                sizeof(player_labels[targets[i].side]),
+                p->name, p->hp, p->mana);
+
+            options[option_count].position =
+                player_info_slots[targets[i].side];
+            options[option_count].normal_color = WHITE;
+            options[option_count].label = player_labels[targets[i].side];
+            options[option_count].index = i;
+
+            map[option_count] = i;
+            option_count++;
+            continue;
+        }
+
+        if (targets[i].kind != TARGET_CREATURE &&
+            targets[i].kind != TARGET_ARTIFACT)
+        {
+            continue;
+        }
+
+        instance =
+            &game->board.cards[targets[i].side][targets[i].slot];
+
+        options[option_count].position =
+            board_slots[targets[i].side][targets[i].slot];
+
+        options[option_count].normal_color =
+            normal_outline(instance->card);
+
+        options[option_count].label = NULL;
+        options[option_count].index = i;
+
+        map[option_count] = i;
+
+        option_count++;
+    }
+
+    return option_count;
+}
+
+
+/*=========================================================
+    Main Phase
+=========================================================*/
+
+static int human_choose_card_to_cast(
+    Controller *self,
+    GameState *game,
+    int player)
+{
+    Player *p = &game->players[player];
+    SelectionOption options[MAX_HAND_SIZE];
+    int option_count = 0;
+    int selected;
+
+    (void)self;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] == NULL)
+            continue;
+
+        options[option_count].position = hand_slots[i];
+        options[option_count].normal_color = normal_outline(p->hand[i]);
+        options[option_count].label = NULL;
+        options[option_count].index = i;
+
+        option_count++;
+    }
+
+    prompt(game, player, "choose a card to cast (P to pass)");
+
+    selected = select_target(options, option_count);
+
+    if (selected == SELECT_PASS)
+        return CHOICE_PASS;
+
+    if (selected < 0)
+        return CHOICE_CANCEL;
+
+    return options[selected].index;
+}
+
+
+/*=========================================================
+    Attack Phase
+=========================================================*/
+
+static int human_choose_attack(
+    Controller *self,
+    GameState *game,
+    int player,
+    SlotRef *attacker,
+    Target *target)
+{
+    SelectionOption options[BOARD_SLOTS];
+    int option_count = 0;
+    int selected;
+
+    Target targets[MAX_TARGETS];
+    SelectionOption target_opts[MAX_TARGETS];
+    int map[MAX_TARGETS];
+    int target_count;
+    int target_option_count;
+
+    (void)self;
+
+    /*
+        1. Attacker.
+    */
+    for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+    {
+        SlotRef ref;
+
+        ref.side = player;
+        ref.slot = slot;
+
+        if (can_attack(game, ref) != ACTION_OK)
+            continue;
+
+        options[option_count].position = board_slots[player][slot];
+        options[option_count].normal_color =
+            normal_outline(game->board.cards[player][slot].card);
+        options[option_count].label = NULL;
+        options[option_count].index = slot;
+
+        option_count++;
+    }
+
+    if (option_count == 0)
+    {
+        prompt(game, player, "no creature can attack");
+        fflush(stdout);
+        usleep(AUTO_PASS_DELAY_US);
+
+        return CHOICE_PASS;
+    }
+
+    prompt(game, player, "choose an attacker (P to pass)");
+
+    selected = select_target(options, option_count);
+
+    if (selected == SELECT_PASS)
+        return CHOICE_PASS;
+
+    if (selected < 0)
+        return CHOICE_CANCEL;
+
+    attacker->side = player;
+    attacker->slot = options[selected].index;
+
+    /*
+        2. Target.
+    */
+    target_count = find_attack_targets(
+        game, *attacker, targets, MAX_TARGETS);
+
+    target_option_count = target_options(
+        game, targets, target_count, target_opts, map);
+
+    if (target_option_count == 0)
+    {
+        prompt(game, player, "nothing to attack");
+        return CHOICE_CANCEL;
+    }
+
+    prompt(game, player,
+           game->board.cards[player][attacker->slot].healer ?
+           "choose who to heal (Esc to go back)" :
+           "choose a target (Esc to go back)");
+
+    selected = select_target(target_opts, target_option_count);
+
+    if (selected < 0)
+        return CHOICE_CANCEL;
+
+    *target = targets[map[selected]];
+
+    return 1;
+}
+
+
+/*=========================================================
+    Targets
+=========================================================*/
+
+static int human_choose_target(
+    Controller *self,
+    GameState *game,
+    int player,
+    const Target *targets,
+    int count)
+{
+    SelectionOption options[MAX_TARGETS];
+    int map[MAX_TARGETS];
+    int option_count;
+    int selected;
+
+    (void)self;
+
+    if (count > MAX_TARGETS)
+        count = MAX_TARGETS;
+
+    option_count = target_options(
+        game, targets, count, options, map);
+
+    prompt(game, player, "choose a target");
+
+    selected = select_target(options, option_count);
+
+    if (selected < 0)
+        return CHOICE_CANCEL;
+
+    return map[selected];
+}
+
+
+Controller human_controller(void)
+{
+    Controller controller;
+
+    controller.name = "Human";
+    controller.interactive = true;
+    controller.choose_card_to_cast = human_choose_card_to_cast;
+    controller.choose_attack = human_choose_attack;
+    controller.choose_target = human_choose_target;
+    controller.data = NULL;
+
+    return controller;
+}

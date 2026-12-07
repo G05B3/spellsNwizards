@@ -201,6 +201,12 @@ static int parse_status_type(
         return 1;
     }
 
+    if (!strcasecmp(name, "decay"))
+    {
+        *status = STATUS_DECAY;
+        return 1;
+    }
+
     return 0;
 }
 
@@ -258,6 +264,25 @@ static int parse_race(
         !strcasecmp(name, "mythical creature"))
     {
         *race = RACE_MYTHICAL_CREATURE;
+        return 1;
+    }
+
+    if (!strcasecmp(name, "spirit"))
+    {
+        *race = RACE_SPIRIT;
+        return 1;
+    }
+
+    if (!strcasecmp(name, "mana_creature") ||
+        !strcasecmp(name, "mana creature"))
+    {
+        *race = RACE_MANA_CREATURE;
+        return 1;
+    }
+
+    if (!strcasecmp(name, "rock"))
+    {
+        *race = RACE_ROCK;
         return 1;
     }
 

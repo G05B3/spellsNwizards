@@ -3,6 +3,7 @@
 
 #include "player.h"
 #include "board_state.h"
+#include "events.h"
 
 /*=========================================================
     Constants
@@ -13,35 +14,86 @@
 #define PLAYER_ONE 0
 #define PLAYER_TWO 1
 
+/*
+    Player index == board side:
+        PLAYER_ONE == PLAYER_SIDE   (bottom, hand shown)
+        PLAYER_TWO == OPPONENT_SIDE (top)
+*/
+
+
+/*=========================================================
+    Turn Phases
+=========================================================*/
+
+/*
+    A turn: DRAW (+1 mana, draw 1) -> MAIN_1 -> ATTACK ->
+    MAIN_2 -> END. A round is one turn of each player.
+
+    "After the draw step" triggers = start of PHASE_MAIN_1.
+*/
+typedef enum
+{
+    PHASE_NONE = 0,
+    PHASE_DRAW,
+    PHASE_MAIN_1,
+    PHASE_ATTACK,
+    PHASE_MAIN_2,
+    PHASE_END,
+    PHASE_COUNT
+} GamePhase;
+
 
 /*=========================================================
     Game State
 =========================================================*/
 
-typedef struct
+struct Controller;
+
+typedef struct GameState
 {
-    /*
-        Players.
-
-        For now this is simply two local players.
-
-        Later:
-
-            players[0] = local player
-            players[1] = remote player
-
-        or:
-
-            players[0] = local player
-            players[1] = AI
-    */
     Player players[PLAYER_COUNT];
-
 
     /*
         Shared battlefield and graveyard.
     */
     BoardState board;
+
+    /*
+        Card database (needed to spawn creatures by name /
+        race). Not owned.
+    */
+    CardDatabase *card_db;
+
+    /*
+        Who makes each player's decisions (human UI, AI...).
+        Not owned. See controller.h.
+    */
+    struct Controller *controllers[PLAYER_COUNT];
+
+    /*
+        Event listeners (renderer, trigger dispatcher...).
+        See events.h.
+    */
+    EventListener listeners[MAX_EVENT_LISTENERS];
+    void *listener_contexts[MAX_EVENT_LISTENERS];
+    int listener_count;
+
+    /*
+        Turn tracking (see turn.h).
+    */
+    int first_player;
+    int current_player;
+    GamePhase phase;
+
+    int round;                        // 1-based; 0 = not started
+    int turns_taken[PLAYER_COUNT];    // Completed + current turns
+
+    /*
+        Set by check_game_over(). winner == -1 with
+        game_over set means a draw.
+    */
+    bool game_over;
+    int winner;
 
 } GameState;
 
@@ -54,7 +106,8 @@ typedef struct
     Initialize a new game state.
 
     Both players are initialized with empty decks/hands.
-    The board and graveyard are empty.
+    The board and graveyard are empty. No listeners or
+    controllers are attached.
 */
 void init_game_state(
     GameState *game);
@@ -68,6 +121,7 @@ void init_game_state_with_players(
     const char *player_one_name,
     const char *player_two_name);
 
+
 /*
     Add/copy a player into the specified player slot.
 */
@@ -76,31 +130,39 @@ void add_player_to_game(
     int player_index,
     const Player *player);
 
+
 /*=========================================================
-    Casting
+    Phases
 =========================================================*/
 
 /*
-    Allows the player to select a card from their hand
-    and cast it.
-
-    Returns:
-        1 = card successfully cast
-        0 = no card selected / unable to cast
+    Run a whole game: opening hands, then turns until
+    check_game_over() ends it. Controllers must be set.
 */
-int cast_card(
+void play_game(
+    GameState *game);
+
+/*
+    One full turn for game->current_player.
+*/
+void play_turn(
+    GameState *game);
+
+/*
+    Main phase: ask the player's controller which card to
+    cast, cast it, repeat until the controller passes.
+*/
+void main_phase(
     GameState *game,
     int player_index);
 
-int main_phase(
+
+/*
+    Attack phase: ask the player's controller for attacks
+    until it passes.
+*/
+void attack_phase(
     GameState *game,
     int player_index);
-
-int attack(
-    GameState *game,
-    int attacker_player,
-    int attacker_slot,
-    int target_player,
-    int target_slot);
 
 #endif

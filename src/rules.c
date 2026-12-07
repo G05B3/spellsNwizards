@@ -1,0 +1,1481 @@
+#include "rules.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+
+/*=========================================================
+    Action Results
+=========================================================*/
+
+const char *action_result_text(
+    ActionResult result)
+{
+    switch (result)
+    {
+    case ACTION_OK:               return "OK";
+    case ACTION_INVALID:          return "That is not possible";
+    case ACTION_NOT_ENOUGH_MANA:  return "Not enough mana";
+    case ACTION_NO_CREATURE_SLOT: return "No creature slot available";
+    case ACTION_NO_ARTIFACT_SLOT: return "No artifact slot available";
+    case ACTION_NO_ATTACKS_LEFT:  return "That creature cannot attack anymore";
+    case ACTION_ILLEGAL_TARGET:   return "Illegal target";
+    default:                      return "Unknown result";
+    }
+}
+
+
+static void emit_failure(
+    GameState *game,
+    int player,
+    ActionResult result)
+{
+    GameEvent event = make_event(EV_ACTION_FAILED);
+
+    event.player = player;
+    event.amount = result;
+
+    emit_event(game, &event);
+}
+
+
+/*=========================================================
+    Helpers
+=========================================================*/
+
+static int valid_player(
+    int player)
+{
+    return player >= 0 && player < PLAYER_COUNT;
+}
+
+
+static SlotRef slot_ref(
+    int side,
+    int slot)
+{
+    SlotRef ref;
+
+    ref.side = side;
+    ref.slot = slot;
+
+    return ref;
+}
+
+
+static const CardInstance *instance_at_const(
+    const GameState *game,
+    SlotRef ref)
+{
+    if (game == NULL ||
+        ref.side < 0 || ref.side >= PLAYER_COUNT ||
+        ref.slot < 0 || ref.slot >= BOARD_SLOTS)
+    {
+        return NULL;
+    }
+
+    if (!game->board.cards[ref.side][ref.slot].active)
+        return NULL;
+
+    return &game->board.cards[ref.side][ref.slot];
+}
+
+
+CardInstance *instance_at(
+    GameState *game,
+    SlotRef ref)
+{
+    return (CardInstance *)instance_at_const(game, ref);
+}
+
+
+static int is_creature(
+    const CardInstance *instance)
+{
+    return instance != NULL &&
+           instance->card != NULL &&
+           instance->card->card_type == CARD_CREATURE;
+}
+
+
+int find_free_creature_slot(
+    const GameState *game,
+    int side)
+{
+    if (game == NULL || !valid_player(side))
+        return -1;
+
+    for (int i = FIRST_CREATURE_SLOT; i < BOARD_SLOTS; i++)
+    {
+        if (!game->board.cards[side][i].active)
+            return i;
+    }
+
+    return -1;
+}
+
+
+int count_creatures(
+    const GameState *game,
+    int side)
+{
+    int count = 0;
+
+    if (game == NULL || !valid_player(side))
+        return 0;
+
+    for (int i = FIRST_CREATURE_SLOT; i < BOARD_SLOTS; i++)
+    {
+        if (is_creature(&game->board.cards[side][i]) &&
+            game->board.cards[side][i].active)
+        {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+
+static int free_hand_slot(
+    const Player *player)
+{
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (player->hand[i] == NULL)
+            return i;
+    }
+
+    return -1;
+}
+
+
+/*=========================================================
+    Targets
+=========================================================*/
+
+Target creature_target(
+    int side,
+    int slot)
+{
+    Target target;
+
+    target.kind = TARGET_CREATURE;
+    target.side = side;
+    target.slot = slot;
+
+    return target;
+}
+
+
+Target player_target(
+    int player)
+{
+    Target target;
+
+    target.kind = TARGET_PLAYER;
+    target.side = player;
+    target.slot = NO_SLOT;
+
+    return target;
+}
+
+
+int target_equals(
+    const Target *a,
+    const Target *b)
+{
+    if (a == NULL || b == NULL)
+        return 0;
+
+    return a->kind == b->kind &&
+           a->side == b->side &&
+           a->slot == b->slot;
+}
+
+
+static int side_has_guardian(
+    const GameState *game,
+    int side)
+{
+    for (int i = FIRST_CREATURE_SLOT; i < BOARD_SLOTS; i++)
+    {
+        const CardInstance *instance =
+            &game->board.cards[side][i];
+
+        if (instance->active &&
+            is_creature(instance) &&
+            instance->guardian)
+        {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+
+static int push_target(
+    Target candidate,
+    const Target *exclude,
+    Target *out,
+    int count,
+    int max)
+{
+    if (exclude != NULL && target_equals(&candidate, exclude))
+        return count;
+
+    if (count >= max)
+        return count;
+
+    out[count] = candidate;
+
+    return count + 1;
+}
+
+
+int find_targets(
+    const GameState *game,
+    int chooser,
+    unsigned filter,
+    const Target *exclude,
+    Target *out,
+    int max)
+{
+    int count = 0;
+
+    if (game == NULL || out == NULL || !valid_player(chooser))
+        return 0;
+
+    for (int side = 0; side < PLAYER_COUNT; side++)
+    {
+        unsigned relation =
+            side == chooser ? TF_ALLY : TF_ENEMY;
+
+        if (!(filter & relation))
+            continue;
+
+        /*
+            Creatures.
+        */
+        if (filter & TF_CREATURE)
+        {
+            int guardians_only =
+                (filter & TF_GUARDIAN) &&
+                side_has_guardian(game, side);
+
+            for (int slot = FIRST_CREATURE_SLOT;
+                 slot < BOARD_SLOTS;
+                 slot++)
+            {
+                const CardInstance *instance =
+                    &game->board.cards[side][slot];
+
+                if (!instance->active || !is_creature(instance))
+                    continue;
+
+                if (guardians_only && !instance->guardian)
+                    continue;
+
+                count = push_target(
+                    creature_target(side, slot),
+                    exclude, out, count, max);
+            }
+        }
+
+        /*
+            Artifact.
+        */
+        if ((filter & TF_ARTIFACT) &&
+            game->board.cards[side][ARTIFACT_SLOT].active)
+        {
+            Target target;
+
+            target.kind = TARGET_ARTIFACT;
+            target.side = side;
+            target.slot = ARTIFACT_SLOT;
+
+            count = push_target(
+                target, exclude, out, count, max);
+        }
+
+        /*
+            Player.
+        */
+        if (filter & TF_PLAYER)
+        {
+            count = push_target(
+                player_target(side),
+                exclude, out, count, max);
+        }
+    }
+
+    return count;
+}
+
+
+/*=========================================================
+    Creature Stats
+=========================================================*/
+
+DamageInfo make_damage(
+    const GameState *game,
+    AttackType type,
+    DamageCause cause,
+    SlotRef source)
+{
+    DamageInfo info;
+    const CardInstance *instance;
+
+    memset(&info, 0, sizeof(DamageInfo));
+
+    info.type = type;
+    info.cause = cause;
+    info.status = STATUS_COUNT;
+    info.source = source;
+
+    instance = instance_at_const(game, source);
+
+    info.source_card =
+        instance != NULL ? instance->card : NULL;
+
+    return info;
+}
+
+
+static GameEvent creature_event(
+    EventType type,
+    const CardInstance *instance,
+    SlotRef ref,
+    int amount)
+{
+    GameEvent event = make_event(type);
+
+    event.player = instance->owner;
+    event.target = ref;
+    event.card = instance->card;
+    event.amount = amount;
+
+    return event;
+}
+
+
+int deal_damage(
+    GameState *game,
+    SlotRef target,
+    int amount,
+    const DamageInfo *info)
+{
+    CardInstance *instance = instance_at(game, target);
+    GameEvent event;
+    int hp_before;
+    int dealt;
+
+    if (instance == NULL || info == NULL || amount <= 0)
+        return 0;
+
+    /*
+        Immunity to the damage type.
+        (Phase 4: Invincibility also prevents damage here.)
+    */
+    if (info->type > ATTACK_NONE &&
+        info->type < ATTACK_TYPE_COUNT &&
+        instance->attack_immunity[info->type])
+    {
+        event = creature_event(
+            EV_DAMAGE_PREVENTED, instance, target, amount);
+
+        event.damage = *info;
+        event.source = info->source;
+        event.source_card = info->source_card;
+
+        emit_event(game, &event);
+
+        return 0;
+    }
+
+    hp_before = instance->hp;
+
+    instance->hp -= amount;
+    instance->last_damage = *info;
+    instance->has_taken_damage = true;
+
+    dealt = amount < hp_before ? amount : hp_before;
+
+    if (dealt < 0)
+        dealt = 0;
+
+    event = creature_event(
+        EV_DAMAGED, instance, target, amount);
+
+    event.damage = *info;
+    event.source = info->source;
+    event.source_card = info->source_card;
+
+    emit_event(game, &event);
+
+    return dealt;
+}
+
+
+int heal_creature(
+    GameState *game,
+    SlotRef target,
+    int amount)
+{
+    CardInstance *instance = instance_at(game, target);
+    GameEvent event;
+    int healed;
+
+    if (instance == NULL || amount <= 0)
+        return 0;
+
+    healed = instance->max_hp - instance->hp;
+
+    if (healed > amount)
+        healed = amount;
+
+    if (healed <= 0)
+        return 0;
+
+    instance->hp += healed;
+
+    event = creature_event(
+        EV_HEALED, instance, target, healed);
+
+    emit_event(game, &event);
+
+    return healed;
+}
+
+
+int gain_hp(
+    GameState *game,
+    SlotRef target,
+    int amount)
+{
+    CardInstance *instance = instance_at(game, target);
+    GameEvent event;
+
+    if (instance == NULL || amount <= 0)
+        return 0;
+
+    instance->hp += amount;
+    instance->max_hp += amount;
+
+    event = creature_event(
+        EV_HP_GAINED, instance, target, amount);
+
+    emit_event(game, &event);
+
+    return amount;
+}
+
+
+int modify_atk(
+    GameState *game,
+    SlotRef target,
+    int delta)
+{
+    CardInstance *instance = instance_at(game, target);
+    GameEvent event;
+    int before;
+
+    if (instance == NULL || delta == 0)
+        return 0;
+
+    before = instance->atk;
+
+    instance->atk += delta;
+
+    if (instance->atk < 0)
+        instance->atk = 0;
+
+    if (instance->atk == before)
+        return 0;
+
+    event = creature_event(
+        EV_ATK_CHANGED, instance, target,
+        instance->atk - before);
+
+    emit_event(game, &event);
+
+    return instance->atk - before;
+}
+
+
+/*=========================================================
+    Players
+=========================================================*/
+
+int damage_player(
+    GameState *game,
+    int player,
+    int amount,
+    const DamageInfo *info)
+{
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player) || amount <= 0)
+        return 0;
+
+    game->players[player].hp -= amount;
+
+    event = make_event(EV_PLAYER_DAMAGED);
+    event.player = player;
+    event.amount = amount;
+
+    if (info != NULL)
+    {
+        event.damage = *info;
+        event.source = info->source;
+        event.source_card = info->source_card;
+    }
+
+    emit_event(game, &event);
+
+    return amount;
+}
+
+
+int heal_player(
+    GameState *game,
+    int player,
+    int amount)
+{
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player) || amount <= 0)
+        return 0;
+
+    game->players[player].hp += amount;
+
+    event = make_event(EV_PLAYER_HEALED);
+    event.player = player;
+    event.amount = amount;
+
+    emit_event(game, &event);
+
+    return amount;
+}
+
+
+int change_mana(
+    GameState *game,
+    int player,
+    int delta)
+{
+    Player *p;
+    GameEvent event;
+    int before;
+
+    if (game == NULL || !valid_player(player) || delta == 0)
+        return 0;
+
+    p = &game->players[player];
+
+    before = p->mana;
+
+    p->mana += delta;
+
+    if (p->mana < 0)
+        p->mana = 0;
+
+    if (p->mana == before)
+        return 0;
+
+    event = make_event(EV_MANA_CHANGED);
+    event.player = player;
+    event.amount = p->mana - before;
+
+    emit_event(game, &event);
+
+    return p->mana - before;
+}
+
+
+/*=========================================================
+    Removal
+=========================================================*/
+
+static int remove_from_board(
+    GameState *game,
+    SlotRef target,
+    GraveReason reason)
+{
+    CardInstance *instance = instance_at(game, target);
+    CardInstance snapshot;
+    GameEvent event;
+
+    if (instance == NULL)
+        return 0;
+
+    snapshot = *instance;
+
+    clear_card_instance(instance);
+
+    /*
+        Mana Generation: the stored mana goes to the owner
+        when the creature dies (destroyed or annihilated).
+    */
+    if (snapshot.stored_mana > 0)
+        change_mana(game, snapshot.owner, snapshot.stored_mana);
+
+    add_to_graveyard(
+        &game->board,
+        snapshot.card,
+        snapshot.owner,
+        reason,
+        &snapshot);
+
+    event = creature_event(
+        EV_CARD_LEFT_BOARD, &snapshot, target, reason);
+
+    if (snapshot.has_taken_damage)
+    {
+        event.damage = snapshot.last_damage;
+        event.source = snapshot.last_damage.source;
+        event.source_card = snapshot.last_damage.source_card;
+    }
+
+    emit_event(game, &event);
+
+    return 1;
+}
+
+
+int destroy_card(
+    GameState *game,
+    SlotRef target)
+{
+    /*
+        Phase 4: Invincibility (and other "cannot be
+        destroyed" effects) will prevent this.
+    */
+    return remove_from_board(game, target, GRAVE_DESTROYED);
+}
+
+
+int annihilate_card(
+    GameState *game,
+    SlotRef target)
+{
+    return remove_from_board(game, target, GRAVE_ANNIHILATED);
+}
+
+
+/*
+    The creature that killed `victim` (its last damage
+    source), if that creature is still on the board and
+    alive, and is an enemy of the victim. Otherwise NULL.
+*/
+static CardInstance *surviving_killer(
+    GameState *game,
+    const CardInstance *victim)
+{
+    CardInstance *killer;
+
+    if (!victim->has_taken_damage ||
+        victim->last_damage.source.slot == NO_SLOT)
+    {
+        return NULL;
+    }
+
+    killer = instance_at(game, victim->last_damage.source);
+
+    if (killer == NULL ||
+        killer->card != victim->last_damage.source_card ||
+        killer->owner == victim->owner ||
+        killer->hp <= 0)
+    {
+        return NULL;
+    }
+
+    return killer;
+}
+
+
+/*
+    Kill rewards: Berserk (+X ATK) and Mana Harvest (+1
+    mana to the killer's owner).
+
+    A killer that is dying in the same exchange gets
+    nothing (its HP is already <= 0).
+*/
+static void award_kill(
+    GameState *game,
+    const CardInstance *victim)
+{
+    CardInstance *killer = surviving_killer(game, victim);
+    SlotRef killer_ref;
+
+    if (killer == NULL)
+        return;
+
+    killer_ref = victim->last_damage.source;
+
+    if (killer->berserk > 0)
+        modify_atk(game, killer_ref, killer->berserk);
+
+    if (killer->mana_harvest)
+        change_mana(game, killer->owner, 1);
+}
+
+
+int check_deaths(
+    GameState *game)
+{
+    int total = 0;
+    int removed;
+
+    if (game == NULL)
+        return 0;
+
+    /*
+        Repeat until stable: removing a creature may (later,
+        through triggers) cause further deaths.
+    */
+    do
+    {
+        removed = 0;
+
+        for (int side = 0; side < PLAYER_COUNT; side++)
+        {
+            for (int slot = FIRST_CREATURE_SLOT;
+                 slot < BOARD_SLOTS;
+                 slot++)
+            {
+                CardInstance *instance =
+                    &game->board.cards[side][slot];
+
+                if (!instance->active || !is_creature(instance))
+                    continue;
+
+                if (instance->hp > 0)
+                    continue;
+
+                award_kill(game, instance);
+
+                removed += destroy_card(
+                    game, slot_ref(side, slot));
+            }
+        }
+
+        total += removed;
+    }
+    while (removed > 0);
+
+    return total;
+}
+
+
+/*=========================================================
+    Zones
+=========================================================*/
+
+int draw_cards(
+    GameState *game,
+    int player,
+    int amount)
+{
+    int drawn = 0;
+
+    if (game == NULL || !valid_player(player))
+        return 0;
+
+    for (int i = 0; i < amount; i++)
+    {
+        Player *p = &game->players[player];
+        GameEvent event;
+
+        int hand_index = draw_card_to_hand(p);
+
+        if (hand_index < 0)
+            break;
+
+        event = make_event(EV_CARD_DRAWN);
+        event.player = player;
+        event.hand_index = hand_index;
+        event.card = p->hand[hand_index];
+
+        emit_event(game, &event);
+
+        drawn++;
+    }
+
+    return drawn;
+}
+
+
+int discard_card(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    Player *p;
+    Card *card;
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player) ||
+        hand_index < 0 || hand_index >= MAX_HAND_SIZE)
+    {
+        return 0;
+    }
+
+    p = &game->players[player];
+    card = p->hand[hand_index];
+
+    if (card == NULL)
+        return 0;
+
+    p->hand[hand_index] = NULL;
+
+    add_to_graveyard(
+        &game->board, card, player, GRAVE_DISCARDED, NULL);
+
+    event = make_event(EV_CARD_DISCARDED);
+    event.player = player;
+    event.hand_index = hand_index;
+    event.card = card;
+
+    emit_event(game, &event);
+
+    return 1;
+}
+
+
+int add_card_to_hand(
+    GameState *game,
+    int player,
+    Card *card)
+{
+    Player *p;
+    GameEvent event;
+    int hand_index;
+
+    if (game == NULL || !valid_player(player) || card == NULL)
+        return -1;
+
+    p = &game->players[player];
+
+    hand_index = free_hand_slot(p);
+
+    /*
+        Full hand: the card is annihilated.
+    */
+    if (hand_index < 0)
+    {
+        add_to_graveyard(
+            &game->board, card, player, GRAVE_ANNIHILATED, NULL);
+
+        event = make_event(EV_CARD_LOST);
+        event.player = player;
+        event.card = card;
+
+        emit_event(game, &event);
+
+        return -1;
+    }
+
+    p->hand[hand_index] = card;
+
+    event = make_event(EV_CARD_ADDED_TO_HAND);
+    event.player = player;
+    event.hand_index = hand_index;
+    event.card = card;
+
+    emit_event(game, &event);
+
+    return hand_index;
+}
+
+
+int return_to_hand(
+    GameState *game,
+    SlotRef target)
+{
+    CardInstance *instance = instance_at(game, target);
+    GameEvent event;
+    Card *card;
+    int owner;
+
+    if (instance == NULL)
+        return -1;
+
+    card = instance->card;
+    owner = instance->owner;
+
+    event = creature_event(
+        EV_RETURNED_TO_HAND, instance, target, 0);
+
+    clear_card_instance(instance);
+
+    emit_event(game, &event);
+
+    return add_card_to_hand(game, owner, card);
+}
+
+
+void shuffle_remaining_deck(
+    GameState *game,
+    int player)
+{
+    Player *p;
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player))
+        return;
+
+    p = &game->players[player];
+
+    /*
+        Fisher-Yates over the undrawn part of the deck.
+    */
+    for (int i = DECK_SIZE - 1; i > p->deck_position; i--)
+    {
+        int j = p->deck_position +
+                rand() % (i - p->deck_position + 1);
+
+        Card *tmp = p->deck.cards[i];
+        p->deck.cards[i] = p->deck.cards[j];
+        p->deck.cards[j] = tmp;
+    }
+
+    event = make_event(EV_DECK_SHUFFLED);
+    event.player = player;
+
+    emit_event(game, &event);
+}
+
+
+int search_deck(
+    GameState *game,
+    int player,
+    bool (*match)(const Card *card, void *context),
+    void *context)
+{
+    Player *p;
+    Card *found;
+    GameEvent event;
+    int hand_index;
+
+    if (game == NULL || !valid_player(player) || match == NULL)
+        return -1;
+
+    p = &game->players[player];
+
+    hand_index = free_hand_slot(p);
+
+    if (hand_index < 0)
+        return -1;
+
+    for (int i = p->deck_position; i < DECK_SIZE; i++)
+    {
+        if (p->deck.cards[i] == NULL ||
+            !match(p->deck.cards[i], context))
+        {
+            continue;
+        }
+
+        /*
+            Move the found card to the draw position, then
+            take it.
+        */
+        found = p->deck.cards[i];
+        p->deck.cards[i] = p->deck.cards[p->deck_position];
+        p->deck.cards[p->deck_position] = found;
+        p->deck_position++;
+
+        p->hand[hand_index] = found;
+
+        event = make_event(EV_CARD_ADDED_TO_HAND);
+        event.player = player;
+        event.hand_index = hand_index;
+        event.card = found;
+
+        emit_event(game, &event);
+
+        shuffle_remaining_deck(game, player);
+
+        return hand_index;
+    }
+
+    return -1;
+}
+
+
+static void enter_board(
+    GameState *game,
+    int side,
+    int slot,
+    Card *card,
+    EnterReason reason)
+{
+    GameEvent event;
+    CardInstance *instance =
+        &game->board.cards[side][slot];
+
+    init_card_instance(instance, card, side);
+
+    event = creature_event(
+        EV_CARD_ENTERED, instance, slot_ref(side, slot), reason);
+
+    emit_event(game, &event);
+}
+
+
+int spawn_creature(
+    GameState *game,
+    int side,
+    Card *card)
+{
+    int slot;
+
+    if (game == NULL || card == NULL || !valid_player(side))
+        return -1;
+
+    slot = find_free_creature_slot(game, side);
+
+    if (slot < 0)
+        return -1;
+
+    enter_board(game, side, slot, card, ENTER_SPAWNED);
+
+    return slot;
+}
+
+
+/*=========================================================
+    Casting
+=========================================================*/
+
+ActionResult can_cast(
+    const GameState *game,
+    int player,
+    int hand_index)
+{
+    const Player *p;
+    const Card *card;
+
+    if (game == NULL || !valid_player(player) ||
+        hand_index < 0 || hand_index >= MAX_HAND_SIZE)
+    {
+        return ACTION_INVALID;
+    }
+
+    p = &game->players[player];
+    card = p->hand[hand_index];
+
+    if (card == NULL)
+        return ACTION_INVALID;
+
+    if (p->mana < card->cost)
+        return ACTION_NOT_ENOUGH_MANA;
+
+    if (card->card_type == CARD_CREATURE &&
+        find_free_creature_slot(game, player) < 0)
+    {
+        return ACTION_NO_CREATURE_SLOT;
+    }
+
+    if (card->card_type == CARD_ARTIFACT &&
+        game->board.cards[player][ARTIFACT_SLOT].active)
+    {
+        return ACTION_NO_ARTIFACT_SLOT;
+    }
+
+    return ACTION_OK;
+}
+
+
+/*
+    Put a cast card into play. Split from cast_card so that
+    the stack (Phase 7) can resolve cards later.
+*/
+static void resolve_card(
+    GameState *game,
+    int player,
+    Card *card)
+{
+    GameEvent event;
+
+    switch (card->card_type)
+    {
+    case CARD_CREATURE:
+    {
+        int slot = find_free_creature_slot(game, player);
+
+        /*
+            The slot may have been filled while the card
+            was waiting to resolve.
+        */
+        if (slot < 0)
+        {
+            add_to_graveyard(
+                &game->board, card, player, GRAVE_ANNIHILATED, NULL);
+            break;
+        }
+
+        enter_board(game, player, slot, card, ENTER_CAST);
+        break;
+    }
+
+    case CARD_ARTIFACT:
+        if (game->board.cards[player][ARTIFACT_SLOT].active)
+        {
+            add_to_graveyard(
+                &game->board, card, player, GRAVE_ANNIHILATED, NULL);
+            break;
+        }
+
+        enter_board(game, player, ARTIFACT_SLOT, card, ENTER_CAST);
+        break;
+
+    case CARD_ENVIRONMENT:
+    {
+        CardInstance *old = get_environment(&game->board);
+        const Card *old_card = NULL;
+
+        /*
+            A new environment always replaces the old one.
+        */
+        if (old != NULL)
+        {
+            old_card = old->card;
+
+            add_to_graveyard(
+                &game->board, old->card, old->owner,
+                GRAVE_REPLACED, old);
+        }
+
+        init_card_instance(
+            &game->board.environment, card, player);
+
+        event = make_event(EV_ENVIRONMENT_CHANGED);
+        event.player = player;
+        event.card = card;
+        event.source_card = old_card;
+
+        emit_event(game, &event);
+        break;
+    }
+
+    case CARD_SPELL:
+    default:
+        /*
+            Phase 5: spell effects resolve here.
+        */
+        add_to_graveyard(
+            &game->board, card, player, GRAVE_CAST, NULL);
+        break;
+    }
+}
+
+
+ActionResult cast_card(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    ActionResult result;
+    GameEvent event;
+    Card *card;
+
+    result = can_cast(game, player, hand_index);
+
+    if (result != ACTION_OK)
+    {
+        emit_failure(game, player, result);
+        return result;
+    }
+
+    card = game->players[player].hand[hand_index];
+
+    /*
+        Pay and take the card out of the hand.
+    */
+    change_mana(game, player, -card->cost);
+
+    game->players[player].hand[hand_index] = NULL;
+
+    event = make_event(EV_CARD_CAST);
+    event.player = player;
+    event.hand_index = hand_index;
+    event.card = card;
+
+    emit_event(game, &event);
+
+    /*
+        Phase 7: the opponent gets to respond here before
+        the card resolves.
+    */
+    resolve_card(game, player, card);
+
+    event = make_event(EV_CARD_RESOLVED);
+    event.player = player;
+    event.card = card;
+
+    emit_event(game, &event);
+
+    check_deaths(game);
+
+    return ACTION_OK;
+}
+
+
+/*=========================================================
+    Combat
+=========================================================*/
+
+ActionResult can_attack(
+    const GameState *game,
+    SlotRef attacker)
+{
+    const CardInstance *instance =
+        instance_at_const(game, attacker);
+
+    if (instance == NULL || !is_creature(instance) ||
+        attacker.slot < FIRST_CREATURE_SLOT)
+    {
+        return ACTION_INVALID;
+    }
+
+    /*
+        Phase 4: Freeze / Flinch prevent attacking.
+    */
+    if (instance->attacks_remaining <= 0)
+        return ACTION_NO_ATTACKS_LEFT;
+
+    return ACTION_OK;
+}
+
+
+int find_attack_targets(
+    const GameState *game,
+    SlotRef attacker,
+    Target *out,
+    int max)
+{
+    const CardInstance *instance;
+    unsigned filter;
+
+    if (can_attack(game, attacker) != ACTION_OK)
+        return 0;
+
+    instance = instance_at_const(game, attacker);
+
+    /*
+        Healers "attack" their own side: any ally creature
+        (itself included) or their own player.
+    */
+    if (instance->healer)
+    {
+        filter = TF_ALLY | TF_CREATURE | TF_PLAYER;
+    }
+    else
+    {
+        filter = TF_ENEMY | TF_CREATURE | TF_GUARDIAN;
+
+        /*
+            The opponent can only be attacked directly when
+            they control no creatures.
+        */
+        if (count_creatures(game, 1 - attacker.side) == 0)
+            filter |= TF_PLAYER;
+    }
+
+    return find_targets(
+        game,
+        attacker.side,
+        filter,
+        NULL,
+        out,
+        max);
+}
+
+
+static int is_legal_attack_target(
+    const GameState *game,
+    SlotRef attacker,
+    const Target *target)
+{
+    Target targets[MAX_TARGETS];
+
+    int count = find_attack_targets(
+        game, attacker, targets, MAX_TARGETS);
+
+    for (int i = 0; i < count; i++)
+    {
+        if (target_equals(&targets[i], target))
+            return 1;
+    }
+
+    return 0;
+}
+
+
+ActionResult attack(
+    GameState *game,
+    SlotRef attacker_ref,
+    Target target)
+{
+    CardInstance *attacker;
+    CardInstance *defender;
+    SlotRef defender_ref;
+    ActionResult result;
+    GameEvent event;
+
+    DamageInfo attacker_hit;
+    DamageInfo defender_hit;
+
+    int attacker_atk;
+    int defender_atk;
+    int attacker_dealt = 0;
+    int defender_dealt = 0;
+
+    int attacker_strikes_first;
+    int defender_strikes_first;
+
+    result = can_attack(game, attacker_ref);
+
+    if (result == ACTION_OK &&
+        !is_legal_attack_target(game, attacker_ref, &target))
+    {
+        result = ACTION_ILLEGAL_TARGET;
+    }
+
+    if (result != ACTION_OK)
+    {
+        if (game != NULL)
+            emit_failure(game, attacker_ref.side, result);
+
+        return result;
+    }
+
+    attacker = instance_at(game, attacker_ref);
+
+    /*
+        Attacks on players: Healers heal their own player,
+        others damage the enemy player. No counter-attack.
+    */
+    if (target.kind == TARGET_PLAYER)
+    {
+        event = make_event(EV_ATTACK_DECLARED);
+        event.player = target.side;
+        event.source = attacker_ref;
+        event.source_card = attacker->card;
+
+        emit_event(game, &event);
+
+        if (attacker->healer)
+        {
+            heal_player(game, target.side, attacker->atk);
+        }
+        else
+        {
+            attacker_hit = make_damage(
+                game, attacker->atk_type, DAMAGE_COMBAT, attacker_ref);
+
+            damage_player(
+                game, target.side, attacker->atk, &attacker_hit);
+        }
+
+        attacker->attacks_remaining--;
+
+        return ACTION_OK;
+    }
+
+    defender_ref = slot_ref(target.side, target.slot);
+    defender = instance_at(game, defender_ref);
+
+    event = creature_event(
+        EV_ATTACK_DECLARED, defender, defender_ref, 0);
+
+    event.source = attacker_ref;
+    event.source_card = attacker->card;
+
+    emit_event(game, &event);
+
+    /*
+        Healers heal an ally creature by their ATK (capped
+        at max HP). No counter-attack.
+    */
+    if (attacker->healer)
+    {
+        heal_creature(game, defender_ref, attacker->atk);
+
+        attacker->attacks_remaining--;
+
+        return ACTION_OK;
+    }
+
+    /*
+        Both hits use the ATK values from before the
+        exchange.
+    */
+    attacker_atk = attacker->atk;
+    defender_atk = defender->atk;
+
+    attacker_hit = make_damage(
+        game, attacker->atk_type, DAMAGE_COMBAT, attacker_ref);
+
+    defender_hit = make_damage(
+        game, defender->atk_type, DAMAGE_COUNTER, defender_ref);
+
+    attacker_strikes_first =
+        attacker->first_strike && !defender->first_strike;
+
+    defender_strikes_first =
+        defender->first_strike && !attacker->first_strike;
+
+    /*
+        Phase 4: Freeze (no counter-attack), Parry, and
+        Invincibility change this exchange.
+    */
+    if (attacker_strikes_first)
+    {
+        attacker_dealt = deal_damage(
+            game, defender_ref, attacker_atk, &attacker_hit);
+
+        if (defender->hp > 0)
+        {
+            defender_dealt = deal_damage(
+                game, attacker_ref, defender_atk, &defender_hit);
+        }
+    }
+    else if (defender_strikes_first)
+    {
+        defender_dealt = deal_damage(
+            game, attacker_ref, defender_atk, &defender_hit);
+
+        if (attacker->hp > 0)
+        {
+            attacker_dealt = deal_damage(
+                game, defender_ref, attacker_atk, &attacker_hit);
+        }
+    }
+    else
+    {
+        attacker_dealt = deal_damage(
+            game, defender_ref, attacker_atk, &attacker_hit);
+
+        defender_dealt = deal_damage(
+            game, attacker_ref, defender_atk, &defender_hit);
+    }
+
+    attacker->attacks_remaining--;
+
+    /*
+        Vampirism: only creatures that survived the exchange
+        gain the damage they dealt.
+    */
+    if (attacker->vampirism && attacker->hp > 0)
+        gain_hp(game, attacker_ref, attacker_dealt);
+
+    if (defender->vampirism && defender->hp > 0)
+        gain_hp(game, defender_ref, defender_dealt);
+
+    check_deaths(game);
+
+    return ACTION_OK;
+}

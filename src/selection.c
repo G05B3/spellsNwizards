@@ -79,6 +79,39 @@ static int read_key(void)
 }
 
 /*=========================================================
+    Option Highlight
+=========================================================*/
+
+/*
+    Card options get a coloured outline. Options with a
+    label (e.g. a player) are highlighted by redrawing the
+    label in the given colour.
+*/
+static void draw_option(
+    const SelectionOption *option,
+    Color color)
+{
+    if (option->label != NULL)
+    {
+        draw_text(
+            option->position.x,
+            option->position.y,
+            color,
+            "%s",
+            option->label);
+
+        reset_color();
+        return;
+    }
+
+    draw_outline(
+        option->position.x,
+        option->position.y,
+        color);
+}
+
+
+/*=========================================================
     Selection
 =========================================================*/
 
@@ -97,10 +130,7 @@ int select_target(
     */
     if (option_count > 0)
     {
-        draw_outline(
-            options[current].position.x,
-            options[current].position.y,
-            HOVER_COLOR);
+        draw_option(&options[current], HOVER_COLOR);
     }
 
     while (1)
@@ -117,10 +147,7 @@ int select_target(
         {
             if (option_count > 0)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
             }
 
             return SELECT_PASS;
@@ -136,10 +163,7 @@ int select_target(
         {
             if (option_count > 0)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
             }
 
             return SELECT_CANCEL;
@@ -168,17 +192,11 @@ int select_target(
         {
             if (current > 0)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
 
                 current--;
 
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    HOVER_COLOR);
+                draw_option(&options[current], HOVER_COLOR);
             }
         }
 
@@ -186,17 +204,11 @@ int select_target(
         {
             if (current < option_count - 1)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
 
                 current++;
 
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    HOVER_COLOR);
+                draw_option(&options[current], HOVER_COLOR);
             }
         }
 
@@ -204,17 +216,11 @@ int select_target(
         {
             if (current > 0)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
 
                 current--;
 
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    HOVER_COLOR);
+                draw_option(&options[current], HOVER_COLOR);
             }
         }
 
@@ -222,34 +228,22 @@ int select_target(
         {
             if (current < option_count - 1)
             {
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    options[current].normal_color);
+                draw_option(&options[current], options[current].normal_color);
 
                 current++;
 
-                draw_outline(
-                    options[current].position.x,
-                    options[current].position.y,
-                    HOVER_COLOR);
+                draw_option(&options[current], HOVER_COLOR);
             }
         }
 
         else if (key == '\n' ||
                  key == '\r')
         {
-            draw_outline(
-                options[current].position.x,
-                options[current].position.y,
-                SELECTION_COLOR);
+            draw_option(&options[current], SELECTION_COLOR);
 
             usleep(500000);
 
-            draw_outline(
-                options[current].position.x,
-                options[current].position.y,
-                options[current].normal_color);
+            draw_option(&options[current], options[current].normal_color);
 
             return current;
         }

@@ -1,0 +1,128 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Spells & Wizards is a two-player card game written in C11 that renders entirely in the terminal using 256-color ANSI escapes and UTF-8 box drawing. It targets Linux (termios, `ioctl`, `unistd.h`). There are no external dependencies besides the vendored `src/cJSON.c`. There is no linter. Rule tests live in `tests/`.
+
+It is a rewrite and expansion of the author's earlier Windows-only version at `../ASCII_Card_Game` (read-only reference). That version has `snw.h`, `pr.c` (turn loop and combat), `cards.c` (card stats, art and the `TriggerEffect` switch) and `snwtitle.c` (title screen), and was built with `Z_Compiler.bat`. Use it for the original card ideas and rules. Do not copy its structure: it relies on globals, `short` flags and `conio`.
+
+**`spellsNwizards_ideas.txt` is the design source**: rules, statuses, abilities, the numbered effect list (the `[n]` after "On cast" refers to it; **the list is incomplete**, so new effect IDs are expected), ~120 card designs (only some are in `card_info.json` yet) and a sample deck. When implementing a card, use its text there; when it disagrees with `card_info.json`, ask.
+
+**`ROADMAP.md` is the plan**: phases, what's done, and open design questions. Check it before starting a feature, and tick items off / move answered questions into "Game rules" below as work lands.
+
+## Build & run
+
+All binaries are built at the repo root by the Makefile (`make` builds all; `make clean` removes them). **Every program must be run from the repo root**: paths like `src/card_info.json` and `decks/` are hard-coded relative paths.
+
+| Target | Binary | Entry point | Purpose |
+|---|---|---|---|
+| `carddb` | `./carddb` | `create_cards.c` | CLI that appends a card to `src/card_info.json` (`-a/--add_card NAME`, `-i`, `-p`, `--atk`, `--hp`, `--cost`, `-at`, `-ct`, `-r`, `--abilities`, `--on_cast`, `--on_death`) |
+| `card_viewer` | `./card_viewer` (`make run`) | `card_viewer.c` | Draws every card in the database |
+| `deck_builder` | `./deck_builder <deck.txt>` | `deck_builder.c` | Converts a text deck list (see `test_deck.txt`: `name:`, `front_card:`, then `Nx Card Name` lines) into a JSON deck |
+| `board_viewer` | `./board_viewer` | `board_viewer.c` | Renders the empty board |
+| `deckui` | `./deckui` | `deck_ui.c` | Interactive deck selection screen |
+| `initialstate` | `./initialstate` | `initial_state.c` | The game: pick a deck, play human (bottom) vs AI (top), both using that deck |
+| `test` | `make test` | `tests/test_rules.c` | Headless rule tests (no renderer). One binary: to run a single test, comment out the other `run(...)` lines in `main()` |
+
+Every `src/*.c` file without a `main()` is shared (`LIB_SRC`) and linked into each program and the tests automatically. **A new file containing `main()` must be added to `ENTRY_SRC`** in the Makefile. `carddb` and `deck_builder` link only the card loader.
+
+## Architecture
+
+The game is split into **rules** (state changes only) and **presentation** (drawing, input), joined by **events** and **controllers**:
+
+```
+controllers (human_controller.c / ai_controller.c)  -- decide what to do
+        |  choose_card_to_cast / choose_attack / choose_target
+game_state.c  play_game / play_turn / main_phase / attack_phase  -- ask controller, call rules
+turn.c   begin_turn, set_phase, end_turn, check_game_over     -- turn structure (rules only)
+        |
+rules.c  cast_card, attack, deal_damage, draw_cards...  -- change GameState, emit events
+        |  emit_event
+events.c  -> listeners: renderer.c (draw + log + pause); Phase 5: trigger dispatcher
+```
+
+**Rules for working in this code:**
+- **`rules.c` never draws, prints, sleeps or reads input.** The AI, the tests and a future network player all use it. Screen output belongs in `renderer.c`'s event listener, and input belongs in `human_controller.c`.
+- **Never edit `hp`, `atk`, `mana`, hand or board slots directly** from game code. Use the `rules.h` functions (`deal_damage`, `heal_creature`, `gain_hp`, `modify_atk`, `change_mana`, `destroy_card` / `annihilate_card`, `draw_cards`, `add_card_to_hand`, `return_to_hand`, `spawn_creature`, …). They enforce the rules (immunities, max HP, ATK ≥ 0, full hand → annihilated) and emit the events the renderer and future triggers depend on. Tests are the exception, setting up state by hand.
+- Damage doesn't remove creatures. Call `check_deaths()` after a complete action (`cast_card` and `attack` already do). Removed instances are stored as snapshots in the graveyard, including `last_damage`: cause and source card (the killer).
+- `rules.c` validates legality itself: `attack()` rejects illegal targets, including the Guardian rule. Controllers only pick, so a buggy AI can't cheat.
+- New kinds of player decisions → new function pointer in `Controller` (`controller.h`), implemented in both controllers.
+- New game happenings → new `EventType` in `events.h` (document which fields it uses), emitted from `rules.c`, handled in `renderer.c`.
+- Player index == board side: `PLAYER_ONE`/`PLAYER_SIDE` = 0 (bottom, hand shown), `PLAYER_TWO`/`OPPONENT_SIDE` = 1.
+- Hooks for later phases are marked in comments as `Phase N:` (e.g. Invincibility in `destroy_card`/`deal_damage`, the stack in `cast_card`).
+
+Modules:
+
+- **`access.c/h`** – terminal primitives: `Color` enum (xterm-256 indices), cursor movement, card dimensions (`CLENGTH`, `CHEIGHT`), box-drawing glyph macros, `draw*` helpers, terminal size via `ioctl`.
+- **`cards.c/h`** – immutable `Card` definitions and `CardDatabase` (`load_cards`, `get_card`). Parses `src/card_info.json`. Ability strings in JSON (`"Healer"`, `"First Strike"`, `"Multiple Attacks"`, `"Poison Tip"`, `"Call Kin"`, `"Army"`, `"Status Immunity"`, …) are mapped to struct fields in `parse_ability`; card type / attack type / status / race names are matched case-insensitively in the `parse_*` helpers. Adding a new ability or status means updating the `Card` struct, `parse_ability`, and the mirrored runtime fields in `CardInstance`.
+- **`card_artwork.c/h`** – draws a card frame and its picture. Art is hand-coded per card: `draw_image` switches on `card->image_id`, so a new card's `image_id` needs a matching `case` there. `color_palette` from JSON feeds the art colors.
+- **`deck.c/h`** – `Deck` (array of `Card*` pointers into the database, duplicates = copies) and `DeckDatabase`; loads every `.json` in `decks/`, validating against the rules in `deck.h` (`DECK_SIZE` 40, per-type copy limits). Also contains the interactive deck picker.
+- **`board_art.c/h`** – static board layout: `BoardPosition` arrays for board slots (`[side][slot]`, slot 0 = artifact, 1–4 = creatures), hand slots, stack slots, environment slot (filled in by `draw_board`, so call it first); one-line event log (`write_event`) and player info panel.
+- **`board_state.c/h`** – `CardInstance` (runtime copy of a `Card`: stats, `max_hp`, `owner`, abilities, status counters, immunities, `last_damage`), `SlotRef`, `DamageInfo`, `BoardState`, and the shared graveyard of `GraveyardEntry` snapshots (`last_fallen_creature`).
+- **`player.c/h`** – `Player` (hp, mana, `Deck`, hand, `deck_position` draw index); starting values `PLAYER_STARTING_HP/MANA`, `OPENING_HAND_SIZE`.
+- **`game_state.c/h`** – `GameState` (players, board, `card_db`, `controllers[2]`, event listeners, turn tracking: `current_player`, `phase`, `round`, `game_over`, `winner`) and the game / phase loops.
+- **`turn.c/h`** – turn structure: `start_game`, `begin_turn` (attacks reset, Mana Generation, draw step), `set_phase`, `end_turn`, `check_game_over`.
+- **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`** (AI is a stub until Phase 3), **`renderer.c/h`** – see above.
+- **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
+
+Not built yet: card effects (`on_cast` / `on_death` are parsed integers with no code behind them), statuses (parsed, no rules), the real AI (`ai_controller.c` casts its most expensive card and never attacks).
+
+Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
+
+## Design decisions (settled with the author)
+
+- **Opponent**: the first playable target is human vs a **simple AI**, with networking possibly later. Player decisions should go through a per-player controller (human UI or AI), not straight to `selection.c`, so rules can run without the UI.
+- **Effects**: hard-coded C functions selected by **effect ID**, but **parameterized**. Example: "give +A/+B to all other `<ally|enemy|both>` creatures of race R", or "target player draws X". Each card lists which effects it has and **which trigger** fires each one (on cast/enter, on death, after draw step, whenever X, …). Prefer adding a parameter to an existing effect over writing a new one-off effect.
+- **Stack / responses**: MTG-style. When **any** card is cast during a main phase, the opponent may respond with **any spell** (only spells can respond). The caster may respond to that. Max depth **3** (cast → response → counter-response), which is why there are 3 `stack_slots`. Resolution is last-in, first-out.
+- **Environments**: one on the whole board; casting a new one replaces it. They can change costs, mana income, status rules and abilities. **Artifacts**: one per player (board slot 0), no HP. They have passive effects and/or activated abilities (pay mana, once per turn) and **Usage** counters. They are removed only by specific effects or when usage runs out.
+
+## Game rules
+
+**Start**: 20 HP, 1 mana, 5-card opening hand (`player.h`).
+
+**Turn**: Draw step (+1 mana, except on a player's first turn; only environments change income; draw 1) → Main 1 → Attack → Main 2. A **round** = one player's turn followed by the opponent's. At the start of your turn your creatures' attacks reset (Multiple Attacks X = X attacks per round, on your turn).
+
+- **Drawing**: with a full hand you don't draw; with an empty deck you can't draw.
+- **Losing**: at HP ≤ 0. You also lose at any moment you are decked out with no cards in hand and none on your side of the board.
+
+**Combat**: the attacker picks a target, deals its ATK, and the defender counter-attacks with its ATK. Creatures with Guardian must be targeted before other creatures of that player. A player can be attacked directly only when they control no creatures (no counter-attack).
+
+**Stats**:
+- ATK/HP changes are **permanent** on that creature (combat, burn, poison, blight, effects). ATK never goes below 0.
+- **Heal** raises HP up to max HP. **Gain HP** raises both HP and max HP.
+
+**Removal**:
+- **Destroy** respects Invincibility / "cannot be destroyed". **Annihilate** always removes the card.
+- A card returned to a full hand is annihilated.
+
+**Statuses** are counters in `CardInstance.current_status[]`:
+- Inflicting a status the creature already has **adds** counters.
+- Duration statuses tick at the start of their creature's controller's turn. Decay ticks at the start of every player's turn.
+
+- **Poison X**: −1 ATK and −1 HP per tick, for X ticks.
+- **Burn X**: 1 damage per tick, for X ticks.
+- **Regeneration X**: +1 HP per tick, for X ticks.
+- **Freeze X**: cannot attack or counter-attack. Burn inflicted at any time (including when the freeze is applied) removes all freeze counters.
+- **Flinch X**: cannot attack, can still counter-attack.
+- **Invincibility X**: takes no damage from anything (combat, spells, statuses) and can't be destroyed (only annihilated). Still deals damage.
+- **Parry X**: combat only. Takes no damage and deals the incoming damage back to the attacker.
+- **Blight X**: −X ATK / −X HP once, when inflicted. Permanent counters. **3+ blight counters at any moment → destroyed.**
+- **Decay X**: −X HP every player turn. Permanent. Needs `STATUS_DECAY` added to the enum.
+
+**Standard abilities**:
+- **First Strike**: if its hit kills, no counter-damage.
+- **Guardian**: must be targeted first (see Combat).
+- **Healer**: deals healing (its ATK, capped at max HP) instead of damage. Targets an ally creature (itself included) or its own player. No counter-attack.
+- **Vampirism**: gains the damage drained, `min(ATK, target HP)`, as permanent HP (gain HP, so max HP rises too), only if it survived the exchange. Creature targets only.
+- **Multiple Attacks X**: X = 0 means it never attacks.
+- **Mana Harvest**: +1 mana on a kill (not if the killer dies in the same exchange).
+- **Mana Generation X**: stores X mana at the start of each of its owner's turns and gives it to the owner when the creature dies.
+- **Berserk X**: +X ATK per kill (not if the killer dies in the same exchange).
+- **Army**: on enter, fill your side with a named creature or race.
+- **Call Kin**: each turn add one creature that is weaker or cheaper than the caller.
+- **Immunities**: to attack types (Physical / Magic / Void) and to statuses.
+- **Inflict on attack**: Poison Tip → poison, Flammable / "burn X" → burn, Cold Touch / "freeze X" → freeze, Blight Touch → blight.
+
+Unsettled rules (starting HP/mana, summoning sickness, Void damage, Reach, …) are listed in ROADMAP.md "Open design questions". Don't guess them in code; ask.

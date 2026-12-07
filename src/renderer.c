@@ -1,0 +1,398 @@
+#define _DEFAULT_SOURCE
+#include "renderer.h"
+#include "rules.h"
+#include "card_artwork.h"
+#include "board_art.h"
+#include "access.h"
+#include "turn.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+
+typedef struct
+{
+    int viewer;
+
+} RendererState;
+
+static RendererState renderer_state;
+
+
+/*=========================================================
+    Helpers
+=========================================================*/
+
+static void pause_ms(
+    int ms)
+{
+    fflush(stdout);
+    usleep(ms * 1000);
+}
+
+
+static void log_line(
+    const char *format,
+    const char *a,
+    const char *b,
+    int n)
+{
+    char message[512];
+
+    /*
+        Formats used here take up to two strings and one
+        number, in that order.
+    */
+    if (b != NULL)
+        snprintf(message, sizeof(message), format, a, b, n);
+    else
+        snprintf(message, sizeof(message), format, a, n);
+
+    write_event(message);
+}
+
+
+static void draw_slot(
+    GameState *game,
+    int side,
+    int slot)
+{
+    const CardInstance *instance =
+        &game->board.cards[side][slot];
+
+    if (instance->active)
+    {
+        draw_cardInstance(
+            board_slots[side][slot].x,
+            board_slots[side][slot].y,
+            instance);
+    }
+    else
+    {
+        delete_card(
+            board_slots[side][slot].x,
+            board_slots[side][slot].y);
+    }
+}
+
+
+static void draw_hand_slot(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    const Card *card;
+
+    if (player != renderer_state.viewer ||
+        hand_index < 0 || hand_index >= HAND_SLOTS)
+    {
+        return;
+    }
+
+    card = game->players[player].hand[hand_index];
+
+    if (card != NULL)
+    {
+        draw_card(
+            hand_slots[hand_index].x,
+            hand_slots[hand_index].y,
+            card);
+    }
+    else
+    {
+        delete_card(
+            hand_slots[hand_index].x,
+            hand_slots[hand_index].y);
+    }
+}
+
+
+static void draw_info(
+    GameState *game)
+{
+    draw_players_info(
+        game->players[PLAYER_ONE].name,
+        game->players[PLAYER_ONE].hp,
+        game->players[PLAYER_ONE].mana,
+        game->players[PLAYER_TWO].name,
+        game->players[PLAYER_TWO].hp,
+        game->players[PLAYER_TWO].mana);
+}
+
+
+static const char *player_name(
+    GameState *game,
+    int player)
+{
+    if (player < 0 || player >= PLAYER_COUNT)
+        return "?";
+
+    return game->players[player].name;
+}
+
+
+/*=========================================================
+    Event Listener
+=========================================================*/
+
+static void on_event(
+    GameState *game,
+    const GameEvent *event,
+    void *context)
+{
+    const char *name =
+        event->card != NULL ? event->card->name : "?";
+
+    const char *source =
+        event->source_card != NULL ? event->source_card->name : "?";
+
+    (void)context;
+
+    switch (event->type)
+    {
+    case EV_CARD_DRAWN:
+    case EV_CARD_ADDED_TO_HAND:
+    case EV_CARD_DISCARDED:
+        draw_hand_slot(game, event->player, event->hand_index);
+        break;
+
+    case EV_CARD_LOST:
+        log_line("%s's hand is full: %s is annihilated",
+                 player_name(game, event->player), name, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_DECK_SHUFFLED:
+        break;
+
+    case EV_CARD_CAST:
+        draw_hand_slot(game, event->player, event->hand_index);
+
+        draw_card(
+            stack_slots[STACK_SLOTS - 1].x,
+            stack_slots[STACK_SLOTS - 1].y,
+            event->card);
+
+        log_line("%s casts %s",
+                 player_name(game, event->player), name, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_CARD_RESOLVED:
+        delete_card(
+            stack_slots[STACK_SLOTS - 1].x,
+            stack_slots[STACK_SLOTS - 1].y);
+        break;
+
+    case EV_ACTION_FAILED:
+        if (event->player == renderer_state.viewer)
+        {
+            write_event(action_result_text(event->amount));
+            pause_ms(RENDER_EVENT_DELAY_MS);
+        }
+        break;
+
+    case EV_CARD_ENTERED:
+        draw_slot(game, event->target.side, event->target.slot);
+
+        if (event->amount == ENTER_SPAWNED)
+        {
+            log_line("%s appears", name, NULL, 0);
+            pause_ms(RENDER_EVENT_DELAY_MS / 2);
+        }
+        break;
+
+    case EV_ENVIRONMENT_CHANGED:
+        draw_card(environment_slot.x, environment_slot.y, event->card);
+        break;
+
+    case EV_CARD_LEFT_BOARD:
+        draw_slot(game, event->target.side, event->target.slot);
+
+        if (event->amount == GRAVE_ANNIHILATED)
+            log_line("%s is annihilated", name, NULL, 0);
+        else
+            log_line("%s dies", name, NULL, 0);
+
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_RETURNED_TO_HAND:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s returns to %s's hand",
+                 name, player_name(game, event->player), 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_ATTACK_DECLARED:
+        /*
+            card == NULL: the target is a player.
+        */
+        if (event->card == NULL)
+        {
+            log_line("%s attacks %s", source,
+                     player_name(game, event->player), 0);
+        }
+        else
+        {
+            log_line("%s attacks %s", source, name, 0);
+        }
+
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_DAMAGED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s takes %d damage", name, NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_DAMAGE_PREVENTED:
+        log_line("%s is immune!", name, NULL, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_HEALED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s heals %d HP", name, NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_HP_GAINED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s gains %d HP", name, NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_ATK_CHANGED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s's ATK changes by %+d", name, NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_PLAYER_DAMAGED:
+        draw_info(game);
+        log_line("%s takes %d damage",
+                 player_name(game, event->player), NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_PLAYER_HEALED:
+        draw_info(game);
+        log_line("%s heals %d HP",
+                 player_name(game, event->player), NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_MANA_CHANGED:
+        draw_info(game);
+        break;
+
+    case EV_TURN_START:
+    {
+        char message[MAX_PLAYER_NAME + 64];
+
+        draw_round_number(event->amount);
+
+        snprintf(message, sizeof(message), "Round %d: %s's turn",
+                 event->amount, player_name(game, event->player));
+
+        write_event(message);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+    }
+
+    case EV_PHASE_START:
+        /*
+            The human's prompts already name the phase; for
+            the other player, show it briefly.
+        */
+        if (event->player != renderer_state.viewer &&
+            event->amount != PHASE_DRAW &&
+            event->amount != PHASE_END)
+        {
+            char message[MAX_PLAYER_NAME + 64];
+
+            snprintf(message, sizeof(message), "%s - %s",
+                     player_name(game, event->player),
+                     phase_name(event->amount));
+
+            write_event(message);
+            pause_ms(RENDER_EVENT_DELAY_MS);
+        }
+        break;
+
+    case EV_GAME_OVER:
+        if (event->player < 0)
+            write_event("GAME OVER - It's a draw!");
+        else
+            log_line("GAME OVER - %s wins!",
+                     player_name(game, event->player), NULL, 0);
+
+        pause_ms(RENDER_EVENT_DELAY_MS * 2);
+        break;
+
+    default:
+        break;
+    }
+
+    fflush(stdout);
+}
+
+
+/*=========================================================
+    Public
+=========================================================*/
+
+void renderer_attach(
+    GameState *game,
+    int viewer)
+{
+    renderer_state.viewer = viewer;
+
+    add_event_listener(game, on_event, &renderer_state);
+}
+
+
+void renderer_detach(
+    GameState *game)
+{
+    remove_event_listener(game, on_event);
+}
+
+
+void render_full(
+    GameState *game)
+{
+    CardInstance *environment;
+
+    clear_screen();
+
+    draw_board(NULL);
+
+    for (int side = 0; side < PLAYER_COUNT; side++)
+    {
+        for (int slot = 0; slot < BOARD_SLOTS; slot++)
+        {
+            if (game->board.cards[side][slot].active)
+                draw_slot(game, side, slot);
+        }
+    }
+
+    environment = get_environment(&game->board);
+
+    if (environment != NULL)
+    {
+        draw_card(
+            environment_slot.x,
+            environment_slot.y,
+            environment->card);
+    }
+
+    for (int i = 0; i < HAND_SLOTS; i++)
+        draw_hand_slot(game, renderer_state.viewer, i);
+
+    draw_info(game);
+
+    fflush(stdout);
+}

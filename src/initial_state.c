@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "access.h"
 #include "player.h"
@@ -8,6 +9,9 @@
 #include "board_art.h"
 #include "card_artwork.h"
 #include "game_state.h"
+#include "rules.h"
+#include "controller.h"
+#include "renderer.h"
 
 #define CARD_DATABASE_FILE "src/card_info.json"
 #define DECK_DIRECTORY     "decks"
@@ -30,6 +34,9 @@ int main(void)
     init_game_state_with_players(&game, "Coninhas", "Coninhas2");
 
     int selected;
+
+    Controller human = human_controller();
+    Controller ai = ai_controller();
 
 
     /*-----------------------------------------------------
@@ -95,66 +102,41 @@ int main(void)
         deck_selector(
             &decks);
 
+    if (selected < 0)
+        return 0;
+
     selected_deck = decks.decks[selected];
 
-    /*
-        Start with a clean screen.
-    */
-    clear_screen();
-
-    /*
-        Draw board.
-    */
-    draw_board(NULL);
-
-    /*
-        Give selected deck to player.
-    */
-    add_deck_to_player(
-        &((&game)->players[0]),
-        &selected_deck);
-
-    add_deck_to_player(&((&game)->players[1]), &selected_deck);
-
-    /*
-        Shuffle runtime copy.
-    */
-    shuffle_deck(
-        &((&game)->players[0]).deck);
-
-        getchar();
-
-    /*
-        Opening hand.
-    */
-    draw_cards_to_hand(
-        &((&game)->players[0]),
-        3);
-
-    main_phase(&game, 0);
-
-
-     init_card_instance(
-        &game.board.cards[OPPONENT_SIDE][2],
-        (&cards.cards[7]));
-
-
     /*-----------------------------------------------------
-        Draw card on board
+        Players: human (bottom) vs AI (top).
+        For now both use the selected deck.
     -----------------------------------------------------*/
 
-    draw_card(
-        board_slots[OPPONENT_SIDE][2].x,
-        board_slots[OPPONENT_SIDE][2].y,
-        (&cards.cards[7]));
+    game.card_db = &cards;
+    game.controllers[PLAYER_ONE] = &human;
+    game.controllers[PLAYER_TWO] = &ai;
 
-    sleep(1);
-    attack(&game, 0, 1, 1, 2);
+    add_deck_to_player(&game.players[PLAYER_ONE], &selected_deck);
+    add_deck_to_player(&game.players[PLAYER_TWO], &selected_deck);
+
+    shuffle_deck(&game.players[PLAYER_ONE].deck);
+    shuffle_deck(&game.players[PLAYER_TWO].deck);
+
+    renderer_attach(&game, PLAYER_ONE);
+
+    hide_cursor();
+    render_full(&game);
+
+    play_game(&game);
 
     /*
-        Keep terminal open.
+        Leave the result on screen until a key is pressed.
     */
-    gotoxy(1, 32);
+    getchar();
+
+    show_cursor();
+    reset_color();
+    gotoxy(1, terminal_height);
 
     return 0;
 }

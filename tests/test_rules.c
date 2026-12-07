@@ -1,0 +1,705 @@
+/*
+    Headless rule tests: run with `make test` from the repo
+    root. No renderer is attached, so nothing is drawn and
+    nothing sleeps.
+
+    Each test sets up a GameState by hand, calls rules.h
+    functions and checks the result. A recording listener
+    captures emitted events.
+*/
+
+#include <stdio.h>
+#include <string.h>
+
+#include "rules.h"
+#include "turn.h"
+
+static CardDatabase db;
+static GameState game;
+
+static int checks = 0;
+static int failures = 0;
+
+#define CHECK(cond)                                              \
+    do {                                                         \
+        checks++;                                                \
+        if (!(cond)) {                                           \
+            failures++;                                          \
+            printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        }                                                        \
+    } while (0)
+
+
+/*=========================================================
+    Helpers
+=========================================================*/
+
+#define MAX_RECORDED 256
+
+static EventType recorded[MAX_RECORDED];
+static int recorded_count;
+
+static void record_event(
+    GameState *g,
+    const GameEvent *event,
+    void *context)
+{
+    (void)g;
+    (void)context;
+
+    if (recorded_count < MAX_RECORDED)
+        recorded[recorded_count++] = event->type;
+}
+
+static int count_events(
+    EventType type)
+{
+    int n = 0;
+
+    for (int i = 0; i < recorded_count; i++)
+        n += recorded[i] == type;
+
+    return n;
+}
+
+static Card *card(
+    const char *name)
+{
+    for (int i = 0; i < db.card_count; i++)
+    {
+        if (!strcmp(db.cards[i].name, name))
+            return &db.cards[i];
+    }
+
+    printf("  missing card '%s' in card_info.json\n", name);
+    return NULL;
+}
+
+static SlotRef ref(
+    int side,
+    int slot)
+{
+    SlotRef r;
+
+    r.side = side;
+    r.slot = slot;
+
+    return r;
+}
+
+static CardInstance *at(
+    int side,
+    int slot)
+{
+    return &game.board.cards[side][slot];
+}
+
+/*
+    Fresh game: empty board, recording listener attached,
+    plenty of mana, each deck = 40 x `deck_card`.
+*/
+static void reset(
+    const char *deck_card)
+{
+    init_game_state_with_players(&game, "P1", "P2");
+
+    game.card_db = &db;
+
+    for (int p = 0; p < PLAYER_COUNT; p++)
+    {
+        game.players[p].mana = 50;
+
+        for (int i = 0; i < DECK_SIZE; i++)
+            game.players[p].deck.cards[i] = card(deck_card);
+    }
+
+    recorded_count = 0;
+    add_event_listener(&game, record_event, NULL);
+}
+
+static void put(
+    int side,
+    int slot,
+    const char *name)
+{
+    init_card_instance(at(side, slot), card(name), side);
+}
+
+static void run(
+    const char *name,
+    void (*test)(void))
+{
+    int before = failures;
+
+    test();
+
+    printf("%s %s\n", failures == before ? "ok  " : "FAIL", name);
+}
+
+
+/*=========================================================
+    Combat
+=========================================================*/
+
+static void test_plain_trade(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(at(0, 1)->hp == 1);
+    CHECK(at(1, 1)->hp == 1);
+    CHECK(at(0, 1)->attacks_remaining == 0);
+    CHECK(count_events(EV_ATTACK_DECLARED) == 1);
+    CHECK(count_events(EV_DAMAGED) == 2);
+}
+
+static void test_no_attacks_left(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");     /* 2/3, 1 attack */
+    put(1, 1, "Skeleton");    /* 2/4, immune to physical: both survive */
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(at(0, 1)->active);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_NO_ATTACKS_LEFT);
+    CHECK(count_events(EV_ACTION_FAILED) == 1);
+}
+
+static void test_first_strike_kill_prevents_counter(void)
+{
+    reset("Warrior");
+    put(0, 1, "Archer");      /* 2/1 first strike */
+    put(1, 1, "Warrior");
+    at(1, 1)->hp = 2;
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(at(0, 1)->active && at(0, 1)->hp == 1);
+    CHECK(!at(1, 1)->active);
+    CHECK(game.board.graveyard.count == 1);
+}
+
+static void test_first_strike_blocked_still_countered(void)
+{
+    reset("Warrior");
+    put(0, 1, "Archer");      /* physical */
+    put(1, 1, "Skeleton");    /* immune to physical, 2 ATK */
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(count_events(EV_DAMAGE_PREVENTED) == 1);
+    CHECK(!at(0, 1)->active);  /* archer died to the counter */
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 4);
+}
+
+static void test_defender_first_strike(void)
+{
+    reset("Warrior");
+    put(0, 1, "Goblin");      /* 1/1 */
+    put(1, 1, "Spear Goblin"); /* 2/1 first strike */
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(!at(0, 1)->active);
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 1);
+}
+
+static void test_vampirism_capped(void)
+{
+    reset("Warrior");
+    put(0, 1, "Vampire");     /* 3/3 */
+    put(1, 1, "Goblin");      /* 1/1 */
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    /* took 1, drained min(3, 1) = 1 */
+    CHECK(at(0, 1)->hp == 3);
+    CHECK(at(0, 1)->max_hp == 4);
+    CHECK(!at(1, 1)->active);
+}
+
+static void test_vampirism_needs_survival(void)
+{
+    reset("Warrior");
+    put(0, 1, "Vampire");     /* 3/3 */
+    put(1, 1, "Big Goblin");  /* 4/7 */
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(!at(0, 1)->active);
+    CHECK(count_events(EV_HP_GAINED) == 0);
+}
+
+static void test_guardian(void)
+{
+    Target targets[MAX_TARGETS];
+    int n;
+
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+    put(1, 2, "Soldier");     /* guardian */
+
+    n = find_attack_targets(&game, ref(0, 1), targets, MAX_TARGETS);
+
+    CHECK(n == 1);
+    CHECK(n == 1 && targets[0].slot == 2);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_ILLEGAL_TARGET);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 2)) == ACTION_OK);
+}
+
+static void test_cannot_attack_own_side(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(0, 2, "Warrior");
+
+    CHECK(attack(&game, ref(0, 1), creature_target(0, 2)) == ACTION_ILLEGAL_TARGET);
+}
+
+static void test_death_records_killer(void)
+{
+    const GraveyardEntry *entry;
+
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    put(1, 1, "Warrior");
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    entry = last_fallen_creature(&game.board);
+
+    CHECK(entry != NULL);
+    CHECK(entry != NULL && entry->card == card("Warrior"));
+    CHECK(entry != NULL && entry->owner == 1);
+    CHECK(entry != NULL && entry->instance.last_damage.cause == DAMAGE_COMBAT);
+    CHECK(entry != NULL && entry->instance.last_damage.source_card == card("Big Goblin"));
+}
+
+
+/*=========================================================
+    Stats
+=========================================================*/
+
+static void test_stat_pipeline(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");     /* 2/3 */
+
+    DamageInfo hit = make_damage(&game, ATTACK_MAGIC, DAMAGE_EFFECT, ref(-1, NO_SLOT));
+
+    CHECK(deal_damage(&game, ref(0, 1), 2, &hit) == 2);
+    CHECK(heal_creature(&game, ref(0, 1), 5) == 2);     /* capped at max HP */
+    CHECK(at(0, 1)->hp == 3);
+    CHECK(gain_hp(&game, ref(0, 1), 2) == 2);
+    CHECK(at(0, 1)->hp == 5 && at(0, 1)->max_hp == 5);
+    CHECK(modify_atk(&game, ref(0, 1), -5) == -2);      /* ATK >= 0 */
+    CHECK(at(0, 1)->atk == 0);
+    CHECK(deal_damage(&game, ref(0, 1), 9, &hit) == 5); /* dealt = min(amount, hp) */
+    CHECK(check_deaths(&game) == 1);
+    CHECK(!at(0, 1)->active);
+}
+
+static void test_mana_never_negative(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 2;
+
+    CHECK(change_mana(&game, 0, -5) == -2);
+    CHECK(game.players[0].mana == 0);
+}
+
+
+/*=========================================================
+    Casting
+=========================================================*/
+
+static void test_cast_creature(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 2;
+    game.players[0].hand[0] = card("Warrior");
+
+    CHECK(cast_card(&game, 0, 0) == ACTION_OK);
+    CHECK(game.players[0].mana == 0);
+    CHECK(game.players[0].hand[0] == NULL);
+    CHECK(at(0, FIRST_CREATURE_SLOT)->active);
+    CHECK(at(0, FIRST_CREATURE_SLOT)->owner == 0);
+    CHECK(count_events(EV_CARD_CAST) == 1);
+    CHECK(count_events(EV_CARD_ENTERED) == 1);
+    CHECK(count_events(EV_CARD_RESOLVED) == 1);
+}
+
+static void test_cast_failures(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 1;
+    game.players[0].hand[0] = card("Warrior");   /* cost 2 */
+
+    CHECK(cast_card(&game, 0, 0) == ACTION_NOT_ENOUGH_MANA);
+    CHECK(game.players[0].hand[0] != NULL);
+    CHECK(cast_card(&game, 0, 3) == ACTION_INVALID);  /* empty hand slot */
+
+    game.players[0].mana = 50;
+
+    for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+        put(0, slot, "Goblin");
+
+    CHECK(cast_card(&game, 0, 0) == ACTION_NO_CREATURE_SLOT);
+    CHECK(game.players[0].mana == 50);
+}
+
+static void test_cast_spell_goes_to_graveyard(void)
+{
+    reset("Warrior");
+    game.players[0].hand[2] = card("Lightning Bolt");
+
+    CHECK(cast_card(&game, 0, 2) == ACTION_OK);
+    CHECK(game.board.graveyard.count == 1);
+    CHECK(game.board.graveyard.entries[0].reason == GRAVE_CAST);
+}
+
+static void test_environment_replaced(void)
+{
+    reset("Warrior");
+    game.players[0].hand[0] = card("Cursed Grove");
+    game.players[1].hand[0] = card("Snow Storm");
+
+    CHECK(cast_card(&game, 0, 0) == ACTION_OK);
+    CHECK(cast_card(&game, 1, 0) == ACTION_OK);
+    CHECK(get_environment(&game.board)->card == card("Snow Storm"));
+    CHECK(get_environment(&game.board)->owner == 1);
+    CHECK(game.board.graveyard.count == 1);
+    CHECK(game.board.graveyard.entries[0].card == card("Cursed Grove"));
+    CHECK(game.board.graveyard.entries[0].reason == GRAVE_REPLACED);
+}
+
+
+/*=========================================================
+    Zones
+=========================================================*/
+
+static void test_draw_limits(void)
+{
+    reset("Warrior");
+
+    CHECK(draw_cards(&game, 0, 7) == MAX_HAND_SIZE);   /* stops at full hand */
+    CHECK(game.players[0].deck_position == MAX_HAND_SIZE);
+
+    discard_card(&game, 0, 1);
+    game.players[0].deck_position = DECK_SIZE;          /* decked out */
+
+    CHECK(draw_cards(&game, 0, 1) == 0);
+    CHECK(count_events(EV_CARD_DRAWN) == MAX_HAND_SIZE);
+}
+
+static void test_return_to_full_hand_annihilates(void)
+{
+    reset("Warrior");
+    draw_cards(&game, 1, MAX_HAND_SIZE);
+    put(1, 1, "Knight");
+
+    CHECK(return_to_hand(&game, ref(1, 1)) == -1);
+    CHECK(!at(1, 1)->active);
+    CHECK(count_events(EV_CARD_LOST) == 1);
+    CHECK(game.board.graveyard.count == 1);
+    CHECK(game.board.graveyard.entries[0].reason == GRAVE_ANNIHILATED);
+}
+
+static void test_return_to_hand(void)
+{
+    reset("Warrior");
+    put(1, 1, "Knight");
+
+    CHECK(return_to_hand(&game, ref(1, 1)) == 0);
+    CHECK(game.players[1].hand[0] == card("Knight"));
+    CHECK(!at(1, 1)->active);
+}
+
+static bool is_spell(
+    const Card *c,
+    void *context)
+{
+    (void)context;
+    return c->card_type == CARD_SPELL;
+}
+
+static void test_search_deck(void)
+{
+    int embers = 0;
+
+    reset("Warrior");
+    game.players[0].deck.cards[30] = card("Embers");
+
+    CHECK(search_deck(&game, 0, is_spell, NULL) == 0);
+    CHECK(game.players[0].hand[0] == card("Embers"));
+    CHECK(game.players[0].deck_position == 1);
+
+    for (int i = game.players[0].deck_position; i < DECK_SIZE; i++)
+        embers += game.players[0].deck.cards[i] == card("Embers");
+
+    CHECK(embers == 0);
+    CHECK(search_deck(&game, 0, is_spell, NULL) == -1);
+}
+
+static void test_spawn(void)
+{
+    reset("Warrior");
+
+    for (int i = 0; i < CREATURE_SLOTS; i++)
+        CHECK(spawn_creature(&game, 1, card("Soldier")) == FIRST_CREATURE_SLOT + i);
+
+    CHECK(spawn_creature(&game, 1, card("Soldier")) == -1);
+    CHECK(count_creatures(&game, 1) == CREATURE_SLOTS);
+}
+
+
+/*=========================================================
+    Turns (Phase 2)
+=========================================================*/
+
+/*
+    Fresh game at the real starting values, opening hands
+    drawn, player one to move.
+*/
+static void reset_game(
+    const char *deck_card)
+{
+    reset(deck_card);
+
+    for (int p = 0; p < PLAYER_COUNT; p++)
+        game.players[p].mana = PLAYER_STARTING_MANA;
+
+    start_game(&game, PLAYER_ONE);
+}
+
+/*
+    End the current turn and start the next one.
+*/
+static void next_turn(void)
+{
+    end_turn(&game);
+    begin_turn(&game);
+}
+
+static void test_attacks_refresh_each_own_turn(void)
+{
+    reset_game("Warrior");
+    begin_turn(&game);                       /* P1, round 1 */
+
+    put(0, 1, "Knight");                     /* Multiple Attacks 2 */
+    put(1, 1, "Skeleton");                   /* survives physical hits */
+    put(1, 2, "Skeleton");
+    at(0, 1)->attacks_remaining = at(0, 1)->multiple_attacks;
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 2)) == ACTION_OK);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_NO_ATTACKS_LEFT);
+
+    next_turn();                             /* P2: P1's creatures stay spent */
+    CHECK(game.current_player == PLAYER_TWO);
+    CHECK(at(0, 1)->attacks_remaining == 0);
+
+    next_turn();                             /* P1 again, round 2 */
+    CHECK(game.current_player == PLAYER_ONE);
+    CHECK(game.round == 2);
+    CHECK(at(0, 1)->attacks_remaining == 2);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+}
+
+static void test_mana_and_draw_step(void)
+{
+    reset_game("Warrior");
+
+    CHECK(game.players[0].deck_position == OPENING_HAND_SIZE);
+
+    begin_turn(&game);                       /* P1 first turn: no +1 */
+    CHECK(game.players[0].mana == PLAYER_STARTING_MANA);
+    CHECK(game.players[0].deck_position == OPENING_HAND_SIZE); /* hand full: no draw */
+
+    next_turn();                             /* P2 first turn */
+    CHECK(game.players[1].mana == PLAYER_STARTING_MANA);
+
+    discard_card(&game, 0, 0);
+    next_turn();                             /* P1 second turn: +1, draws */
+    CHECK(game.players[0].mana == PLAYER_STARTING_MANA + 1);
+    CHECK(game.players[0].hand[0] != NULL);
+    CHECK(game.players[0].deck_position == OPENING_HAND_SIZE + 1);
+}
+
+static void test_direct_attack(void)
+{
+    Target targets[MAX_TARGETS];
+    int n;
+
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Goblin");
+
+    n = find_attack_targets(&game, ref(0, 1), targets, MAX_TARGETS);
+    CHECK(n == 1 && targets[0].kind == TARGET_CREATURE);
+    CHECK(attack(&game, ref(0, 1), player_target(1)) == ACTION_ILLEGAL_TARGET);
+
+    annihilate_card(&game, ref(1, 1));
+    at(0, 1)->attacks_remaining = 1;
+
+    n = find_attack_targets(&game, ref(0, 1), targets, MAX_TARGETS);
+    CHECK(n == 1 && targets[0].kind == TARGET_PLAYER && targets[0].side == 1);
+    CHECK(attack(&game, ref(0, 1), player_target(1)) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+    CHECK(at(0, 1)->hp == 3);                /* no counter-attack */
+}
+
+static void test_healer(void)
+{
+    reset("Warrior");
+    put(0, 1, "White Mage");                 /* 1 ATK healer */
+    put(0, 2, "Warrior");
+    put(1, 1, "Goblin");
+    at(0, 2)->hp = 1;
+    game.players[0].hp = 10;
+    at(0, 1)->attacks_remaining = 3;
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_ILLEGAL_TARGET);
+    CHECK(attack(&game, ref(0, 1), creature_target(0, 2)) == ACTION_OK);
+    CHECK(at(0, 2)->hp == 2);
+    CHECK(at(0, 1)->hp == 3);                /* no counter */
+    CHECK(attack(&game, ref(0, 1), player_target(0)) == ACTION_OK);
+    CHECK(game.players[0].hp == 11);
+}
+
+static void test_berserk_and_mana_harvest(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 0;
+    put(0, 1, "Dragonslayer");               /* Berserk 1 */
+    put(0, 2, "Mana Hoarder");               /* Mana Harvest */
+    put(1, 1, "Goblin");
+    put(1, 2, "Goblin");
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+    CHECK(at(0, 1)->atk == card("Dragonslayer")->atk + 1);
+
+    attack(&game, ref(0, 2), creature_target(1, 2));
+    CHECK(game.players[0].mana == 1);
+}
+
+static void test_no_reward_if_killer_dies(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+    at(0, 1)->hp = 2;
+    at(0, 1)->berserk = 5;
+    at(1, 1)->hp = 2;
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+
+    CHECK(!at(0, 1)->active && !at(1, 1)->active);
+    CHECK(count_events(EV_ATK_CHANGED) == 0);
+}
+
+static void test_mana_generation(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Mana Hoarder");               /* Mana Generation 1 */
+
+    begin_turn(&game);
+    next_turn();
+    next_turn();                             /* P1's 2nd turn */
+    CHECK(at(0, 1)->stored_mana == 2);
+
+    int mana = game.players[0].mana;
+    destroy_card(&game, ref(0, 1));
+    CHECK(game.players[0].mana == mana + 2);
+}
+
+static void test_game_over_hp(void)
+{
+    reset_game("Warrior");
+
+    CHECK(!check_game_over(&game));
+
+    game.players[1].hp = 0;
+    CHECK(check_game_over(&game));
+    CHECK(game.winner == PLAYER_ONE);
+    CHECK(count_events(EV_GAME_OVER) == 1);
+
+    check_game_over(&game);
+    CHECK(count_events(EV_GAME_OVER) == 1);  /* emitted once */
+}
+
+static void test_game_over_deck_out(void)
+{
+    reset("Warrior");
+
+    game.players[0].deck_position = DECK_SIZE;   /* decked out, empty hand */
+    put(0, 1, "Goblin");
+    CHECK(!check_game_over(&game));              /* still has a card on board */
+
+    annihilate_card(&game, ref(0, 1));
+    CHECK(check_game_over(&game));
+    CHECK(game.winner == PLAYER_TWO);
+}
+
+static void test_game_over_draw(void)
+{
+    reset("Warrior");
+    game.players[0].hp = 0;
+    game.players[1].hp = -3;
+
+    CHECK(check_game_over(&game));
+    CHECK(game.winner == -1);
+}
+
+
+/*=========================================================
+    Main
+=========================================================*/
+
+int main(void)
+{
+    if (!load_cards(&db, "src/card_info.json"))
+    {
+        printf("could not load src/card_info.json (run from the repo root)\n");
+        return 1;
+    }
+
+    run("combat: plain trade", test_plain_trade);
+    run("combat: no attacks left", test_no_attacks_left);
+    run("combat: first strike kill prevents counter", test_first_strike_kill_prevents_counter);
+    run("combat: blocked first strike is still countered", test_first_strike_blocked_still_countered);
+    run("combat: defender first strike", test_defender_first_strike);
+    run("combat: vampirism capped at target HP", test_vampirism_capped);
+    run("combat: vampirism needs survival", test_vampirism_needs_survival);
+    run("combat: guardian", test_guardian);
+    run("combat: cannot attack own side", test_cannot_attack_own_side);
+    run("combat: death records killer", test_death_records_killer);
+    run("stats: damage / heal / gain / atk", test_stat_pipeline);
+    run("stats: mana never negative", test_mana_never_negative);
+    run("cast: creature", test_cast_creature);
+    run("cast: failures", test_cast_failures);
+    run("cast: spell to graveyard", test_cast_spell_goes_to_graveyard);
+    run("cast: environment replaced", test_environment_replaced);
+    run("zones: draw limits", test_draw_limits);
+    run("zones: return to full hand annihilates", test_return_to_full_hand_annihilates);
+    run("zones: return to hand", test_return_to_hand);
+    run("zones: search deck", test_search_deck);
+    run("zones: spawn", test_spawn);
+    run("turns: attacks refresh each own turn", test_attacks_refresh_each_own_turn);
+    run("turns: mana and draw step", test_mana_and_draw_step);
+    run("combat: direct attack only on an empty board", test_direct_attack);
+    run("combat: healer", test_healer);
+    run("combat: berserk and mana harvest", test_berserk_and_mana_harvest);
+    run("combat: no reward if the killer dies", test_no_reward_if_killer_dies);
+    run("turns: mana generation", test_mana_generation);
+    run("game over: HP", test_game_over_hp);
+    run("game over: deck out", test_game_over_deck_out);
+    run("game over: draw", test_game_over_draw);
+
+    printf("\n%d checks, %d failed\n", checks, failures);
+
+    return failures == 0 ? 0 : 1;
+}
