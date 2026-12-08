@@ -880,6 +880,7 @@ static void parse_effects(
 
         effect->nullify = cJSON_IsTrue(cJSON_GetObjectItem(item, "nullify"));
         effect->or_player = cJSON_IsTrue(cJSON_GetObjectItem(item, "or_player"));
+        effect->players = cJSON_IsTrue(cJSON_GetObjectItem(item, "players"));
 
         parse_int_field(item, "mana", &effect->mana);
         parse_int_field(item, "amount", &effect->amount);

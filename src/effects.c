@@ -166,6 +166,27 @@ int find_effect_targets(
         }
     }
 
+    /*
+        Players are targets too (Lightning Bolt), whatever is
+        on the board.
+    */
+    if (effect->players && effect->target == EFFECT_TARGET_CHOSEN)
+    {
+        for (int side = PLAYER_COUNT - 1; side >= 0; side--)
+        {
+            if (count >= max)
+                break;
+
+            if ((effect->side == SIDE_ALLY && side != pending->controller) ||
+                (effect->side == SIDE_ENEMY && side == pending->controller))
+            {
+                continue;
+            }
+
+            out[count++] = player_target(side);
+        }
+    }
+
     return count;
 }
 
@@ -998,8 +1019,12 @@ static bool reflect_spell(
 
     if (effect->id == EFFECT_DAMAGE)
     {
+        /*
+            Reflected damage is Void (it hits a player, so
+            the type rarely matters).
+        */
         DamageInfo info = make_damage(
-            game, effect->damage_type, DAMAGE_EFFECT, no_slot());
+            game, ATTACK_VOID, DAMAGE_EFFECT, no_slot());
 
         info.source_card = reflector;
         damage_player(game, pending->controller, effect->amount, &info);
@@ -1283,9 +1308,10 @@ static void describe_targets(
         break;
 
     case EFFECT_TARGET_CHOSEN:
-        snprintf(out, size, "target %s%s%screature",
+        snprintf(out, size, "target %s%s%screature%s",
                  effect->other ? "other " : "",
-                 side_word(effect->side), race);
+                 side_word(effect->side), race,
+                 effect->players ? " or player" : "");
         break;
 
     case EFFECT_TARGET_RANDOM:

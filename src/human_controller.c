@@ -43,6 +43,110 @@ static Color normal_outline(
 }
 
 
+/*=========================================================
+    Inspection mode (I during any selection)
+=========================================================*/
+
+/*
+    What the human was asked last (restored when inspection
+    mode closes) and whose view it is.
+*/
+static char last_prompt[MAX_PLAYER_NAME + 640];
+static GameState *inspect_game;
+static int inspect_player;
+
+static void add_inspectable(
+    SelectionOption *out,
+    int *count,
+    int max,
+    BoardPosition position,
+    Color color,
+    const Card *card,
+    const CardInstance *instance)
+{
+    if (*count >= max || card == NULL)
+        return;
+
+    out[*count].position = position;
+    out[*count].normal_color = color;
+    out[*count].label = NULL;
+    out[*count].card = card;
+    out[*count].instance = instance;
+    out[*count].index = *count;
+    (*count)++;
+}
+
+
+/*
+    Every card on the board (both sides, artifacts), the
+    environment, the stack and the human's hand.
+*/
+static int collect_inspectable(
+    void *context,
+    SelectionOption *out,
+    int max)
+{
+    GameState *game = inspect_game;
+    int count = 0;
+
+    (void)context;
+
+    if (game == NULL)
+        return 0;
+
+    for (int side = PLAYER_COUNT - 1; side >= 0; side--)
+    {
+        for (int slot = 0; slot < BOARD_SLOTS; slot++)
+        {
+            const CardInstance *instance = &game->board.cards[side][slot];
+
+            if (instance->active)
+                add_inspectable(out, &count, max, board_slots[side][slot],
+                                normal_outline(instance->card),
+                                instance->card, instance);
+        }
+    }
+
+    if (game->board.environment.active && game->board.environment.card != NULL)
+        add_inspectable(out, &count, max, environment_slot,
+                        game->board.environment.card->palette[0],
+                        game->board.environment.card, &game->board.environment);
+
+    for (int i = 0; i < game->stack_count; i++)
+        add_inspectable(out, &count, max, stack_slots[STACK_SLOTS - 1 - i],
+                        MAGENTA, game->stack[i].card, NULL);
+
+    for (int i = 0; i < MAX_HAND_SIZE && i < HAND_SLOTS; i++)
+    {
+        const Card *card = game->players[inspect_player].hand[i];
+
+        if (card != NULL)
+            add_inspectable(out, &count, max, hand_slots[i],
+                            normal_outline(card), card, NULL);
+    }
+
+    return count;
+}
+
+
+static void inspection_enter(
+    void *context)
+{
+    (void)context;
+
+    write_event("INSPECTION MODE - move to any card, Enter: inspect it, I / Esc: back");
+}
+
+
+static void inspection_leave(
+    void *context)
+{
+    (void)context;
+
+    write_event(last_prompt);
+}
+
+
 /*
     "Name - Main phase 1: <text>"
 */
@@ -51,17 +155,30 @@ static void prompt(
     int player,
     const char *text)
 {
-    char message[MAX_PLAYER_NAME + 640];
+    InspectionMode mode;
 
     snprintf(
-        message,
-        sizeof(message),
+        last_prompt,
+        sizeof(last_prompt),
         "%s - %s: %s",
         game->players[player].name,
         phase_name(game->phase),
         text);
 
-    write_event(message);
+    write_event(last_prompt);
+
+    /*
+        Any selection that follows can open inspection mode.
+    */
+    inspect_game = game;
+    inspect_player = player;
+
+    mode.collect = collect_inspectable;
+    mode.on_enter = inspection_enter;
+    mode.on_leave = inspection_leave;
+    mode.context = NULL;
+
+    set_inspection_mode(&mode);
 }
 
 

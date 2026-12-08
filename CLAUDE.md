@@ -68,7 +68,7 @@ Modules:
 - **`effects.c/h`** – card effects (rules only), including cast-time targets (`choose_cast_targets`), Counter and spell reflection. `Effect` definitions (ID, trigger, target, parameters) live in `cards.h` and are parsed from each card's `"effects"` array; Army / Call Kin are converted into summon effects at load. Triggers (`on_cast`, `on_enter`, `on_death`, `turn_start`) push `PendingEffect`s onto `GameState.pending`; `resolve_pending_effects()` runs them FIFO (checking deaths after each) at the end of `cast_card`, `attack`, `begin_turn`, `end_turn`. A new effect = new `EffectId` + a case in `apply_effect` + text in `describe_effect`. CardInstance `uid` tells a waiting effect whether "itself" is still on the board.
 - **`modifiers.c/h`** – passive effects of the environment and artifacts (trigger `passive`, effect IDs 10–17): `effective_cost`, `extra_mana_income`, `effective_attacks`, `effective_berserk`, `effective_inflict`, `effective_mana_generation/harvest`, `status_blocked/active`, `status_tick_bonus`, `status_conversion`, `status_death_threshold`, `spells_locked`, `spell_reflector`. Nothing is stored on creatures: rules code must read these instead of the raw `CardInstance` fields (e.g. `effective_attacks` rather than `multiple_attacks`), so a modifier ends the moment its card leaves the board.
 - **`status.c/h`** – statuses: apply / remove / clear / transfer, on-hit infliction, turn ticks (rules only).
-- **`inspection.c/h`** – the CARD INSPECTION box (press I while selecting a card).
+- **`inspection.c/h`** – the CARD INSPECTION box. Pressing I during any `select_target` opens inspection mode (`selection.c` `InspectionMode`; `human_controller.c` sets it in `prompt()` with every card on the board, the environment, the stack and the hand); Enter inspects, I / Esc returns to the interrupted selection.
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`**, **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
 
@@ -85,7 +85,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 ## Design decisions (settled with the author)
 
 - **Opponent**: the first playable target is human vs a **simple AI**, with networking possibly later. Player decisions should go through a per-player controller (human UI or AI), not straight to `selection.c`, so rules can run without the UI.
-- **Effects**: hard-coded C functions selected by **effect ID**, but **parameterized**. Example: "give +A/+B to all other `<ally|enemy|both>` creatures of race R", or "target player draws X". Each card lists which effects it has and **which trigger** fires each one (on cast/enter, on death, after draw step, whenever X, …). Prefer adding a parameter to an existing effect over writing a new one-off effect.
+- **Effects**: hard-coded C functions selected by **effect ID**, but **parameterized**. How IDs are organised is up to Claude; what matters is that cards work as written and similar effects share code (one-off effects only for truly unique cards, and even then prefer parameters). Example: "give +A/+B to all other `<ally|enemy|both>` creatures of race R", or "target player draws X". Each card lists which effects it has and **which trigger** fires each one (on cast/enter, on death, after draw step, whenever X, …). Prefer adding a parameter to an existing effect over writing a new one-off effect.
 - **Stack / responses**: MTG-style. When **any** card is cast during a main phase, the opponent may respond with **any spell** (only spells can respond). The caster may respond to that. Max depth **3** (cast → response → counter-response), which is why there are 3 `stack_slots`. Resolution is last-in, first-out. Each card's triggered effects resolve before the next stack entry; triggered effects never use the stack.
 - **Environments**: one on the whole board; casting a new one replaces it. They can change costs, mana income, status rules and abilities. **Artifacts**: one per player (board slot 0), no HP. They have passive effects and/or activated abilities (pay mana, once per turn) and **Usage** counters. They are removed only by specific effects or when usage runs out.
 
@@ -139,11 +139,12 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - Passive modifiers are read live (see `modifiers.c`); "any_death" effects (Graveyard, Blood Moon) are triggered by every destroyed creature.
 
 **Stack** (Phase 7):
-- Casting pays and puts the card on the stack; a spell's targets are picked **then**. The opponent may respond with a spell, then the caster, up to 3 cards. Players with no castable spell aren't asked.
+- Casting pays and puts the card on the stack; a spell's on_cast targets are picked **then** (triggered effects (on death, "whenever X"...) pick theirs when they resolve). The opponent may respond with a spell, then the caster, up to 3 cards. Players with no castable spell aren't asked.
 - Resolution is last in, first out. A spell whose picked target is gone (or no longer legal) does nothing.
 - **Counter**: nullifies the card it responds to (it goes to the graveyard, nothing happens). Only castable as a response; a Counter can be countered.
 - **Void Staff**: no one can cast spells while it's on the board.
-- **Reflecting Shield**: enemy spells aimed at you or your creatures hit their caster instead (damage effects only; other effects do nothing). "All creatures" spells aren't aimed.
+- **Reflecting Shield**: enemy spells aimed at you or your creatures hit their caster instead, as Void damage (damage effects only; other effects do nothing). "All creatures" spells aren't aimed.
+- Spells may target players regardless of the board (`"players": true`, e.g. Lightning Bolt); only combat needs an empty board to hit a player.
 - Only casting opens a response window (not attacks or artifact activations).
 
 **Standard abilities**:

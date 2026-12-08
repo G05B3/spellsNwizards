@@ -456,7 +456,8 @@
 					"trigger":	"on_cast",
 					"target":	"chosen",
 					"amount":	4,
-					"damage_type":	"magic"
+					"damage_type":	"magic",
+					"players":	true
 				}]
 		}, {
 			"name":	"Armored Dragon",

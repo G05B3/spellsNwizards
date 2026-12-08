@@ -102,6 +102,8 @@ typedef enum
         nullify      status rule: the status does nothing
         convert_to   status rule: inflicted as this status instead
         or_player    no creature target: hit the enemy player
+        players      chosen target: players can be picked too
+                     (damage; any side unless `side` says)
         mana         activated ability cost
         card         summon: card name
         ability      grant: ability name ("Vampirism", "Berserk", ...)
@@ -212,6 +214,7 @@ typedef struct
     bool nullify;               // status rule: the status does nothing
     StatusEffect convert_to;    // status rule: inflicted as this instead (STATUS_COUNT = no)
     bool or_player;             // chosen enemy creature, or the enemy player if they have none
+    bool players;               // chosen target may also be a player (Lightning Bolt)
     int mana;                   // activated: mana to pay
 } Effect;
 

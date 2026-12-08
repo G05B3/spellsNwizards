@@ -175,6 +175,88 @@ static void draw_option(
 
 
 /*=========================================================
+    Inspection mode
+=========================================================*/
+
+static InspectionMode inspection_mode;
+static bool has_inspection_mode = false;
+
+void set_inspection_mode(
+    const InspectionMode *mode)
+{
+    has_inspection_mode = mode != NULL;
+
+    if (mode != NULL)
+        inspection_mode = *mode;
+}
+
+
+/*
+    The nested cursor. Starts on the card at `start` if it
+    is inspectable.
+*/
+static void run_inspection_mode(
+    BoardPosition start)
+{
+    SelectionOption options[MAX_INSPECTABLE];
+    int count;
+    int current = 0;
+
+    count = inspection_mode.collect(
+        inspection_mode.context, options, MAX_INSPECTABLE);
+
+    if (inspection_mode.on_enter != NULL)
+        inspection_mode.on_enter(inspection_mode.context);
+
+    for (int i = 0; i < count; i++)
+    {
+        if (options[i].position.x == start.x && options[i].position.y == start.y)
+        {
+            current = i;
+            break;
+        }
+    }
+
+    if (count > 0)
+        draw_option(&options[current], HOVER_COLOR);
+
+    while (1)
+    {
+        int key = read_key();
+
+        if (key == 'i' || key == 'I' || key == 27)
+            break;
+
+        if (count == 0)
+            continue;
+
+        if (key == 'a' || key == 'A' || key == 'd' || key == 'D' ||
+            key == 'w' || key == 'W' || key == 's' || key == 'S')
+        {
+            int next = neighbour(options, count, current, key | 0x20);
+
+            if (next != current)
+            {
+                draw_option(&options[current], options[current].normal_color);
+                current = next;
+                draw_option(&options[current], HOVER_COLOR);
+            }
+        }
+        else if ((key == '\n' || key == '\r') && options[current].card != NULL)
+        {
+            inspect_card(options[current].card, options[current].instance);
+        }
+    }
+
+    if (count > 0)
+        draw_option(&options[current], options[current].normal_color);
+
+    if (inspection_mode.on_leave != NULL)
+        inspection_mode.on_leave(inspection_mode.context);
+}
+
+
+/*=========================================================
     Selection
 =========================================================*/
 
@@ -230,6 +312,29 @@ int select_target(
             }
 
             return SELECT_CANCEL;
+        }
+
+        /*
+            ------------------------------------------------
+            Inspect
+            ------------------------------------------------
+        */
+        if ((key == 'i' || key == 'I') && has_inspection_mode)
+        {
+            BoardPosition start = { -1, -1 };
+
+            if (option_count > 0)
+            {
+                start = options[current].position;
+                draw_option(&options[current], options[current].normal_color);
+            }
+
+            run_inspection_mode(start);
+
+            if (option_count > 0)
+                draw_option(&options[current], HOVER_COLOR);
+
+            continue;
         }
 
         /*

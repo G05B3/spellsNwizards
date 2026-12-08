@@ -71,7 +71,8 @@ typedef struct
             Cancel.
 
         I:
-            Inspect the hovered card (inspection.c).
+            Inspection mode (see InspectionMode below), or,
+            without one, inspect the hovered card.
 
     Returns:
         >= 0 : index of selected option
@@ -80,5 +81,43 @@ typedef struct
 int select_target(
     const SelectionOption *options,
     int option_count);
+
+
+/*=========================================================
+    Inspection mode
+===========================================================
+
+    Pressing I during any selection opens inspection mode:
+    a second cursor over every card that can be inspected
+    (filled in by `collect`). Enter shows the hovered card
+    in the CARD INSPECTION box; I or Esc goes back to the
+    selection that was in progress, exactly where it was.
+=========================================================*/
+
+#define MAX_INSPECTABLE 32
+
+typedef struct
+{
+    /*
+        Fill `out` with the inspectable cards. Returns the
+        count.
+    */
+    int (*collect)(void *context, SelectionOption *out, int max);
+
+    /*
+        Called when the mode opens / closes (e.g. to show a
+        hint, then restore the previous prompt). May be NULL.
+    */
+    void (*on_enter)(void *context);
+    void (*on_leave)(void *context);
+
+    void *context;
+} InspectionMode;
+
+/*
+    NULL: I only inspects the hovered option.
+*/
+void set_inspection_mode(
+    const InspectionMode *mode);
 
 #endif

@@ -740,7 +740,7 @@ static void test_ai_casting(void)
     reset("Warrior");
     ai = ai_controller();
     game.players[1].mana = 3;
-    game.players[1].hand[0] = card("Lightning Bolt");   /* no effect yet */
+    game.players[1].hand[0] = card("Embers");           /* no target */
     game.players[1].hand[1] = card("Goblin");
     game.players[1].hand[2] = card("Warrior");
 
@@ -1225,11 +1225,29 @@ static void test_effect_damage_spell(void)
     CHECK(at(1, 2)->hp == 4);
 }
 
+static void test_bolt_targets_players(void)
+{
+    reset("Warrior");
+    put(1, 1, "Big Goblin");                 /* creatures don't protect the player */
+    use_picker(1, NO_SLOT);
+
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 4);
+    CHECK(at(1, 1)->hp == 7);
+
+    /* Reflected at a shielded player: the caster takes it. */
+    put(1, 0, "Reflecting Shield");
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 4);
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP - 4);
+}
+
 static void test_effect_needs_target(void)
 {
     reset("Warrior");
 
-    CHECK(can_cast(&game, 0, give(0, "Lightning Bolt")) == ACTION_NO_TARGET);
+    CHECK(can_cast(&game, 0, give(0, "Embers")) == ACTION_NO_TARGET);
+    CHECK(can_cast(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);   /* players */
 
     put(1, 1, "Warrior");
     CHECK(can_cast(&game, 0, give(0, "Vampiric Rite")) == ACTION_NO_TARGET);  /* ally only */
@@ -2024,6 +2042,7 @@ int main(void)
     run("ai: attacks the player on an empty board", test_ai_attacks_face);
     run("ai: heals a damaged ally", test_ai_heals);
     run("ai: casting", test_ai_casting);
+    run("effect: lightning bolt targets players", test_bolt_targets_players);
     run("stack: counter", test_stack_counter);
     run("stack: counter the counter", test_stack_counter_the_counter);
     run("stack: response rules", test_stack_rules);

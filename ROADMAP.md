@@ -80,7 +80,7 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] Tests: AI decisions (good/bad attacks, face, healing, casting) and AI-vs-AI games over every deck pairing. They all finish, won by HP, in ~14 rounds with no illegal actions.
 - [x] Deck choice: you pick your deck, then the AI's (Esc = random).
 - [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Since Phase 5 it also shows each effect's rules text.
-- [ ] Inspect *any* card at any time (e.g. a free-look cursor over the whole board, including the opponent's cards outside of targeting).
+- [x] **Inspection mode** (after Phase 7): press **I** during any selection to get a second cursor over every card (both sides, artifacts, environment, stack, your hand). Enter inspects; I / Esc returns to the selection you were in, where you were (`selection.c` `InspectionMode`, filled by `human_controller.c`).
 - [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; predict the opponent's responses to its own casts.
 
 ## Card coverage (as of Phase 5)
@@ -190,6 +190,7 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 - [x] Test decks: Counter in Frost Legion, Dragon's Hoard and Crypt of Bones; Reflecting Shield in Frost Legion; Void Staff in Dragon's Hoard.
 - [ ] Respond to activated artifact abilities / attacks? Currently only casting a card opens a response window.
 - [ ] Art for Counter, Void Staff, Reflecting Shield (placeholder for now).
+- [x] Spells can target players: `"players": true` on a chosen-target effect (Lightning Bolt) adds both players (filtered by `side`) to its targets, whatever is on the board. The "only an empty board" rule is for combat only.
 
 ## Phase 8 — Graphical client (window)
 
@@ -270,6 +271,6 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 21. *(answered: Void Staff blocks **all** spells, both players'; implemented in Phase 7)*
 22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `dragons_hoard`, `crypt_of_bones`, `frost_legion`.)*
 23. **Stalemates**: two decks that keep creatures alive forever (Graveyard respawning Skeletons, Skeleton Mages healing their player) can play forever once both decks are empty, since you only lose when decked out *with an empty board*. Add a rule (e.g. lose 1 HP per turn when you can't draw, or a round limit)?
-24. **New effect IDs 18–20** (Phase 7): 18 Counter (nullify the card it responds to), 19 spell lock (Void Staff), 20 spell reflect (Reflecting Shield). OK?
-25. **Reflecting Shield details**: only *enemy* spells are reflected (your own Nature's Blessing on your creature works normally), reflected damage goes to the **caster player**, and "all creatures" spells aren't reflected. Right?
-26. **Spell targets when cast**: you now pick a spell's target when you cast it (before the opponent responds), and if the target is gone when it resolves, the spell does nothing. OK?
+24. *(answered: effect ID organisation is up to Claude, as long as cards work as written and similar effects share parameterised code, not one hard-coded effect per card)*
+25. *(answered: yes; reflected damage is Void)*
+26. *(answered: yes for on_cast spell effects; triggered effects (on death, "whenever X enters"...) still pick their targets when they resolve)*
