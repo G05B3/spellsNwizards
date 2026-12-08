@@ -10,7 +10,7 @@
     Selection Colors
 =========================================================*/
 
-#define HOVER_COLOR      LIGHT_GREEN
+#define HOVER_COLOR      GREEN
 #define SELECTION_COLOR  RED
 
 #define SELECT_CANCEL  (-1)

@@ -38,6 +38,11 @@ typedef enum
     LIGHT_BLUE   = 117,
     LIGHT_BROWN = 180,
 
+    /* Card outlines: one step more saturated than the pastels above */
+    OUTLINE_YELLOW = 228,
+    OUTLINE_CYAN   = 123,
+    OUTLINE_GREEN  = 120,
+
     DARK_GREEN = 22
 
 } Color;
@@ -49,6 +54,10 @@ typedef enum
 
 #define CLENGTH     20
 #define CHEIGHT    12
+
+// The picture area inside a card (see draw_image, mark_art)
+#define ART_COLUMNS CLENGTH
+#define ART_ROWS    10
 #define CARD_SPACING    6
 
 #define PALETTE_SIZE   16

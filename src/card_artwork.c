@@ -1,3 +1,4 @@
+#include "platform.h"
 #include "card_artwork.h"
 
 #include <stdio.h>
@@ -1034,6 +1035,12 @@ void draw_image(
         draw_unknown(x, y, card);
         break;
     }
+
+    /*
+        The picture area (20 x 10 cells): in the window, a
+        PNG is drawn over it if one exists (platform.h).
+    */
+    mark_art(x + 1, y + 3, ART_COLUMNS, ART_ROWS, card->image_id, card->name);
 }
 
 /*=========================================================

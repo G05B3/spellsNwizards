@@ -5,6 +5,7 @@
 #include "card_artwork.h"
 #include "board_art.h"
 #include "turn.h"
+#include "platform.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -13,7 +14,7 @@
     Pause after an automatic pass, so the message can be
     read.
 */
-#define AUTO_PASS_DELAY_US 900000
+#define AUTO_PASS_DELAY_MS 900
 
 /*
     Text for player options (highlighted in the info box).
@@ -372,8 +373,7 @@ static int human_choose_attack(
     if (option_count == 0)
     {
         prompt(game, player, "no creature can attack");
-        fflush(stdout);
-        usleep(AUTO_PASS_DELAY_US);
+        sleep_ms(AUTO_PASS_DELAY_MS);
 
         return CHOICE_PASS;
     }

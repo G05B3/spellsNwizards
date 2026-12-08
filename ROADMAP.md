@@ -192,29 +192,30 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 - [ ] Art for Counter, Void Staff, Reflecting Shield (placeholder for now).
 - [x] Spells can target players: `"players": true` on a chosen-target effect (Lightning Bolt) adds both players (filtered by `side`) to its targets, whatever is on the board. The "only an empty board" rule is for combat only.
 
-## Phase 8 — Graphical client (window)
+## Phase 8 — Graphical client (window) ✅ (first version)
 
-Goal: the game in a resizable window instead of the terminal, so it fits any screen and cards can use picture art. Done **before** Phase 9 so the ~90 new cards get picture art once instead of ASCII art that gets thrown away.
+Goal: the game in a resizable window, so it fits any screen and cards can use picture art, keeping the terminal version.
 
-Only the presentation side changes: `rules.c`, `effects.c`, `status.c`, `modifiers.c`, `turn.c`, the AI, the JSON data and the tests stay as they are. The terminal client stays as a debug client.
+**Approach taken** (simpler than the original plan of a new renderer + controller): the existing terminal UI runs unchanged inside the window. Everything the UI prints (text + ANSI escapes) is parsed into a 216×57 character grid, which the window draws every frame with a monospace font, scaled to the window. So the board keeps its exact layout and look, and every UI change works in both versions at once.
 
-- [ ] Library: **raylib** (C, small, Linux + Windows; window, images, TTF text, mouse, sound). A new entry program (e.g. `gui.c`), linked like the others.
-- [ ] `gui_renderer.c`: an event listener like `renderer.c` that redraws the GameState and animates events (damage numbers, cards moving to the graveyard, status counters).
-- [ ] `gui_controller.c`: a human controller driven by the mouse (click a card, click a target; hover or right-click to inspect). Same `Controller` interface.
-- [ ] Board: **the same layout as the terminal board**, drawn in code (box lines, slot outlines, stack slots, environment slot, info boxes, event log), in the environment's colour and scaled to the window. No background image needed. Option: render it with a box-drawing pixel font to keep the ASCII look.
-- [ ] Cards: frame, name, cost, ATK/HP and status counters drawn in code; only the picture is an image. Missing picture → placeholder (race/type symbol on the palette colour).
-- [ ] `image_id` → `art/<image_id>.png`, with the terminal art kept as the fallback for the terminal client.
+- [x] **raylib 5.5**, built from source by `make gui` into `third_party/` (static, no system package needed besides the X11 / GL headers). Binary `./spellsnwizards`; `./spellsnwizards --terminal` (or `./initialstate`) plays in the terminal.
+- [x] `platform.h`: keys, waits and screen size go through one interface (terminal by default, the window when open). The game session moved to `session.c`, shared by both programs.
+- [x] Window (`src/gui/gui.c`): stdout parser (cursor moves, 256 colours, UTF-8), font `assets/fonts/DejaVuSansMono.ttf` (free licence, `DejaVu-LICENSE.txt`), box-drawing characters drawn as lines, resizing, waits keep the window responsive, closing the window quits.
+- [x] **Mouse**: hovering a selectable card or player moves the cursor, left click selects, right click inspects any card. Keyboard works as before (arrows / WASD, Enter, Esc, I, P).
+- [x] **Card pictures**: `art/<card name>.png` or `art/<image_id>.png` replaces a card's ASCII art in the window (format in `art/README.md`: 6:5, any size). No picture → ASCII art.
+- [ ] Not tested on screen by Claude (the sandbox couldn't open a window): needs a first look by the author.
+- [ ] A clickable "Pass" button (P works).
+- [ ] Mouse in the deck selection screen (keyboard only for now).
 - [ ] Title screen / menu (play vs AI, deck select, card browser).
+- [ ] Later, optionally: native drawing for parts of the board (smoother cards, animations), now that the window exists. Picture backgrounds per environment.
 
-Art requirements (all optional at first: the game runs with zero images):
+Art requirements (all optional: the game runs with zero images):
 
 | Asset | Needed? | Format |
 |---|---|---|
-| Card picture, one per `image_id` | for nice cards | PNG, one fixed size and aspect ratio for all (e.g. pixel art 64×48 scaled ×N, or painted 320×240). Transparent background optional. |
-| Card frame per type | no (drawn in code) | optional 9-slice PNG per type, tinted by the palette |
-| Icons: 9 statuses, 3 attack types, HP, mana, abilities | no (text labels like `Po2` work) | 16×16 or 24×24 PNG |
-| Board background | no (layout drawn in code) | optional, one per environment, ~1920×1080, shown dimmed behind the grid |
-| Font | yes, one | TTF; a pixel / monospace font with box-drawing glyphs keeps the ASCII charm (check its licence) |
+| Card picture | for nice cards | PNG in `art/`, about 6:5 (e.g. pixel art 120×100, painted 480×400). See `art/README.md`. |
+| Font | included | `assets/fonts/DejaVuSansMono.ttf` |
+| Icons, frames, backgrounds | no | (drawn as text for now) |
 | Sounds / music | no | WAV/OGG (the old game had a few WAVs) |
 
 Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / Piskel with a Lospec palette), commissions for key cards. AI-generated images only after checking the licence.
@@ -231,9 +232,9 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
   - Sea Creatures (return-to-hand, ATK triggers: P5–P7);
   - Mythical (Minotaur, Ancient Hydra).
 - [ ] Pre-built decks: Sea Kingdom (listed in the ideas file) plus one per theme; fix `test.json`.
-- [ ] Unique picture art (PNG, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
+- [ ] Unique picture art (PNG in `art/`, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
-- [ ] Card browser with full rules text (in the graphical client).
+- [ ] Card browser with full rules text.
 - [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio.
 - [ ] Balance pass.
 

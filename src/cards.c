@@ -8,9 +8,9 @@
 #include "cJSON.h"
 
 Color CARD_TYPE_COLORS[CARD_TYPE_COUNT] = {
-    [CARD_SPELL]       = LIGHT_CYAN,
-    [CARD_CREATURE]    = LIGHT_YELLOW,
-    [CARD_ARTIFACT]    = LIGHT_GREEN,
+    [CARD_SPELL]       = OUTLINE_CYAN,
+    [CARD_CREATURE]    = OUTLINE_YELLOW,
+    [CARD_ARTIFACT]    = OUTLINE_GREEN,
     [CARD_ENVIRONMENT] = WHITE   /* unused/default */
 };
 

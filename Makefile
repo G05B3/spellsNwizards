@@ -12,6 +12,7 @@ BOARD_VIEWER = board_viewer
 DECK_UI = deckui
 INITIALSTATE = initialstate
 TEST_RULES = $(TEST_DIR)/test_rules
+GAME = spellsnwizards
 
 #----------------------------------------------------------
 # Every file with a main() goes in ENTRY_SRC. Everything
@@ -63,6 +64,36 @@ $(INITIALSTATE): $(SRC_DIR)/initial_state.c $(LIB_SRC) $(HEADERS)
 	$(CC) $(CFLAGS) $(filter %.c, $^) -o $@
 
 #----------------------------------------------------------
+# The game in a window (raylib), or in the terminal with
+# --terminal. `make gui` downloads and builds raylib the
+# first time (needs the X11 / OpenGL development headers,
+# see CLAUDE.md). src/gui/ is only compiled here, so the
+# terminal programs never need raylib.
+#----------------------------------------------------------
+
+RAYLIB_VERSION = 5.5
+RAYLIB_DIR = third_party/raylib-$(RAYLIB_VERSION)
+RAYLIB_LIB = $(RAYLIB_DIR)/src/libraylib.a
+# Extra flags for building raylib (e.g. CUSTOM_CFLAGS=-I...).
+RAYLIB_MAKE_FLAGS ?=
+
+GUI_SRC = $(wildcard $(SRC_DIR)/gui/*.c)
+GUI_HEADERS = $(wildcard $(SRC_DIR)/gui/*.h)
+GUI_LIBS = -lm -lpthread -ldl -lrt
+
+$(RAYLIB_LIB):
+	mkdir -p third_party
+	curl -L https://github.com/raysan5/raylib/archive/refs/tags/$(RAYLIB_VERSION).tar.gz | tar -xz -C third_party
+	$(MAKE) -C $(RAYLIB_DIR)/src PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC $(RAYLIB_MAKE_FLAGS)
+
+raylib: $(RAYLIB_LIB)
+
+$(GAME): $(GUI_SRC) $(LIB_SRC) $(HEADERS) $(GUI_HEADERS) $(RAYLIB_LIB)
+	$(CC) $(CFLAGS) -I$(SRC_DIR) -I$(RAYLIB_DIR)/src $(filter %.c, $^) $(RAYLIB_LIB) $(GUI_LIBS) -o $@
+
+gui: $(GAME)
+
+#----------------------------------------------------------
 # Tests: headless rule tests (no renderer attached).
 #----------------------------------------------------------
 
@@ -73,7 +104,7 @@ test: $(TEST_RULES)
 	./$(TEST_RULES)
 
 clean:
-	rm -f $(PROGRAMS) $(TEST_RULES)
+	rm -f $(PROGRAMS) $(TEST_RULES) $(GAME)
 
 run: $(VIEWER)
 	./$(VIEWER)
@@ -81,4 +112,4 @@ run: $(VIEWER)
 run_deck_builder: $(DECK_BUILDER)
 	./$(DECK_BUILDER)
 
-.PHONY: all clean run run_deck_builder test
+.PHONY: all clean run run_deck_builder test gui raylib

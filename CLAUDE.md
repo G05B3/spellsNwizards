@@ -23,10 +23,13 @@ All binaries are built at the repo root by the Makefile (`make` builds all; `mak
 | `deck_builder` | `./deck_builder <deck.txt>` | `deck_builder.c` | Converts a text deck list (see `test_deck.txt`: `name:`, `front_card:`, then `Nx Card Name` lines) into a JSON deck |
 | `board_viewer` | `./board_viewer` | `board_viewer.c` | Renders the empty board |
 | `deckui` | `./deckui` | `deck_ui.c` | Interactive deck selection screen |
-| `initialstate` | `./initialstate` | `initial_state.c` | The game: pick a deck, play human (bottom) vs AI (top, random deck) until someone wins |
+| `initialstate` | `./initialstate` | `initial_state.c` → `session.c` | The game in the terminal: pick your deck and the AI's, play until someone wins |
+| `spellsnwizards` | `./spellsnwizards` (`make gui`) | `src/gui/main.c` → `session.c` | **The game in a window** (raylib). `--terminal` plays in the terminal instead |
 | `test` | `make test` | `tests/test_rules.c` | Headless rule tests (no renderer). One binary: to run a single test, comment out the other `run(...)` lines in `main()` |
 
 Every `src/*.c` file without a `main()` is shared (`LIB_SRC`) and linked into each program and the tests automatically. **A new file containing `main()` must be added to `ENTRY_SRC`** in the Makefile. `carddb` and `deck_builder` link only the card loader.
+
+**Window version**: `make gui` downloads raylib 5.5 into `third_party/` (gitignored) the first time and builds it statically; building raylib needs the X11 / OpenGL headers: `sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev` (extra include paths can go in `RAYLIB_MAKE_FLAGS="CUSTOM_CFLAGS=-I..."`). Only `spellsnwizards` compiles `src/gui/`; everything else builds without raylib. It needs `assets/fonts/DejaVuSansMono.ttf` and reads card pictures from `art/` (see `art/README.md`).
 
 ## Architecture
 
@@ -70,15 +73,18 @@ Modules:
 - **`status.c/h`** – statuses: apply / remove / clear / transfer, on-hit infliction, turn ticks (rules only).
 - **`inspection.c/h`** – the CARD INSPECTION box. Pressing I during any `select_target` opens inspection mode (`selection.c` `InspectionMode`; `human_controller.c` sets it in `prompt()` with every card on the board, the environment, the stack and the hand); Enter inspects, I / Esc returns to the interrupted selection.
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`**, **`renderer.c/h`** – see above.
-- **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
+- **`selection.c/h`** – generic WASD/arrow-key/mouse cursor over `SelectionOption`s (keys from `platform.h`); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
+- **`platform.h`** (implemented in `access.c`), **`session.c/h`** (the game session shared by both programs), **`src/gui/`** (window) – see "Terminal or window" below.
 
 **AI (`ai_controller.c`)**: environment / artifact casts are judged by playing the simulation forward to the start of the AI's next turn (`score_next_turn`), since they work over time. For each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI. Simulations nest (a simulated cast asks the AI for an effect target, which it picks by simulating each target): always pair `begin_simulation()` with `end_simulation()`. Inside a simulation both players are AI-controlled, so the human is never prompted.
 
-**Terminal input**: `initial_state.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
+**Terminal input**: `session.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
+
+**Terminal or window (`platform.h`)**: all UI code draws by printing text and ANSI escapes to stdout, and gets keys / waits / the screen size from `platform.h` (`read_key`, `sleep_ms`, `flush_pending_input`, `get_terminal_size`). Never call `getchar`, `usleep` or `read` directly in UI code. In the window (`src/gui/gui.c`), stdout is replaced (glibc `fopencookie`) by a parser that fills a 216×57 character grid, drawn every frame with a monospace font scaled to the window; box-drawing characters are drawn as lines; mouse hover / left click / right click arrive as `INPUT_MOUSE_*` keys handled in `selection.c`. `card_artwork.c` calls `mark_art()` for each card's picture area; the window draws `art/<card name>.png` or `art/<image_id>.png` there if present. The window code can't include `access.h` (its `Color` clashes with raylib's).
 
 **Casting stack** (`rules.c`: `cast_card` → `push_cast` → `run_responses` → `resolve_stack`; `GameState.stack`, `MAX_STACK_DEPTH` 3): every cast goes through it, including in tests and AI simulations. Spell targets are chosen at cast time (`choose_cast_targets` in `effects.c`, stored per effect in the `StackEntry`, copied into `PendingEffect.preset` on resolution and re-checked by uid). Controllers without `choose_response` (NULL) never respond; the AI only responds outside simulations.
 
-Not built yet: the graphical client (Phase 8, raylib; only the renderer and the human controller get replaced, so keep rules code free of UI). Card art is ASCII until then: avoid big investments in terminal art.
+Card art: ASCII in the terminal; in the window, PNGs from `art/` replace it card by card. Prefer adding PNGs over new ASCII art.
 
 Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
 

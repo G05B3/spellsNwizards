@@ -1,4 +1,6 @@
+#define _DEFAULT_SOURCE
 #include "access.h"
+#include "platform.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +16,125 @@
 
 int terminal_width = 80;
 int terminal_height = 24;
+
+
+/*=========================================================
+    Platform (platform.h)
+=========================================================*/
+
+int mouse_cell_x = 0;
+int mouse_cell_y = 0;
+
+static Platform platform_copy;
+static const Platform *active_platform = NULL;
+
+void set_platform(
+    const Platform *platform)
+{
+    if (platform == NULL)
+    {
+        active_platform = NULL;
+        return;
+    }
+
+    platform_copy = *platform;
+    active_platform = &platform_copy;
+}
+
+
+bool platform_is_graphical(void)
+{
+    return active_platform != NULL && active_platform->graphical;
+}
+
+
+/*
+    Terminal: one key from raw stdin. Arrow keys arrive as
+    ESC [ A..D.
+*/
+static int terminal_read_key(void)
+{
+    struct termios old_termios;
+    struct termios new_termios;
+    int c;
+
+    tcgetattr(STDIN_FILENO, &old_termios);
+
+    new_termios = old_termios;
+    new_termios.c_lflag &= ~(ICANON | ECHO);
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &new_termios);
+
+    c = getchar();
+
+    if (c == 27)
+    {
+        int c2 = getchar();
+
+        if (c2 == '[')
+        {
+            switch (getchar())
+            {
+            case 'A': c = INPUT_UP;    break;
+            case 'B': c = INPUT_DOWN;  break;
+            case 'C': c = INPUT_RIGHT; break;
+            case 'D': c = INPUT_LEFT;  break;
+            default:  c = 27;          break;
+            }
+        }
+        else
+        {
+            c = 27;
+        }
+    }
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &old_termios);
+
+    return c;
+}
+
+
+int read_key(void)
+{
+    if (active_platform != NULL)
+        return active_platform->read_key();
+
+    return terminal_read_key();
+}
+
+
+void sleep_ms(
+    int ms)
+{
+    if (active_platform != NULL)
+    {
+        active_platform->sleep_ms(ms);
+        return;
+    }
+
+    fflush(stdout);
+    usleep((useconds_t)ms * 1000);
+}
+
+
+void mark_art(
+    int x,
+    int y,
+    int columns,
+    int rows,
+    int image_id,
+    const char *card_name)
+{
+    if (!platform_is_graphical())
+        return;
+
+    /*
+        A private OSC sequence, parsed by the window.
+    */
+    printf("\033]777;art;%d;%d;%d;%d;%d;%s\007",
+           x, y, columns, rows, image_id,
+           card_name != NULL ? card_name : "");
+}
 
 /*=========================================================
     Color Name Lookup
@@ -165,6 +286,12 @@ void draw_text(
 void get_terminal_size(void)
 {
     struct winsize ws;
+
+    if (active_platform != NULL)
+    {
+        active_platform->get_size(&terminal_width, &terminal_height);
+        return;
+    }
 
     if (ioctl(STDOUT_FILENO,
               TIOCGWINSZ,
@@ -420,5 +547,11 @@ void end_game_input(void)
 
 void flush_pending_input(void)
 {
+    if (active_platform != NULL)
+    {
+        active_platform->flush_input();
+        return;
+    }
+
     tcflush(STDIN_FILENO, TCIFLUSH);
 }

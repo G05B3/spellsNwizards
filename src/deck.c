@@ -1,3 +1,4 @@
+#include "platform.h"
 #include "deck.h"
 
 #include <stdio.h>
@@ -662,66 +663,6 @@ void draw_deck(
     Keyboard
 =========================================================*/
 
-static int read_key(void)
-{
-    struct termios old_term;
-    struct termios new_term;
-
-    int c;
-
-    tcgetattr(
-        STDIN_FILENO,
-        &old_term);
-
-    new_term = old_term;
-
-    new_term.c_lflag &=
-        ~(ICANON | ECHO);
-
-    tcsetattr(
-        STDIN_FILENO,
-        TCSANOW,
-        &new_term);
-
-    c = getchar();
-
-    /*
-        Arrow keys arrive as:
-
-            ESC [ D
-            ESC [ C
-    */
-
-    if (c == 27)
-    {
-        int c2 = getchar();
-
-        if (c2 == '[')
-        {
-            int c3 = getchar();
-
-            if (c3 == 'D')
-                c = 'L';
-
-            else if (c3 == 'C')
-                c = 'R';
-
-            else
-                c = 27;
-        }
-        else
-        {
-            c = 27;
-        }
-    }
-
-    tcsetattr(
-        STDIN_FILENO,
-        TCSANOW,
-        &old_term);
-
-    return c;
-}
 
 
 /*=========================================================
@@ -878,7 +819,7 @@ int deck_selector_titled(
         {
             case 'a':
             case 'A':
-            case 'L':
+            case INPUT_LEFT:
                 if (selected > 0)
                     selected--;
 
@@ -886,7 +827,7 @@ int deck_selector_titled(
 
             case 'd':
             case 'D':
-            case 'R':
+            case INPUT_RIGHT:
                 if (selected < db->deck_count - 1)
                     selected++;
 

@@ -3,81 +3,62 @@
 #include "selection.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <termios.h>
 
 #include "access.h"
 #include "card_artwork.h"
 #include "inspection.h"
+#include "platform.h"
 
 /*=========================================================
-    Terminal Input
+    Input
 =========================================================*/
 
-static int read_key(void)
+/*
+    read_key() with arrow keys as w / a / s / d.
+*/
+static int next_key(void)
 {
-    struct termios old_termios;
-    struct termios new_termios;
+    int key = read_key();
 
-    int c;
-
-    tcgetattr(STDIN_FILENO, &old_termios);
-
-    new_termios = old_termios;
-
-    new_termios.c_lflag &=
-        ~(ICANON | ECHO);
-
-    tcsetattr(
-        STDIN_FILENO,
-        TCSANOW,
-        &new_termios);
-
-    c = getchar();
-
-    /*
-        Arrow keys begin with ESC.
-    */
-    if (c == 27)
+    switch (key)
     {
-        int c2 = getchar();
+    case INPUT_UP:    return 'w';
+    case INPUT_DOWN:  return 's';
+    case INPUT_LEFT:  return 'a';
+    case INPUT_RIGHT: return 'd';
+    default:          return key;
+    }
+}
 
-        if (c2 == '[')
-        {
-            int c3 = getchar();
 
-            switch (c3)
-            {
-            case 'A':
-                c = 'w';
-                break;
+/*
+    The option drawn under a cell (cards: their frame and
+    side boxes; players: their label). -1 if none.
+*/
+static int option_at(
+    const SelectionOption *options,
+    int count,
+    int x,
+    int y)
+{
+    for (int i = 0; i < count; i++)
+    {
+        BoardPosition p = options[i].position;
+        int width = options[i].label != NULL
+            ? (int)strlen(options[i].label)
+            : CLENGTH + 6;
+        int height = options[i].label != NULL ? 1 : CHEIGHT + 2;
 
-            case 'B':
-                c = 's';
-                break;
-
-            case 'C':
-                c = 'd';
-                break;
-
-            case 'D':
-                c = 'a';
-                break;
-
-            default:
-                c = 27;
-                break;
-            }
-        }
+        if (x >= p.x && x < p.x + width && y >= p.y && y < p.y + height)
+            return i;
     }
 
-    tcsetattr(
-        STDIN_FILENO,
-        TCSANOW,
-        &old_termios);
-
-    return c;
+    return -1;
 }
+
 
 /*=========================================================
     Option Highlight
@@ -222,13 +203,34 @@ static void run_inspection_mode(
 
     while (1)
     {
-        int key = read_key();
+        int key = next_key();
 
         if (key == 'i' || key == 'I' || key == 27)
             break;
 
         if (count == 0)
             continue;
+
+        /*
+            Mouse: hover moves the cursor, a click inspects.
+        */
+        if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK ||
+            key == INPUT_MOUSE_RIGHT)
+        {
+            int hit = option_at(options, count, mouse_cell_x, mouse_cell_y);
+
+            if (hit >= 0 && hit != current)
+            {
+                draw_option(&options[current], options[current].normal_color);
+                current = hit;
+                draw_option(&options[current], HOVER_COLOR);
+            }
+
+            if (hit >= 0 && key != INPUT_MOUSE_MOVE && options[hit].card != NULL)
+                inspect_card(options[hit].card, options[hit].instance);
+
+            continue;
+        }
 
         if (key == 'a' || key == 'A' || key == 'd' || key == 'D' ||
             key == 'w' || key == 'W' || key == 's' || key == 'S')
@@ -256,6 +258,37 @@ static void run_inspection_mode(
 }
 
 
+/*
+    Right click: inspect the card under the mouse (any card
+    when inspection mode is set up, else the options).
+*/
+static void inspect_at_mouse(
+    const SelectionOption *options,
+    int option_count)
+{
+    int hit;
+
+    if (has_inspection_mode)
+    {
+        SelectionOption all[MAX_INSPECTABLE];
+        int count = inspection_mode.collect(
+            inspection_mode.context, all, MAX_INSPECTABLE);
+
+        hit = option_at(all, count, mouse_cell_x, mouse_cell_y);
+
+        if (hit >= 0 && all[hit].card != NULL)
+            inspect_card(all[hit].card, all[hit].instance);
+
+        return;
+    }
+
+    hit = option_at(options, option_count, mouse_cell_x, mouse_cell_y);
+
+    if (hit >= 0 && options[hit].card != NULL)
+        inspect_card(options[hit].card, options[hit].instance);
+}
+
+
 /*=========================================================
     Selection
 =========================================================*/
@@ -280,7 +313,7 @@ int select_target(
 
     while (1)
     {
-        key = read_key();
+        key = next_key();
 
         /*
             ------------------------------------------------
@@ -312,6 +345,12 @@ int select_target(
             }
 
             return SELECT_CANCEL;
+        }
+
+        if (key == INPUT_MOUSE_RIGHT)
+        {
+            inspect_at_mouse(options, option_count);
+            continue;
         }
 
         /*
@@ -369,6 +408,29 @@ int select_target(
 
         /*
             ------------------------------------------------
+            Mouse: hovering moves the cursor, a click
+            selects.
+            ------------------------------------------------
+        */
+        if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK)
+        {
+            int hit = option_at(options, option_count, mouse_cell_x, mouse_cell_y);
+
+            if (hit >= 0 && hit != current)
+            {
+                draw_option(&options[current], options[current].normal_color);
+                current = hit;
+                draw_option(&options[current], HOVER_COLOR);
+            }
+
+            if (key == INPUT_MOUSE_MOVE || hit < 0)
+                continue;
+
+            key = '\n';
+        }
+
+        /*
+            ------------------------------------------------
             Normal selection
             ------------------------------------------------
         */
@@ -393,7 +455,7 @@ int select_target(
         {
             draw_option(&options[current], SELECTION_COLOR);
 
-            usleep(500000);
+            sleep_ms(500);
 
             draw_option(&options[current], options[current].normal_color);
 

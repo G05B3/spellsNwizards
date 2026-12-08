@@ -6,6 +6,7 @@
 #include "access.h"
 #include "turn.h"
 #include "effects.h"
+#include "platform.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -27,8 +28,7 @@ static RendererState renderer_state;
 static void pause_ms(
     int ms)
 {
-    fflush(stdout);
-    usleep(ms * 1000);
+    sleep_ms(ms);
 }
 
 
