@@ -173,7 +173,7 @@ Existing IDs extended: 7 summon with target `subject` (in the dead creature's sl
 - [ ] **Art**: the 9 new cards use the "Unknown Art" placeholder (`image_id` -1). They need pictures (a `case` in `draw_image`).
 - [ ] Deferred (need rules or other mechanics):
   - Deep Sea Kingdom (needs sea creatures; "whenever a creature is cast" multi-attack rewrite);
-  - Void Staff (whose spells? see questions);
+  - Void Staff (blocks all spells; needs the stack, Phase 7);
   - Reflecting Shield (reflecting spells: after the stack, Phase 7);
   - Mana Furnace (needs the Magic Spirit card);
   - Disenchant / Blacksmith (artifact removal / +2 Usage effects).
@@ -235,7 +235,8 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 16. *(answered: Goblin Horn fills your side with random goblins of cost ≤ 2)*
 17. *(answered: kills by a creature's effect trigger its Berserk / Mana Harvest)*
 18. *(answered: Skeleton ATK 2, Mind Mist costs 6; card_info.json updated)*
-19. **Blood Moon**: the owner loses 1 HP, or HP equal to the dead creature's cost? *(Currently: 1.)*
-20. **Ballista**: any target creature, or enemy creatures only? *(Currently: enemy only, or the enemy player if they have none.)*
-21. **Void Staff**: "(Enemy?) Spells cannot be cast": only the opponent's spells, or everyone's?
-22. **New effect IDs 10–17** (Phase 6 table): OK as defined?
+19. *(answered: Blood Moon costs 1 HP for now; may change later)*
+20. *(answered: Ballista targets enemy creatures, or the enemy player if they have none)*
+21. *(answered, leaning: Void Staff blocks **all** spells, both players'; confirm when it's implemented in Phase 7)*
+22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `dragons_hoard`, `crypt_of_bones`, `frost_legion`.)*
+23. **Stalemates**: two decks that keep creatures alive forever (Graveyard respawning Skeletons, Skeleton Mages healing their player) can play forever once both decks are empty, since you only lose when decked out *with an empty board*. Add a rule (e.g. lose 1 HP per turn when you can't draw, or a round limit)?
