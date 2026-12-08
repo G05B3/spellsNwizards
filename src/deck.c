@@ -682,138 +682,176 @@ int deck_selector_titled(
     const char *escape_label)
 {
     int selected;
-    int running;
-
     int card_width;
     int spacing;
-
-    int center_x;
-    int left_x;
-    int right_x;
-
+    int center_x = 0;
     int y;
-
     int key;
+    bool redraw = true;
+
+    /*
+        Clickable areas (mouse): the decks left / right of
+        the selected one, the selected deck, and the
+        ENTER / ESC labels.
+    */
+    int left_x = -1000;
+    int right_x = -1000;
+    int choose_y = 0;
+    int escape_y = 0;
 
     if (!db || db->deck_count <= 0)
         return -1;
 
+    if (escape_label == NULL)
+        escape_label = "ESC: cancel";
+
     selected = 0;
-    running = 1;
 
     card_width =
         CLENGTH + 2;
 
     spacing = 6;
 
-    /*
-        The center deck is centered in the terminal.
-    */
-    center_x =
-        terminal_width / 2 -
-        card_width / 2;
-
     y = 4;
 
     hide_cursor();
 
-    while (running)
+    while (1)
     {
-        clear_screen();
-        get_terminal_size();
-
-        center_x =
-            terminal_width / 2 -
-            card_width / 2;
-
-        /*
-            Previous deck.
-        */
-        if (selected > 0)
+        if (redraw)
         {
-            left_x =
-                center_x -
-                card_width -
-                spacing;
+            clear_screen();
+            get_terminal_size();
 
+            /*
+                The center deck is centered in the terminal.
+            */
+            center_x =
+                terminal_width / 2 -
+                card_width / 2;
+
+            left_x = right_x = -1000;
+
+            /*
+                Previous deck.
+            */
+            if (selected > 0)
+            {
+                left_x =
+                    center_x -
+                    card_width -
+                    spacing;
+
+                draw_deck(
+                    left_x,
+                    y,
+                    &db->decks[selected - 1],
+                    0);
+            }
+
+            /*
+                Selected deck.
+            */
             draw_deck(
-                left_x,
+                center_x,
                 y,
-                &db->decks[selected - 1],
-                0);
-        }
+                &db->decks[selected],
+                1);
 
-        /*
-            Selected deck.
-        */
-        draw_deck(
-            center_x,
-            y,
-            &db->decks[selected],
-            1);
+            /*
+                Next deck.
+            */
+            if (selected < db->deck_count - 1)
+            {
+                right_x =
+                    center_x +
+                    card_width +
+                    spacing;
 
-        /*
-            Next deck.
-        */
-        if (selected < db->deck_count - 1)
-        {
-            right_x =
-                center_x +
-                card_width +
-                spacing;
+                draw_deck(
+                    right_x,
+                    y,
+                    &db->decks[selected + 1],
+                    0);
+            }
 
-            draw_deck(
-                right_x,
-                y,
-                &db->decks[selected + 1],
-                0);
-        }
+            /*
+                Title.
+            */
+            if (title != NULL)
+            {
+                set_color(YELLOW);
+                gotoxy(
+                    terminal_width / 2 - (int)strlen(title) / 2,
+                    y - 2);
+                printf("%s", title);
+            }
 
-        /*
-            Title.
-        */
-        if (title != NULL)
-        {
-            set_color(YELLOW);
+            /*
+                Controls.
+            */
+            set_color(WHITE);
+
             gotoxy(
-                terminal_width / 2 - (int)strlen(title) / 2,
-                y - 2);
-            printf("%s", title);
+                terminal_width / 2 - 21,
+                y + CHEIGHT + 7);
+
+            printf(
+                "A / D, arrows or click: select");
+
+            choose_y = y + CHEIGHT + 8;
+
+            gotoxy(
+                terminal_width / 2 - 9,
+                choose_y);
+
+            printf(
+                "ENTER: choose");
+
+            escape_y = y + CHEIGHT + 9;
+
+            gotoxy(
+                terminal_width / 2 - (int)strlen(escape_label) / 2,
+                escape_y);
+
+            printf(
+                "%s",
+                escape_label);
+
+            reset_color();
+            fflush(stdout);
+
+            redraw = false;
         }
-
-        /*
-            Controls.
-        */
-        set_color(WHITE);
-
-        gotoxy(
-            terminal_width / 2 - 18,
-            y + CHEIGHT + 7);
-
-        printf(
-            "A / D or arrows: select");
-
-        gotoxy(
-            terminal_width / 2 - 9,
-            y + CHEIGHT + 8);
-
-        printf(
-            "ENTER: choose");
-
-        if (escape_label == NULL)
-            escape_label = "ESC: cancel";
-
-        gotoxy(
-            terminal_width / 2 - (int)strlen(escape_label) / 2,
-            y + CHEIGHT + 9);
-
-        printf(
-            "%s",
-            escape_label);
-
-        reset_color();
 
         key = read_key();
+
+        /*
+            Mouse: a click on a side deck selects it, a click
+            on the selected deck (or on "ENTER: choose")
+            chooses it, a click on the ESC label is Esc.
+        */
+        if (key == INPUT_MOUSE_CLICK)
+        {
+            int mx = mouse_cell_x;
+            int my = mouse_cell_y;
+            bool on_deck_row = my >= y && my <= y + CHEIGHT + 3;
+
+            if (on_deck_row && mx >= left_x && mx <= left_x + card_width + 2)
+                key = 'a';
+            else if (on_deck_row && mx >= right_x && mx <= right_x + card_width + 2)
+                key = 'd';
+            else if ((on_deck_row && mx >= center_x && mx <= center_x + card_width + 2) ||
+                     (my == choose_y && mx >= terminal_width / 2 - 12 &&
+                      mx <= terminal_width / 2 + 8))
+                key = '\n';
+            else if (my == escape_y &&
+                     mx >= terminal_width / 2 - (int)strlen(escape_label) / 2 - 2 &&
+                     mx <= terminal_width / 2 + (int)strlen(escape_label) / 2 + 2)
+                key = 27;
+            else
+                continue;
+        }
 
         switch (key)
         {
@@ -821,7 +859,10 @@ int deck_selector_titled(
             case 'A':
             case INPUT_LEFT:
                 if (selected > 0)
+                {
                     selected--;
+                    redraw = true;
+                }
 
                 break;
 
@@ -829,14 +870,18 @@ int deck_selector_titled(
             case 'D':
             case INPUT_RIGHT:
                 if (selected < db->deck_count - 1)
+                {
                     selected++;
+                    redraw = true;
+                }
 
                 break;
 
             case '\n':
             case '\r':
-                running = 0;
-                break;
+                show_cursor();
+                clear_screen();
+                return selected;
 
             case 27:
                 show_cursor();
@@ -844,11 +889,6 @@ int deck_selector_titled(
                 return -1;
         }
     }
-
-    show_cursor();
-    clear_screen();
-
-    return selected;
 }
 
 

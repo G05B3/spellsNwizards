@@ -1,6 +1,7 @@
 #ifndef BOARD_ART_H
 #define BOARD_ART_H
 
+#include <stdbool.h>
 #include "access.h"
 
 /*=========================================================
@@ -135,6 +136,38 @@ void format_player_info(
 
 void draw_round_number(
     int round);
+
+/*
+    The clickable PASS button (window version), right of the
+    player info box. Clicking it is the same as pressing P
+    (selection.c). draw_pass_button() shows it, in `color`;
+    hide_pass_button() turns clicks on it off again (e.g.
+    when leaving the board).
+*/
+#define PASS_BUTTON_WIDTH  12
+#define PASS_BUTTON_HEIGHT 3
+
+void draw_pass_button(
+    Color color);
+
+void hide_pass_button(void);
+
+/*
+    A double-line box: `width` x `height` interior cells,
+    top-left corner at (x, y).
+*/
+void draw_frame(
+    int x,
+    int y,
+    int width,
+    int height,
+    Color color);
+
+bool pass_button_visible(void);
+
+bool pass_button_hit(
+    int x,
+    int y);
 
 void draw_players_info(
     const char *player_one_name,

@@ -7,6 +7,7 @@
 
 #include <sys/ioctl.h>
 #include <termios.h>
+#include <poll.h>
 #include <unistd.h>
 
 
@@ -52,6 +53,33 @@ bool platform_is_graphical(void)
     Terminal: one key from raw stdin. Arrow keys arrive as
     ESC [ A..D.
 */
+/*
+    One byte from stdin, or -1 if none arrives within
+    `timeout_ms` (-1: wait forever). Reads the file
+    descriptor directly (not stdio), so poll() sees
+    everything that is pending.
+*/
+static int read_byte(
+    int timeout_ms)
+{
+    struct pollfd fds = { STDIN_FILENO, POLLIN, 0 };
+    unsigned char byte;
+
+    if (timeout_ms >= 0 && poll(&fds, 1, timeout_ms) <= 0)
+        return -1;
+
+    if (read(STDIN_FILENO, &byte, 1) != 1)
+        return -1;
+
+    return byte;
+}
+
+/*
+    How long to wait after Esc for the rest of an arrow key
+    sequence: a lone Esc is returned after this.
+*/
+#define ESCAPE_TIMEOUT_MS 40
+
 static int terminal_read_key(void)
 {
     struct termios old_termios;
@@ -65,15 +93,17 @@ static int terminal_read_key(void)
 
     tcsetattr(STDIN_FILENO, TCSANOW, &new_termios);
 
-    c = getchar();
+    fflush(stdout);
+
+    c = read_byte(-1);
 
     if (c == 27)
     {
-        int c2 = getchar();
+        int c2 = read_byte(ESCAPE_TIMEOUT_MS);
 
-        if (c2 == '[')
+        if (c2 == '[' || c2 == 'O')
         {
-            switch (getchar())
+            switch (read_byte(ESCAPE_TIMEOUT_MS))
             {
             case 'A': c = INPUT_UP;    break;
             case 'B': c = INPUT_DOWN;  break;

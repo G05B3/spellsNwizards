@@ -601,6 +601,72 @@ void draw_players_info(
 }
 
 /*=========================================================*
+    Pass button (window version)
+=========================================================*/
+
+static bool pass_button_shown = false;
+
+static int pass_button_x(void)
+{
+    return 2 + SLOT_WIDTH + 4;
+}
+
+static int pass_button_y(void)
+{
+    return 4 * SLOT_HEIGHT - 4;
+}
+
+void draw_pass_button(
+    Color color)
+{
+    int x = pass_button_x();
+    int y = pass_button_y();
+
+    pass_button_shown = true;
+
+    draw_box_double(x, y, PASS_BUTTON_WIDTH, PASS_BUTTON_HEIGHT, color);
+
+    draw_text(x + 1, y + 1, color, "%*s", PASS_BUTTON_WIDTH, "");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 4) / 2, y + 2, color, "PASS");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 3) / 2, y + 3, GRAY, "(P)");
+
+    reset_color();
+}
+
+void draw_frame(
+    int x,
+    int y,
+    int width,
+    int height,
+    Color color)
+{
+    draw_box_double(x, y, width, height, color);
+    reset_color();
+}
+
+void hide_pass_button(void)
+{
+    pass_button_shown = false;
+}
+
+bool pass_button_visible(void)
+{
+    return pass_button_shown;
+}
+
+bool pass_button_hit(
+    int x,
+    int y)
+{
+    int left = pass_button_x();
+    int top = pass_button_y();
+
+    return pass_button_shown &&
+           x >= left && x <= left + PASS_BUTTON_WIDTH + 1 &&
+           y >= top && y <= top + PASS_BUTTON_HEIGHT + 1;
+}
+
+/*=========================================================*
     Event / Message Box
 *=========================================================*/
 

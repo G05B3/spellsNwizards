@@ -1,0 +1,95 @@
+# How to win
+
+Spells & Wizards is a duel between two wizards. Each player has a deck of 40 cards: creatures, spells, artifacts and environments.
+
+You start with 20 HP, 1 mana and 5 cards in hand. Bring your opponent to 0 HP to win.
+
+You also lose if, at any moment, your deck is empty, your hand is empty and you have no cards on your side of the board.
+
+# Your turn
+
+Player one goes first. Each turn has these steps:
+
+- Draw step: gain 1 mana (not on your very first turn) and draw 1 card. With a full hand, you don't draw. With an empty deck, you can't draw.
+- Main phase 1: cast cards from your hand, and use your artifact.
+- Attack phase: attack with your creatures.
+- Main phase 2: cast more cards, now that you know how the fight went.
+
+A round is one turn of each player. At the start of your turn, your creatures can attack again.
+
+There is no mana cap, and mana can't go below 0. There is no HP cap for players either.
+
+Creatures can attack on the turn they are cast.
+
+# Card types
+
+- Creatures have a cost, ATK and HP, a race (Human, Goblin, Undead, Demon, Elf, Sea Creature, Dragon, Mythical Creature, Spirit, Mana Creature, Rock) and an attack type (Physical, Magic or Void). You have 4 creature slots.
+- Spells do something once, when they resolve, and then go to the graveyard.
+- Artifacts sit in your artifact slot (one per player). They have passive effects and/or an ability you can use once per turn by paying its mana. Their Usage counts down each of your turns or on each use; at 0 the artifact is destroyed.
+- Environments cover the whole board (only one at a time; a new one replaces it) and change the rules for both players.
+
+Decks hold at most 3 copies of a creature or spell and 1 copy of an artifact or environment.
+
+# Casting and the stack
+
+When a card is cast, it goes onto the stack. The opponent may then respond with a spell, and the caster may respond to that response: at most 3 cards on the stack.
+
+The stack resolves last in, first out: the newest card first.
+
+Only spells can be cast as a response. If you have no spell you could cast, you aren't asked.
+
+A spell picks its targets when it is cast. If that target is gone (or no longer valid) when the spell resolves, the spell does nothing.
+
+Counter nullifies the card it responds to: that card goes to the graveyard and nothing happens. A Counter can itself be countered.
+
+# Combat
+
+In the attack phase, pick one of your creatures, then a target. The attacker deals its ATK as damage; the defender hits back with its ATK.
+
+- Guardian: creatures with Guardian must be attacked before their owner's other creatures.
+- You can attack the opponent directly only when they have no creatures. Spells can target players at any time.
+- Immunities: a creature immune to an attack type (Physical, Magic, Void) takes no damage from it.
+
+Damage, ATK loss and HP gains are permanent. ATK never goes below 0.
+
+Heal raises HP up to the creature's max HP. Gain HP raises both its HP and max HP.
+
+Destroy sends a creature to the graveyard (unless it is invincible). Annihilate always removes it.
+
+# Abilities
+
+- First Strike: if its hit kills, the defender doesn't hit back.
+- Guardian: must be targeted first.
+- Healer: instead of attacking, heals an ally creature (or itself, or its player) by its ATK.
+- Vampirism: gains the damage it drained as permanent HP, if it survives the fight.
+- Multiple Attacks X: can attack X times per round.
+- Berserk X: +X ATK for each creature it kills.
+- Mana Harvest: +1 mana for each creature it kills.
+- Mana Generation X: stores X mana each of your turns, and gives it all to you when it dies.
+- Army: when it enters, fills your side with its troops.
+- Call Kin: at the start of your turn, summons a kin creature.
+- Poison Tip, Flammable, Cold Touch, Blight Touch...: its hits inflict a status (also when it hits back).
+
+# Statuses
+
+Statuses are counters on a creature. Inflicting a status it already has adds counters.
+
+- Poison X: -1 ATK and -1 HP at the start of each of its controller's turns, for X turns.
+- Burn X: 1 damage at the start of each of its controller's turns, for X turns. Burn melts all Freeze.
+- Regeneration X: heals 1 HP at the start of each of its controller's turns, for X turns.
+- Freeze X: can't attack or hit back, for X of its own turns.
+- Flinch X: can't attack (but can hit back), for X of its own turns.
+- Invincibility X: takes no damage and can't be destroyed, through X enemy turns.
+- Parry X: combat damage dealt to it is reflected to the attacker, through X enemy turns.
+- Blight X: -X ATK and -X HP at once. Blight never wears off; at 3 or more counters the creature is destroyed.
+- Decay X: -X HP at the start of every turn (both players'). Decay never wears off.
+
+# Controls
+
+- Move: W A S D or the arrow keys (or the mouse, in the window).
+- Choose: Enter (or left click).
+- Pass a phase: P (or the PASS button in the window).
+- Cancel: Esc.
+- Inspection mode: press I, move to any card on the board, press Enter to see its details, and I or Esc to go back. In the window, right click any card to inspect it.
+
+The card browser in the title menu shows every card with its full rules text.

@@ -547,5 +547,8 @@ void render_full(
 
     draw_info(game);
 
+    if (platform_is_graphical())
+        draw_pass_button(WHITE);
+
     fflush(stdout);
 }

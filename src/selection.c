@@ -19,9 +19,30 @@
 /*
     read_key() with arrow keys as w / a / s / d.
 */
+static bool pass_hovered = false;
+
 static int next_key(void)
 {
     int key = read_key();
+
+    /*
+        The PASS button (window version): hover lights it
+        up, a click is P.
+    */
+    if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK)
+    {
+        bool over = pass_button_hit(mouse_cell_x, mouse_cell_y);
+
+        if (over != pass_hovered && pass_button_visible())
+        {
+            pass_hovered = over;
+            draw_pass_button(over ? HOVER_COLOR : WHITE);
+            fflush(stdout);
+        }
+
+        if (over && key == INPUT_MOUSE_CLICK)
+            return 'p';
+    }
 
     switch (key)
     {

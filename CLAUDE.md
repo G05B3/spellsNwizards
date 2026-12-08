@@ -74,13 +74,14 @@ Modules:
 - **`inspection.c/h`** – the CARD INSPECTION box. Pressing I during any `select_target` opens inspection mode (`selection.c` `InspectionMode`; `human_controller.c` sets it in `prompt()` with every card on the board, the environment, the stack and the hand); Enter inspects, I / Esc returns to the interrupted selection.
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`**, **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key/mouse cursor over `SelectionOption`s (keys from `platform.h`); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
-- **`platform.h`** (implemented in `access.c`), **`session.c/h`** (the game session shared by both programs), **`src/gui/`** (window) – see "Terminal or window" below.
+- **`platform.h`** (implemented in `access.c`), **`session.c/h`** (title menu loop → deck selection → game → back to the title; shared by both programs), **`src/gui/`** (window) – see "Terminal or window" below.
+- **`menu.c/h`** – full-screen UI outside a game: `title_menu`, `show_rules` (paged text from `assets/rules.txt`, which is meant to be edited by hand: keep it in sync when rules change) and `card_browser` (reuses `inspect_card` by moving `inspection_slot`). Keyboard + mouse.
 
 **AI (`ai_controller.c`)**: environment / artifact casts are judged by playing the simulation forward to the start of the AI's next turn (`score_next_turn`), since they work over time. For each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI. Simulations nest (a simulated cast asks the AI for an effect target, which it picks by simulating each target): always pair `begin_simulation()` with `end_simulation()`. Inside a simulation both players are AI-controlled, so the human is never prompted.
 
 **Terminal input**: `session.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
 
-**Terminal or window (`platform.h`)**: all UI code draws by printing text and ANSI escapes to stdout, and gets keys / waits / the screen size from `platform.h` (`read_key`, `sleep_ms`, `flush_pending_input`, `get_terminal_size`). Never call `getchar`, `usleep` or `read` directly in UI code. In the window (`src/gui/gui.c`), stdout is replaced (glibc `fopencookie`) by a parser that fills a 216×57 character grid, drawn every frame with a monospace font scaled to the window; box-drawing characters are drawn as lines; mouse hover / left click / right click arrive as `INPUT_MOUSE_*` keys handled in `selection.c`. `card_artwork.c` calls `mark_art()` for each card's picture area; the window draws `art/<card name>.png` or `art/<image_id>.png` there if present. The window code can't include `access.h` (its `Color` clashes with raylib's).
+**Terminal or window (`platform.h`)**: all UI code draws by printing text and ANSI escapes to stdout, and gets keys / waits / the screen size from `platform.h` (`read_key`, `sleep_ms`, `flush_pending_input`, `get_terminal_size`). Never call `getchar`, `usleep` or `read` directly in UI code. In the window (`src/gui/gui.c`), stdout is replaced (glibc `fopencookie`) by a parser that fills a 216×57 character grid, drawn every frame with a monospace font scaled to the window; box-drawing characters are drawn as lines; mouse hover / left click / right click arrive as `INPUT_MOUSE_*` keys handled in `selection.c` (and in `menu.c` / the deck selector). The window-only PASS button (`draw_pass_button` in `board_art.c`, drawn by `render_full` when `platform_is_graphical()`) turns a click into P in `selection.c`. `card_artwork.c` calls `mark_art()` for each card's picture area; the window draws `art/<card name>.png` or `art/<image_id>.png` there if present. The window code can't include `access.h` (its `Color` clashes with raylib's).
 
 **Casting stack** (`rules.c`: `cast_card` → `push_cast` → `run_responses` → `resolve_stack`; `GameState.stack`, `MAX_STACK_DEPTH` 3): every cast goes through it, including in tests and AI simulations. Spell targets are chosen at cast time (`choose_cast_targets` in `effects.c`, stored per effect in the `StackEntry`, copied into `PendingEffect.preset` on resolution and re-checked by uid). Controllers without `choose_response` (NULL) never respond; the AI only responds outside simulations.
 
@@ -97,7 +98,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 
 ## Game rules
 
-**Start**: 20 HP, 1 mana, 5-card opening hand (`player.h`). Player one goes first. No player HP cap. No summoning sickness (a creature can attack the turn it is cast).
+**Start**: 20 HP, 1 mana, 5-card opening hand (`player.h`). Player one goes first. No player HP cap, no mana cap; mana never goes below 0. No summoning sickness (a creature can attack the turn it is cast).
 
 **Turn**: Draw step (+1 mana, except on a player's first turn; only environments change income; draw 1) → Main 1 → Attack → Main 2. A **round** = one player's turn followed by the opponent's. At the start of your turn your creatures' attacks reset (Multiple Attacks X = X attacks per round, on your turn).
 
@@ -166,4 +167,4 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - **Immunities**: to attack types (Physical / Magic / Void) and to statuses. Void is just a third attack type that few cards are immune to.
 - **Inflict on attack**: Poison Tip → poison, Flammable / "burn X" → burn, Cold Touch / "freeze X" → freeze, Blight Touch → blight.
 
-Unsettled rules (starting HP/mana, summoning sickness, Void damage, Reach, …) are listed in ROADMAP.md "Open design questions". Don't guess them in code; ask.
+There is no Reach ability and no Imp race (Imps are Demons); ignore them in the ideas file. Unsettled rules are listed in ROADMAP.md "Open design questions". Don't guess them in code; ask.

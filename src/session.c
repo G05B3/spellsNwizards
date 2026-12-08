@@ -14,6 +14,7 @@
 #include "renderer.h"
 #include "platform.h"
 #include "session.h"
+#include "menu.h"
 
 /*
     The game: deck selection, then human vs AI until
@@ -24,29 +25,101 @@
 #define CARD_DATABASE_FILE "src/card_info.json"
 #define DECK_DIRECTORY     "decks"
 
-int run_game_session(void)
+/*
+    One game: pick the decks, play, wait for a key.
+    Returns false if the player backed out of deck selection.
+*/
+static bool play_one_game(
+    CardDatabase *cards,
+    DeckDatabase *decks)
 {
+    static GameState game;
     Deck selected_deck;
     Deck ai_deck;
-
-    /*
-        Seed random number generator.
-    */
-    srand((unsigned int)time(NULL));
-
-    /*
-        Initialize game and players.
-    */
-    CardDatabase cards;
-    DeckDatabase decks;
-    GameState game;
-    init_game_state_with_players(&game, "Coninhas", "AI");
-
     int selected;
 
     Controller human = human_controller();
     Controller ai = ai_controller();
 
+    selected =
+        deck_selector_titled(
+            decks,
+            "Choose YOUR deck",
+            "ESC: back to the title screen");
+
+    if (selected < 0)
+        return false;
+
+    selected_deck = decks->decks[selected];
+
+    /*
+        The AI's deck: chosen by the player, or random.
+    */
+    selected =
+        deck_selector_titled(
+            decks,
+            "Choose the AI's deck",
+            "ESC: random deck");
+
+    if (selected < 0)
+        selected = rand() % decks->deck_count;
+
+    ai_deck = decks->decks[selected];
+
+    /*-----------------------------------------------------
+        Players: human (bottom) vs AI (top).
+    -----------------------------------------------------*/
+
+    init_game_state_with_players(&game, "Coninhas", "AI");
+
+    game.card_db = cards;
+    game.controllers[PLAYER_ONE] = &human;
+    game.controllers[PLAYER_TWO] = &ai;
+
+    add_deck_to_player(&game.players[PLAYER_ONE], &selected_deck);
+    add_deck_to_player(&game.players[PLAYER_TWO], &ai_deck);
+
+    shuffle_deck(&game.players[PLAYER_ONE].deck);
+    shuffle_deck(&game.players[PLAYER_TWO].deck);
+
+    renderer_attach(&game, PLAYER_ONE);
+
+    hide_cursor();
+    render_full(&game);
+
+    play_game(&game);
+
+    /*
+        Leave the result on screen until a key or click
+        (mouse movement doesn't count).
+    */
+    flush_pending_input();
+
+    while (read_key() == INPUT_MOUSE_MOVE)
+        ;
+
+    hide_pass_button();
+
+    return true;
+}
+
+
+int run_game_session(void)
+{
+    static CardDatabase cards;
+    static DeckDatabase decks;
+
+    static const char *const items[] = {
+        "Play vs AI",
+        "Card browser",
+        "Rules",
+        "Quit"
+    };
+
+    /*
+        Seed random number generator.
+    */
+    srand((unsigned int)time(NULL));
 
     /*-----------------------------------------------------
         Load card database
@@ -69,7 +142,6 @@ int run_game_session(void)
     printf(
         "Loaded %d cards.\n",
         cards.card_count);
-
 
     /*-----------------------------------------------------
         Load decks
@@ -102,68 +174,33 @@ int run_game_session(void)
         return 1;
     }
 
-
     /*-----------------------------------------------------
-        Selector
+        Title screen
     -----------------------------------------------------*/
-
-    selected =
-        deck_selector_titled(
-            &decks,
-            "Choose YOUR deck",
-            NULL);
-
-    if (selected < 0)
-        return 0;
-
-    selected_deck = decks.decks[selected];
-
-    /*
-        The AI's deck: chosen by the player, or random.
-    */
-    selected =
-        deck_selector_titled(
-            &decks,
-            "Choose the AI's deck",
-            "ESC: random deck");
-
-    if (selected < 0)
-        selected = rand() % decks.deck_count;
-
-    ai_deck = decks.decks[selected];
-
-    /*-----------------------------------------------------
-        Players: human (bottom) vs AI (top).
-    -----------------------------------------------------*/
-
-    game.card_db = &cards;
-    game.controllers[PLAYER_ONE] = &human;
-    game.controllers[PLAYER_TWO] = &ai;
-
-    add_deck_to_player(&game.players[PLAYER_ONE], &selected_deck);
-    add_deck_to_player(&game.players[PLAYER_TWO], &ai_deck);
-
-    shuffle_deck(&game.players[PLAYER_ONE].deck);
-    shuffle_deck(&game.players[PLAYER_TWO].deck);
-
-    renderer_attach(&game, PLAYER_ONE);
 
     begin_game_input();
-    hide_cursor();
-    render_full(&game);
 
-    play_game(&game);
+    while (1)
+    {
+        int choice = title_menu(
+            "a card game of spells, wizards and worse",
+            items, 4);
 
-    /*
-        Leave the result on screen until a key is pressed.
-    */
-    flush_pending_input();
-    read_key();
+        if (choice == 0)
+            play_one_game(&cards, &decks);
+        else if (choice == 1)
+            card_browser(&cards);
+        else if (choice == 2)
+            show_rules();
+        else
+            break;
+    }
 
     end_game_input();
     show_cursor();
     reset_color();
-    gotoxy(1, terminal_height);
+    clear_screen();
+    fflush(stdout);
 
     return 0;
 }

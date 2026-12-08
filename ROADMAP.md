@@ -32,7 +32,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 - [x] Starting values: 20 HP, 1 mana, 5-card opening hand (`player.h`).
 - [ ] Copy limit 3 for creatures/spells: left off on purpose until there are enough cards (`decks/test.json` uses 10×).
 - [x] `STATUS_DECAY` in `StatusEffect` (parsed as `"decay"`).
-- [x] Races `SPIRIT`, `MANA_CREATURE`, `ROCK`. Imp vs Demon still open (question 6).
+- [x] Races `SPIRIT`, `MANA_CREATURE`, `ROCK`. Imps are Demons (question 6).
 - [x] `max_hp` on `CardInstance` (needed for Heal vs Gain HP).
 
 ## Phase 1 — Engine core: rules separated from presentation ✅
@@ -204,9 +204,12 @@ Goal: the game in a resizable window, so it fits any screen and cards can use pi
 - [x] **Mouse**: hovering a selectable card or player moves the cursor, left click selects, right click inspects any card. Keyboard works as before (arrows / WASD, Enter, Esc, I, P).
 - [x] **Card pictures**: `art/<card name>.png` or `art/<image_id>.png` replaces a card's ASCII art in the window (format in `art/README.md`: 6:5, any size). No picture → ASCII art.
 - [ ] Not tested on screen by Claude (the sandbox couldn't open a window): needs a first look by the author.
-- [ ] A clickable "Pass" button (P works).
-- [ ] Mouse in the deck selection screen (keyboard only for now).
-- [ ] Title screen / menu (play vs AI, deck select, card browser).
+- [x] A clickable **PASS** button (window only, right of the HP/mana box; P still works).
+- [x] Mouse in the deck selection screen: click a side deck to move to it, click the middle deck (or "ENTER: choose") to pick it, click the ESC line for Esc.
+- [x] **Title screen** (`menu.c`): Play vs AI, Card browser, Rules, Quit, with keyboard and mouse. After a game you're back at the title; Esc on "Choose YOUR deck" goes back too.
+- [x] **Rules screen**: pages from `assets/rules.txt` (plain text, edit freely: `# Title` starts a page, paragraphs and `- ` bullets are wrapped, long pages continue on the next one).
+- [x] **Card browser**: every card with its full rules text (the inspection panel), A/D to flip, T to filter by type (moved up from Phase 9).
+- [x] Terminal: a lone Esc no longer waits for (and swallows) the next key.
 - [ ] Later, optionally: native drawing for parts of the board (smoother cards, animations), now that the window exists. Picture backgrounds per environment.
 
 Art requirements (all optional: the game runs with zero images):
@@ -234,7 +237,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [ ] Pre-built decks: Sea Kingdom (listed in the ideas file) plus one per theme; fix `test.json`.
 - [ ] Unique picture art (PNG in `art/`, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
-- [ ] Card browser with full rules text.
+- [x] Card browser with full rules text (done in Phase 8).
 - [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio.
 - [ ] Balance pass.
 
@@ -251,16 +254,16 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 
 1. *(answered: player one starts; no +1 mana on a player's first turn)*
 2. *(answered: no summoning sickness)*
-3. **Mana cap**: is there a maximum? *(Currently: none.)*
+3. *(answered: no mana cap; mana never goes below 0)*
 4. *(answered: Void is just a third attack type; few cards will be immune to it)*
-5. **Reach** (Arachna): what does it do?
-6. **Races**: is Imp the same as Demon?
+5. *(answered: Reach doesn't exist; ignore it on Arachna)*
+6. *(answered: no Imp race; Imps are Demons)*
 7. *(answered: Berserk is +X per kill)*
-8. **Regeneration**: is +1 HP a heal (capped at max HP) or gain HP (raises max)? *(Currently: heal, since Ancient Treant's "also get HP +1" suggests it.)*
-9. **Artifact Usage**: "6 turns" counts down each of the owner's turns, and a plain "8" (Ballista) counts activations — right? *(Implemented that way: `"usage_type"` in the JSON.)*
-10. **Triggered effects and the stack**: on-enter/on-death effects resolve immediately and can't be responded to — right?
+8. *(answered: Regeneration heals, capped at max HP)*
+9. *(answered: Usage counts turns for passive artifacts and activations for activated ones; set per card with `"usage_type"`)*
+10. *(answered: triggered effects never use the stack. A creature can still be stopped from entering by countering it while it's on the stack, so its on-enter effect never happens)*
 11. *(answered: no player HP cap)*
-12. **Status timing**: Freeze/Flinch count down at the *end* of their controller's turn, Invincibility/Parry at the *start* (see Phase 4 table), so that X always means "X turns that matter". Confirm?
+12. *(answered: left to Claude. Kept as is: Freeze / Flinch count down at the end of their controller's turn, the rest at the start. Counting Freeze down at the start would make Freeze 1 do nothing: frozen on your turn, thawed before it could ever matter)*
 13. *(answered: discard picks random cards)*
 14. *(answered: Call Kin summons straight onto the board)*
 15. *(answered: Army fills the side with one specific creature, like Commander's Soldiers. King is the exception: random Humans costing less than the King)*
@@ -271,7 +274,7 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 20. *(answered: Ballista targets enemy creatures, or the enemy player if they have none)*
 21. *(answered: Void Staff blocks **all** spells, both players'; implemented in Phase 7)*
 22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `dragons_hoard`, `crypt_of_bones`, `frost_legion`.)*
-23. **Stalemates**: two decks that keep creatures alive forever (Graveyard respawning Skeletons, Skeleton Mages healing their player) can play forever once both decks are empty, since you only lose when decked out *with an empty board*. Add a rule (e.g. lose 1 HP per turn when you can't draw, or a round limit)?
+23. *(answered: Graveyard only raises a Skeleton when a **non-undead** creature dies (already how it works, `"exclude_race": "undead"`); undead will mostly carry Decay, which ends games. 360/360 AI-vs-AI games finish, including the Crypt of Bones mirror)*
 24. *(answered: effect ID organisation is up to Claude, as long as cards work as written and similar effects share parameterised code, not one hard-coded effect per card)*
 25. *(answered: yes; reflected damage is Void)*
 26. *(answered: yes for on_cast spell effects; triggered effects (on death, "whenever X enters"...) still pick their targets when they resolve)*
