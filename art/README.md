@@ -12,3 +12,14 @@ Without a file, the card keeps its ASCII art (and the terminal version always us
 - painted / drawn: 240×200, 480×400 or larger (smoothed).
 
 Transparent areas show the board background.
+
+
+AI art prototypes (outside this project):
+  - Image generators: ChatGPT's image generation and Gemini are good for quick tries in a chat. Midjourney gives the most polished fantasy-card look. For pixel
+    art specifically, PixelLab and Retro Diffusion are built for it and keep the pixels clean.
+  - Running one locally: Stable Diffusion / SDXL through ComfyUI or Fooocus, with a pixel-art LoRA, runs on a decent GPU and is free.
+  - Keeping cards consistent: write one style line and reuse it in every prompt, e.g. "fantasy card illustration, 16-bit pixel art, limited palette, dark 
+    background, centered subject, landscape 6:5", and change only the subject ("a skeleton mage casting green fire"). Generate at about 1200×1000 and shrink it
+    to 120×100 or 240×200. For pixel art, shrink with nearest-neighbour scaling, then tidy it up in Aseprite or Piskel.
+  - Licences: fine for prototypes, but check each tool's terms before shipping. Some generated images can't be copyrighted, and some services restrict
+    commercial use.
