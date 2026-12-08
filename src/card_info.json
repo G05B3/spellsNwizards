@@ -702,8 +702,8 @@
 				}]
 		}, {
 			"name":	"Paladin's Shield",
-			"image_id":	-1,
-			"color_palette":	["yellow", "white"],
+			"image_id":	27,
+			"color_palette":	["white", "yellow", "light_blue"],
 			"card_type":	"artifact",
 			"cost":	1,
 			"usage":	4,
@@ -754,8 +754,8 @@
 				}]
 		}, {
 			"name":	"Pyromancer",
-			"image_id":	-1,
-			"color_palette":	["red", "orange"],
+			"image_id":	53,
+			"color_palette":	["red", "orange", "white", "orange", "red", "orange", "yellow"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -782,8 +782,8 @@
 				}]
 		}, {
 			"name":	"Cryomancer",
-			"image_id":	-1,
-			"color_palette":	["light_cyan", "blue"],
+			"image_id":	53,
+			"color_palette":	["cyan", "white", "white", "light_blue", "light_blue", "white", "light_cyan"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -810,8 +810,8 @@
 				}]
 		}, {
 			"name":	"Electromancer",
-			"image_id":	-1,
-			"color_palette":	["yellow", "light_blue"],
+			"image_id":	53,
+			"color_palette":	["blue", "yellow", "white", "orange", "yellow", "yellow", "yellow"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	2,
@@ -874,8 +874,8 @@
 				}]
 		}, {
 			"name":	"Grand Wizard",
-			"image_id":	-1,
-			"color_palette":	["purple", "white"],
+			"image_id":	28,
+			"color_palette":	["light_blue", "white", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	6,
 			"hp":	3,
@@ -985,8 +985,8 @@
 				}]
 		}, {
 			"name":	"Lich",
-			"image_id":	-1,
-			"color_palette":	["purple", "light_cyan"],
+			"image_id":	29,
+			"color_palette":	["blue", "white", "dark_gray", "light_cyan", "yellow", "red"],
 			"card_type":	"creature",
 			"atk":	5,
 			"hp":	6,
@@ -1052,8 +1052,8 @@
 				}]
 		}, {
 			"name":	"Plague",
-			"image_id":	-1,
-			"color_palette":	["purple", "olive"],
+			"image_id":	52,
+			"color_palette":	["purple"],
 			"card_type":	"spell",
 			"cost":	5,
 			"effects":	[{
@@ -1073,8 +1073,8 @@
 				}]
 		}, {
 			"name":	"Magic Spirit",
-			"image_id":	-1,
-			"color_palette":	["cyan", "white"],
+			"image_id":	30,
+			"color_palette":	["pink", "yellow"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	1,
@@ -1088,8 +1088,8 @@
 				}]
 		}, {
 			"name":	"Fire Elemental",
-			"image_id":	-1,
-			"color_palette":	["orange", "red"],
+			"image_id":	31,
+			"color_palette":	["red", "orange", "yellow"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	1,
@@ -1106,8 +1106,8 @@
 				}]
 		}, {
 			"name":	"Ice Elemental",
-			"image_id":	-1,
-			"color_palette":	["light_cyan", "blue"],
+			"image_id":	32,
+			"color_palette":	["light_cyan", "yellow"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	1,
@@ -1124,8 +1124,8 @@
 				}]
 		}, {
 			"name":	"Magic Pumpkin",
-			"image_id":	-1,
-			"color_palette":	["orange", "green"],
+			"image_id":	33,
+			"color_palette":	["green", "orange"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	5,
@@ -1151,8 +1151,8 @@
 				}]
 		}, {
 			"name":	"Book of Wisdom",
-			"image_id":	-1,
-			"color_palette":	["light_brown", "cyan"],
+			"image_id":	34,
+			"color_palette":	["red", "yellow", "light_cyan"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -1164,8 +1164,8 @@
 				}]
 		}, {
 			"name":	"Batgoyle",
-			"image_id":	-1,
-			"color_palette":	["gray", "purple"],
+			"image_id":	35,
+			"color_palette":	["purple", "yellow", "white"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	2,
@@ -1195,8 +1195,8 @@
 				}]
 		}, {
 			"name":	"Mana Coiler",
-			"image_id":	-1,
-			"color_palette":	["cyan", "purple"],
+			"image_id":	49,
+			"color_palette":	["yellow", "green", "pink"],
 			"card_type":	"creature",
 			"atk":	4,
 			"hp":	2,
@@ -1214,8 +1214,8 @@
 				}]
 		}, {
 			"name":	"Arachna",
-			"image_id":	-1,
-			"color_palette":	["dark_gray", "red"],
+			"image_id":	50,
+			"color_palette":	["blue", "pink"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	4,
@@ -1230,8 +1230,8 @@
 				}]
 		}, {
 			"name":	"Cursed Statue",
-			"image_id":	-1,
-			"color_palette":	["gray", "purple"],
+			"image_id":	36,
+			"color_palette":	["dark_gray", "red"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	10,
@@ -1300,8 +1300,8 @@
 				}]
 		}, {
 			"name":	"Darkling",
-			"image_id":	-1,
-			"color_palette":	["purple", "dark_gray"],
+			"image_id":	37,
+			"color_palette":	["purple", "red", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1325,8 +1325,8 @@
 				}]
 		}, {
 			"name":	"Toxic Vex",
-			"image_id":	-1,
-			"color_palette":	["lime", "purple"],
+			"image_id":	38,
+			"color_palette":	["white", "purple", "red", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	2,
@@ -1350,8 +1350,8 @@
 				}]
 		}, {
 			"name":	"Hoomus",
-			"image_id":	-1,
-			"color_palette":	["brown", "purple"],
+			"image_id":	39,
+			"color_palette":	["purple", "red", "white"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	5,
@@ -1631,8 +1631,8 @@
 				}]
 		}, {
 			"name":	"Elf Mage",
-			"image_id":	-1,
-			"color_palette":	["green", "cyan"],
+			"image_id":	40,
+			"color_palette":	["yellow", "dark_gray", "red", "white", "green", "orange"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	4,
@@ -1652,8 +1652,8 @@
 				}]
 		}, {
 			"name":	"Elf Monk",
-			"image_id":	-1,
-			"color_palette":	["green", "orange"],
+			"image_id":	41,
+			"color_palette":	["white", "dark_gray", "yellow"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -1795,8 +1795,8 @@
 				}]
 		}, {
 			"name":	"Dragon King",
-			"image_id":	-1,
-			"color_palette":	["yellow", "red"],
+			"image_id":	48,
+			"color_palette":	["yellow", "lime", "red"],
 			"card_type":	"creature",
 			"atk":	4,
 			"hp":	7,
@@ -1866,8 +1866,8 @@
 				}]
 		}, {
 			"name":	"Wyvern",
-			"image_id":	-1,
-			"color_palette":	["olive", "brown"],
+			"image_id":	42,
+			"color_palette":	["red", "yellow", "lime"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	6,
@@ -1894,8 +1894,8 @@
 				}]
 		}, {
 			"name":	"Heal Force",
-			"image_id":	-1,
-			"color_palette":	["light_green", "yellow"],
+			"image_id":	43,
+			"color_palette":	["yellow"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -1910,8 +1910,8 @@
 				}]
 		}, {
 			"name":	"Kraken's Tentacle",
-			"image_id":	-1,
-			"color_palette":	["purple", "pink"],
+			"image_id":	44,
+			"color_palette":	["light_blue", "purple", "blue"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -1928,8 +1928,8 @@
 				}]
 		}, {
 			"name":	"Kraken",
-			"image_id":	-1,
-			"color_palette":	["purple", "blue"],
+			"image_id":	45,
+			"color_palette":	["light_blue", "yellow"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	6,
@@ -1991,8 +1991,8 @@
 				}]
 		}, {
 			"name":	"Collector Crab",
-			"image_id":	-1,
-			"color_palette":	["orange", "blue"],
+			"image_id":	51,
+			"color_palette":	["green", "yellow"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -2007,8 +2007,8 @@
 				}]
 		}, {
 			"name":	"Harvester Crab",
-			"image_id":	-1,
-			"color_palette":	["red", "blue"],
+			"image_id":	51,
+			"color_palette":	["red", "light_blue"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -2300,8 +2300,8 @@
 				}]
 		}, {
 			"name":	"Paladin's Sword",
-			"image_id":	-1,
-			"color_palette":	["yellow", "white"],
+			"image_id":	46,
+			"color_palette":	["yellow", "light_blue", "white"],
 			"card_type":	"spell",
 			"cost":	1,
 			"effects":	[{
@@ -2313,8 +2313,8 @@
 				}]
 		}, {
 			"name":	"Dragonsbane",
-			"image_id":	-1,
-			"color_palette":	["red", "gray"],
+			"image_id":	46,
+			"color_palette":	["blue", "red", "dark_gray"],
 			"card_type":	"spell",
 			"cost":	2,
 			"effects":	[{
@@ -2384,8 +2384,8 @@
 				}]
 		}, {
 			"name":	"Minotaur",
-			"image_id":	-1,
-			"color_palette":	["brown", "red"],
+			"image_id":	47,
+			"color_palette":	["orange", "yellow"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	6,

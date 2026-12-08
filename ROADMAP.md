@@ -247,7 +247,8 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] 18 new rule tests (635 checks with the AI-vs-AI games over all 13 decks). 1,690 AI-vs-AI games under AddressSanitizer: no memory errors, no illegal actions; 7 hit the 200-round cap (question 27).
 - [x] **Music** (window): the old game's tracks, copied with the author's permission from `../ASCII_Card_Game` into `assets/audio/` (WAV, ~36 MB): Title.wav on the title screen and rules, Battle1.wav in games, CheckCards.wav in the card browser, as in the old game. `./spellsnwizards --mute` turns it off; the terminal has no music.
 - [x] AI attacks are highlighted: the attacker's outline turns orange and its target (creature outline or player line) red while the attack is announced.
-- [ ] Unique picture art (PNG in `art/`, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
+- [x] **Art ported from the original game** (`card_art_ported.c`): 23 cards with the same name, plus Dragon King (Dragon Lord), Mana Coiler (Mana Snake), Arachna (Mana Spider), Plague (Poison Gas), both crabs (GigaCrab; Collector Crab green with yellow eyes), and Pyromancer / Cryomancer as Electromancer reskins (red robe + embers, cyan robe + snow). Artists credited in `card_artwork.c` and in the card browser.
+- [ ] Picture art (PNG in `art/`, see Phase 8) for the cards still showing "Unknown Art" (environments, artifacts, most new spells and creatures).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
 - [x] Card browser with full rules text (done in Phase 8).
 - [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio. (The author allowed copying the old project's audio files; done, see above.)

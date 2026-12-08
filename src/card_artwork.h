@@ -40,4 +40,11 @@ void draw_image(
 void draw_all_cards(
     const CardDatabase *db);
 
+/*
+    The ASCII artist of a card's picture, if credited
+    (NULL otherwise). Shown in the card browser.
+*/
+const char *art_credit(
+    const Card *card);
+
 #endif

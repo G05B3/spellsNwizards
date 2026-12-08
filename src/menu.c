@@ -5,6 +5,7 @@
 #include "selection.h"
 #include "platform.h"
 #include "board_state.h"
+#include "card_artwork.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -953,9 +954,23 @@ void card_browser(
             inspection_slot.y = box_y;
 
             if (count > 0)
+            {
+                const char *artist = art_credit(&db->cards[shown[current]]);
+
                 inspect_card(&db->cards[shown[current]], NULL);
+
+                if (artist != NULL)
+                {
+                    char credit[128];
+
+                    snprintf(credit, sizeof(credit), "ASCII art: %s", artist);
+                    centered(box_y + INSPECTION_HEIGHT + 2, DARK_GRAY, credit);
+                }
+            }
             else
+            {
                 draw_text(box_x + 2, box_y + 2, GRAY, "No cards of this type yet.");
+            }
 
             nav_buttons(buttons, box_y + INSPECTION_HEIGHT + 3);
 

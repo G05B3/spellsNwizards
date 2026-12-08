@@ -1,8 +1,72 @@
 #include "platform.h"
 #include "card_artwork.h"
+#include "card_art_ported.h"
 
 #include <stdio.h>
 #include <string.h>
+
+/*=========================================================
+    Credits
+===========================================================
+
+    ASCII art by other artists, as credited in the original
+    game (../ASCII_Card_Game/cards.c):
+
+        Elf Mage - Morfina
+        Minotaur, Wyvern - Shanaka Dias
+        Vampire, Vampire Bite (Vampiric Rite), Magic Spirit,
+            Fire Elemental - Joan G. Stark
+        Coloured dragons (the dragons) - Roland Waylor
+        Dragon Lord (Dragon King) - [nosign]
+        Skeleton - jjs
+        Lightning Bolt - Dave Bird
+        Electromancer (and its Pyromancer / Cryomancer
+            reskins) - Dave Bird, Ts97, l42
+=========================================================*/
+
+typedef struct
+{
+    const char *card;
+    const char *artist;
+} ArtCredit;
+
+static const ArtCredit ART_CREDITS[] = {
+    { "Elf Mage",        "Morfina" },
+    { "Minotaur",        "Shanaka Dias" },
+    { "Wyvern",          "Shanaka Dias" },
+    { "Vampire",         "Joan G. Stark" },
+    { "Vampiric Rite",   "Joan G. Stark" },
+    { "Magic Spirit",    "Joan G. Stark" },
+    { "Fire Elemental",  "Joan G. Stark" },
+    { "Armored Dragon",  "Roland Waylor" },
+    { "Flaming Dragon",  "Roland Waylor" },
+    { "Wise Dragon",     "Roland Waylor" },
+    { "Ancient Dragon",  "Roland Waylor" },
+    { "Bone Dragon",     "Roland Waylor" },
+    { "Dragon King",     "unsigned ([nosign])" },
+    { "Skeleton",        "jjs" },
+    { "Lightning Bolt",  "Dave Bird" },
+    { "Electromancer",   "Dave Bird, Ts97, l42" },
+    { "Pyromancer",      "Dave Bird, Ts97, l42 (recoloured)" },
+    { "Cryomancer",      "Dave Bird, Ts97, l42 (recoloured)" },
+};
+
+
+const char *art_credit(
+    const Card *card)
+{
+    if (card == NULL)
+        return NULL;
+
+    for (size_t i = 0; i < sizeof(ART_CREDITS) / sizeof(ART_CREDITS[0]); i++)
+    {
+        if (!strcmp(card->name, ART_CREDITS[i].card))
+            return ART_CREDITS[i].artist;
+    }
+
+    return NULL;
+}
+
 
 /*=========================================================
     Primitive Drawing
@@ -1029,6 +1093,144 @@ void draw_image(
 
     case 26:
         draw_mouth(x, y, card);
+        break;
+
+    /*
+        Ported from the original game (card_art_ported.c).
+    */
+    // Paladin's Shield
+    case 27:
+        draw_paladins_shield(x, y, card);
+        break;
+
+    // Grand Wizard
+    case 28:
+        draw_grand_wizard(x, y, card);
+        break;
+
+    // Lich
+    case 29:
+        draw_lich(x, y, card);
+        break;
+
+    // Magic Spirit
+    case 30:
+        draw_magic_spirit(x, y, card);
+        break;
+
+    // Fire Elemental
+    case 31:
+        draw_fire_elemental(x, y, card);
+        break;
+
+    // Ice Elemental
+    case 32:
+        draw_ice_elemental(x, y, card);
+        break;
+
+    // Magic Pumpkin
+    case 33:
+        draw_magic_pumpkin(x, y, card);
+        break;
+
+    // Book of Wisdom
+    case 34:
+        draw_book_of_wisdom(x, y, card);
+        break;
+
+    // Batgoyle
+    case 35:
+        draw_batgoyle(x, y, card);
+        break;
+
+    // Cursed Statue
+    case 36:
+        draw_cursed_statue(x, y, card);
+        break;
+
+    // Darkling
+    case 37:
+        draw_darkling(x, y, card);
+        break;
+
+    // Toxic Vex
+    case 38:
+        draw_toxic_vex(x, y, card);
+        break;
+
+    // Hoomus
+    case 39:
+        draw_hoomus(x, y, card);
+        break;
+
+    // Elf Mage
+    case 40:
+        draw_elf_mage(x, y, card);
+        break;
+
+    // Elf Monk
+    case 41:
+        draw_elf_monk(x, y, card);
+        break;
+
+    // Wyvern
+    case 42:
+        draw_wyvern(x, y, card);
+        break;
+
+    // Heal Force
+    case 43:
+        draw_heal_force(x, y, card);
+        break;
+
+    // Kraken's Tentacle
+    case 44:
+        draw_krakens_tentacle(x, y, card);
+        break;
+
+    // Kraken
+    case 45:
+        draw_kraken(x, y, card);
+        break;
+
+    // Paladin's Sword, Dragonsbane
+    case 46:
+        draw_sword(x, y, card);
+        break;
+
+    // Minotaur
+    case 47:
+        draw_minotaur(x, y, card);
+        break;
+
+    // Dragon King
+    case 48:
+        draw_dragon_king(x, y, card);
+        break;
+
+    // Mana Coiler
+    case 49:
+        draw_mana_coiler(x, y, card);
+        break;
+
+    // Arachna
+    case 50:
+        draw_arachna(x, y, card);
+        break;
+
+    // Harvester Crab, Collector Crab
+    case 51:
+        draw_crab(x, y, card);
+        break;
+
+    // Plague
+    case 52:
+        draw_plague(x, y, card);
+        break;
+
+    // Electromancer, Pyromancer, Cryomancer
+    case 53:
+        draw_mancer(x, y, card);
         break;
 
     default:
