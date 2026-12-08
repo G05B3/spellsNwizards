@@ -517,23 +517,32 @@ void format_player_info(
     int hp,
     int mana)
 {
+    char stats[32];
+    int width = PLAYER_INFO_WIDTH < size - 1 ? PLAYER_INFO_WIDTH : size - 1;
+    int name_width;
+
     /*
-        Padded to the box width so that shorter values
-        overwrite longer old ones.
+        "Name       HP:20 Mana:3": the stats are always shown
+        in full on the right; a long name is cut. Padded to
+        the box width so that shorter values overwrite
+        longer old ones.
     */
+    snprintf(stats, sizeof(stats), "HP:%d Mana:%d", hp, mana);
+
+    name_width = width - (int)strlen(stats) - 1;
+
+    if (name_width < 0)
+        name_width = 0;
+
     snprintf(
         buffer,
         size,
-        "%s  HP: %d  Mana: %d",
+        "%-*.*s %*s",
+        name_width,
+        name_width,
         name,
-        hp,
-        mana);
-
-    for (int i = strlen(buffer); i < PLAYER_INFO_WIDTH && i < size - 1; i++)
-        buffer[i] = ' ';
-
-    if (PLAYER_INFO_WIDTH < size)
-        buffer[PLAYER_INFO_WIDTH] = '\0';
+        width - name_width - 1,
+        stats);
 }
 
 

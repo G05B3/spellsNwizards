@@ -34,6 +34,9 @@ typedef enum
     ACTION_NO_ATTACKS_LEFT,
     ACTION_ILLEGAL_TARGET,
     ACTION_CANNOT_ATTACK,       // Frozen / flinched
+    ACTION_NO_TARGET,           // Spell needs a target and has none
+    ACTION_NO_ACTIVATION,       // No artifact with an activated ability
+    ACTION_ALREADY_ACTIVATED,   // Once per turn
     ACTION_RESULT_COUNT
 } ActionResult;
 
@@ -311,6 +314,15 @@ void shuffle_remaining_deck(
     Put a creature onto a side of the board without casting
     it. Returns the slot used, or -1 if the side is full.
 */
+/*
+    Put a creature into a specific empty creature slot
+    (Graveyard: "in its place"). Returns the slot or -1.
+*/
+int spawn_creature_at(
+    GameState *game,
+    SlotRef where,
+    Card *card);
+
 int spawn_creature(
     GameState *game,
     int side,
@@ -334,7 +346,7 @@ ActionResult can_cast(
         creature    -> first free creature slot
         artifact    -> the player's artifact slot
         environment -> replaces the current environment
-        spell       -> graveyard (effects: Phase 5)
+        spell       -> on_cast effects queued, graveyard
 */
 ActionResult cast_card(
     GameState *game,
@@ -386,5 +398,41 @@ ActionResult attack(
     GameState *game,
     SlotRef attacker,
     Target target);
+
+/*=========================================================
+    Artifacts
+===========================================================
+
+    An artifact (board slot 0) may have one activated
+    ability (an effect with trigger "activated"): pay its
+    `mana`, once per turn, during your main phases.
+
+    Usage: counts down at the start of each of the owner's
+    turns, or on each activation ("usage_type":
+    "activations"). At 0 the artifact is destroyed.
+=========================================================*/
+
+/*
+    The artifact's activated effect, or NULL.
+*/
+const Effect *activated_effect(
+    const Card *card);
+
+ActionResult can_activate(
+    const GameState *game,
+    int player);
+
+ActionResult activate_artifact(
+    GameState *game,
+    int player);
+
+/*
+    Lower an artifact's Usage by `amount`; destroys it at 0.
+    Does nothing for artifacts without Usage.
+*/
+void use_artifact(
+    GameState *game,
+    int player,
+    int amount);
 
 #endif

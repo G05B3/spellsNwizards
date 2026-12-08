@@ -15,6 +15,8 @@
 #include "turn.h"
 #include "controller.h"
 #include "status.h"
+#include "effects.h"
+#include "modifiers.h"
 
 static CardDatabase db;
 static GameState game;
@@ -41,6 +43,12 @@ static int failures = 0;
 static EventType recorded[MAX_RECORDED];
 static int recorded_count;
 
+/*
+    Per-type totals (not capped, unlike `recorded`).
+*/
+#define MAX_EVENT_TYPES 128
+static int event_totals[MAX_EVENT_TYPES];
+
 static void record_event(
     GameState *g,
     const GameEvent *event,
@@ -51,6 +59,9 @@ static void record_event(
 
     if (recorded_count < MAX_RECORDED)
         recorded[recorded_count++] = event->type;
+
+    if (event->type >= 0 && event->type < MAX_EVENT_TYPES)
+        event_totals[event->type]++;
 }
 
 static int count_events(
@@ -125,6 +136,7 @@ static void put(
     const char *name)
 {
     init_card_instance(at(side, slot), card(name), side);
+    at(side, slot)->uid = ++game.board.last_uid;
 }
 
 static void run(
@@ -356,7 +368,7 @@ static void test_cast_failures(void)
 static void test_cast_spell_goes_to_graveyard(void)
 {
     reset("Warrior");
-    game.players[0].hand[2] = card("Lightning Bolt");
+    game.players[0].hand[2] = card("Amnesia");
 
     CHECK(cast_card(&game, 0, 2) == ACTION_OK);
     CHECK(game.board.graveyard.count == 1);
@@ -494,6 +506,8 @@ static void test_attacks_refresh_each_own_turn(void)
     put(0, 1, "Knight");                     /* Multiple Attacks 2 */
     put(1, 1, "Skeleton");                   /* survives physical hits */
     put(1, 2, "Skeleton");
+    at(1, 1)->atk = 0;                       /* ...and doesn't kill the Knight back */
+    at(1, 2)->atk = 0;
     at(0, 1)->attacks_remaining = at(0, 1)->multiple_attacks;
 
     CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
@@ -753,6 +767,9 @@ static void test_ai_vs_ai_games(void)
     int games = 0;
     int total_rounds = 0;
     int hp_wins = 0;
+    int effects = 0;
+    int fizzled = 0;
+    int casts = 0;
 
     CHECK(load_decks(&decks, &db, "decks"));
 
@@ -773,6 +790,7 @@ static void test_ai_vs_ai_games(void)
             shuffle_deck(&game.players[1].deck);
 
             recorded_count = 0;
+            memset(event_totals, 0, sizeof(event_totals));
             add_event_listener(&game, record_event, NULL);
 
             start_game(&game, PLAYER_ONE);
@@ -793,13 +811,19 @@ static void test_ai_vs_ai_games(void)
                 hp_wins++;
             }
 
-            CHECK(count_events(EV_ACTION_FAILED) == 0);
+            CHECK(event_totals[EV_ACTION_FAILED] == 0);
+
+            effects += event_totals[EV_EFFECT_TRIGGERED];
+            fizzled += event_totals[EV_EFFECT_FIZZLED];
+            casts += event_totals[EV_CARD_CAST];
         }
     }
 
     printf("  %d/%d AI games finished, %d won by HP, %.1f rounds on average\n",
            finished, games, hp_wins,
            games > 0 ? (double)total_rounds / games : 0.0);
+    printf("  %d cards cast, %d effects resolved, %d fizzled\n",
+           casts, effects, fizzled);
     CHECK(finished == games);
 }
 
@@ -1108,6 +1132,579 @@ static void test_status_cleansing(void)
 }
 
 /*=========================================================
+    Effects (Phase 5)
+=========================================================*/
+
+/*
+    Test controller: picks the target at (pick_side,
+    pick_slot) if offered, else the first.
+*/
+static int pick_side = 1;
+static int pick_slot = 1;
+
+static int pick_target(
+    Controller *self,
+    GameState *g,
+    int player,
+    const Target *options,
+    int count,
+    const PendingEffect *effect)
+{
+    (void)self; (void)g; (void)player; (void)effect;
+
+    for (int i = 0; i < count; i++)
+    {
+        if (options[i].side == pick_side && options[i].slot == pick_slot)
+            return i;
+    }
+
+    return 0;
+}
+
+static Controller picker;
+
+static void use_picker(
+    int side,
+    int slot)
+{
+    picker = ai_controller();
+    picker.choose_target = pick_target;
+    pick_side = side;
+    pick_slot = slot;
+    game.controllers[0] = &picker;
+    game.controllers[1] = &picker;
+}
+
+static int give(
+    int player,
+    const char *name)
+{
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (game.players[player].hand[i] == NULL)
+        {
+            game.players[player].hand[i] = card(name);
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+static int hand_count(
+    int player)
+{
+    int n = 0;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+        n += game.players[player].hand[i] != NULL;
+
+    return n;
+}
+
+static void test_effect_damage_spell(void)
+{
+    reset("Warrior");
+    put(1, 1, "Big Goblin");                 /* 4/7 */
+    put(1, 2, "Warrior");                    /* 2/3 */
+    use_picker(1, 2);
+
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(!at(1, 2)->active);                /* 4 magic damage kills it */
+    CHECK(at(1, 1)->hp == 7);
+    CHECK(count_events(EV_EFFECT_TRIGGERED) == 1);
+    CHECK(last_fallen_creature(&game.board)->instance.last_damage.source_card ==
+          card("Lightning Bolt"));
+
+    /*
+        Immunity applies to effect damage.
+    */
+    put(1, 2, "Knight");                     /* immune to magic */
+    use_picker(1, 2);
+    cast_card(&game, 0, give(0, "Lightning Bolt"));
+    CHECK(at(1, 2)->hp == 4);
+}
+
+static void test_effect_needs_target(void)
+{
+    reset("Warrior");
+
+    CHECK(can_cast(&game, 0, give(0, "Lightning Bolt")) == ACTION_NO_TARGET);
+
+    put(1, 1, "Warrior");
+    CHECK(can_cast(&game, 0, give(0, "Vampiric Rite")) == ACTION_NO_TARGET);  /* ally only */
+
+    put(0, 1, "Warrior");
+    use_picker(0, 1);
+    CHECK(cast_card(&game, 0, give(0, "Vampiric Rite")) == ACTION_OK);
+    CHECK(at(0, 1)->vampirism);
+    CHECK(!at(1, 1)->vampirism);
+}
+
+static void test_effect_targets_both_sides(void)
+{
+    PendingEffect pending;
+    Target targets[MAX_TARGETS];
+    const Card *embers;
+    int count;
+
+    reset("Warrior");
+    put(0, 1, "Thief");
+    put(0, 2, "Warrior");
+    put(1, 1, "White Mage");
+
+    embers = card("Embers");
+    memset(&pending, 0, sizeof(pending));
+    pending.card = embers;
+    pending.effect_index = 0;
+    pending.controller = 0;
+    pending.source.side = -1;
+    pending.source.slot = NO_SLOT;
+
+    count = find_effect_targets(&game, &pending, targets, MAX_TARGETS);
+    CHECK(count == 3);
+    CHECK(targets[2].side == 1 && targets[2].slot == 1);
+}
+
+static void test_effect_inflict(void)
+{
+    reset("Warrior");
+    put(1, 1, "Big Goblin");
+    use_picker(1, 1);
+
+    cast_card(&game, 0, give(0, "Embers"));
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == 5);
+
+    /*
+        On enter, on itself.
+    */
+    cast_card(&game, 0, give(0, "Skeleton"));
+    CHECK(at(0, 1)->current_status[STATUS_DECAY] == 1);
+
+    cast_card(&game, 0, give(0, "Armored Dragon"));
+    CHECK(at(0, 2)->current_status[STATUS_INVINCIBILITY] == 1);
+}
+
+static void test_effect_army_and_buff(void)
+{
+    reset("Warrior");
+
+    CHECK(cast_card(&game, 0, give(0, "King")) == ACTION_OK);
+    CHECK(count_creatures(&game, 0) == 4);
+
+    /*
+        King's +1/+3 reaches the humans its Army summoned,
+        not the King itself.
+    */
+    CHECK(at(0, 1)->atk == 0 && at(0, 1)->hp == 3);
+
+    for (int slot = 2; slot < BOARD_SLOTS; slot++)
+    {
+        const CardInstance *c = at(0, slot);
+
+        CHECK(c->card->race[RACE_HUMAN] && c->card->cost <= 4);
+        CHECK(c->hp == c->card->hp + 3 && c->max_hp == c->hp);
+        CHECK(c->atk == c->card->atk + 1);
+    }
+
+    reset("Warrior");
+    cast_card(&game, 0, give(0, "Commander"));
+    CHECK(count_creatures(&game, 0) == 4);
+    CHECK(at(0, 2)->card == card("Soldier") && at(0, 4)->card == card("Soldier"));
+}
+
+static void test_effect_buff_per_race(void)
+{
+    reset("Warrior");
+    put(1, 1, "Wise Dragon");
+    put(1, 2, "Bone Dragon");
+    put(1, 3, "Warrior");
+    put(0, 1, "Ancient Dragon");             /* ally dragons don't count */
+
+    cast_card(&game, 0, give(0, "Dragonslayer"));
+    CHECK(at(0, 2)->atk == 2 + 2 * 2);
+    CHECK(at(0, 2)->hp == 5);
+}
+
+static void test_effect_call_kin(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Goblin Chieftain");
+
+    begin_turn(&game);                       /* P1's turn: one goblin */
+    CHECK(count_creatures(&game, 0) == 2);
+    CHECK(at(0, 2)->card->race[RACE_GOBLIN] && at(0, 2)->card->cost <= 2);
+    CHECK(at(0, 2)->attacks_remaining == at(0, 2)->multiple_attacks);
+
+    next_turn();                             /* P2's turn: nothing */
+    CHECK(count_creatures(&game, 0) == 2);
+
+    next_turn();
+    CHECK(count_creatures(&game, 0) == 3);
+}
+
+static void test_effect_draw_and_discard(void)
+{
+    reset("Warrior");
+    give(1, "Warrior");
+    give(1, "Warrior");
+    give(1, "Warrior");
+
+    cast_card(&game, 0, give(0, "Wise Dragon"));
+    CHECK(hand_count(0) == MAX_HAND_SIZE);
+
+    reset("Warrior");
+    give(1, "Warrior");
+    give(1, "Warrior");
+    give(1, "Warrior");
+
+    cast_card(&game, 0, give(0, "Amnesia"));
+    CHECK(hand_count(1) == 2);
+
+    cast_card(&game, 0, give(0, "Mind Mist"));
+    CHECK(hand_count(1) == 0);
+
+    /*
+        Wise Dragon's on_death: the opponent discards 1.
+    */
+    give(1, "Warrior");
+    give(1, "Warrior");
+    put(0, 1, "Wise Dragon");
+    at(0, 1)->hp = 0;
+    check_deaths(&game);
+    resolve_pending_effects(&game);
+    CHECK(hand_count(1) == 1);
+
+    /*
+        Annihilation doesn't trigger on_death.
+    */
+    put(0, 1, "Wise Dragon");
+    annihilate_card(&game, ref(0, 1));
+    resolve_pending_effects(&game);
+    CHECK(hand_count(1) == 1);
+}
+
+static void test_effect_natures_blessing(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(0, 2, "Warrior");
+    game.players[0].mana = 2;
+
+    cast_card(&game, 0, give(0, "Nature's Blessing"));
+    CHECK(game.players[0].mana == 2);        /* paid 2, +2 for two creatures */
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP + 2);
+}
+
+static void test_effect_fizzles_without_source(void)
+{
+    reset("Warrior");
+
+    spawn_creature(&game, 0, card("Skeleton"));      /* queues its Decay */
+    annihilate_card(&game, ref(0, 1));
+    put(0, 1, "Warrior");                            /* a different creature, same slot */
+
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->current_status[STATUS_DECAY] == 0);
+    CHECK(count_events(EV_EFFECT_FIZZLED) == 1);
+}
+
+static void test_ai_picks_effect_target(void)
+{
+    static Controller ai;
+
+    reset("Warrior");
+    ai = ai_controller();
+    game.controllers[1] = &ai;
+
+    put(0, 1, "Big Goblin");                 /* 4 damage won't kill it */
+    put(0, 2, "Knight");                     /* immune to magic */
+    put(0, 3, "Archer");                     /* 2/1: killable */
+    put(1, 1, "Warrior");
+
+    CHECK(cast_card(&game, 1, give(1, "Lightning Bolt")) == ACTION_OK);
+    CHECK(!at(0, 3)->active);
+    CHECK(at(1, 1)->hp == 3);                /* never its own creature */
+}
+
+static void test_ai_casts_spells(void)
+{
+    static Controller ai;
+    int bolt;
+
+    reset("Warrior");
+    ai = ai_controller();
+    game.controllers[1] = &ai;
+    game.players[1].mana = 1;
+
+    put(0, 1, "Spear Goblin");               /* 2/1 first strike: killable by the bolt */
+    put(0, 2, "Hobgoblin");                  /* immune to magic: the bolt is wasted on it */
+    bolt = give(1, "Lightning Bolt");
+
+    CHECK(ai.choose_card_to_cast(&ai, &game, 1) == bolt);
+}
+
+/*=========================================================
+    Environments & artifacts (Phase 6)
+=========================================================*/
+
+static void cast(
+    int player,
+    const char *name)
+{
+    int index = give(player, name);
+
+    /*
+        Full hand (games started with start_game): replace
+        the first card.
+    */
+    if (index < 0)
+    {
+        index = 0;
+        game.players[player].hand[0] = card(name);
+    }
+
+    CHECK(cast_card(&game, player, index) == ACTION_OK);
+}
+
+static void test_env_cursed_grove(void)
+{
+    reset_game("Warrior");
+    begin_turn(&game);
+    put(0, 1, "Big Goblin");
+    put(1, 1, "Big Goblin");
+    game.players[0].mana = 10;
+
+    cast(0, "Cursed Grove");
+    CHECK(get_environment(&game.board) != NULL);
+
+    next_turn();                             /* P2's turn: every creature gets Poison 1 */
+    CHECK(at(0, 1)->current_status[STATUS_POISON] == 1);
+    CHECK(at(1, 1)->current_status[STATUS_POISON] == 1);
+}
+
+static void test_env_snow_storm(void)
+{
+    reset("Warrior");
+    put(0, 1, "Knight");                     /* Multiple Attacks 2 */
+    at(0, 1)->attacks_remaining = 2;
+
+    cast(1, "Snow Storm");
+    CHECK(at(0, 1)->attacks_remaining == 1); /* capped right away */
+    CHECK(effective_attacks(&game, at(0, 1)) == 1);
+
+    put(1, 1, "Big Goblin");
+    apply_status(&game, ref(1, 1), STATUS_FREEZE, 2, NOBODY);
+    CHECK(at(1, 1)->current_status[STATUS_BLIGHT] == 2);
+    CHECK(at(1, 1)->current_status[STATUS_FREEZE] == 1);
+    CHECK(at(1, 1)->atk == 2 && at(1, 1)->hp == 5);
+}
+
+static void test_env_graveyard(void)
+{
+    reset("Warrior");
+    cast(0, "Graveyard");
+    put(1, 2, "Warrior");
+    put(0, 3, "Skeleton");
+
+    at(1, 2)->hp = 0;
+    at(0, 3)->hp = 0;
+    check_deaths(&game);
+    resolve_pending_effects(&game);
+
+    CHECK(at(1, 2)->active && at(1, 2)->card == card("Skeleton"));
+    CHECK(at(1, 2)->owner == 1);
+    CHECK(!at(0, 3)->active);                /* undead: no skeleton */
+}
+
+static void test_env_blood_moon(void)
+{
+    reset("Warrior");
+    cast(0, "Blood Moon");
+    put(1, 1, "Warrior");
+    put(0, 1, "Warrior");
+
+    at(1, 1)->hp = 0;
+    check_deaths(&game);
+    resolve_pending_effects(&game);
+
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 1);
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP);
+}
+
+static void test_env_dragons_den(void)
+{
+    reset("Warrior");
+    CHECK(effective_cost(&game, 0, card("Armored Dragon")) == 7);
+
+    cast(1, "Dragon's Den");
+    CHECK(effective_cost(&game, 0, card("Armored Dragon")) == 5);
+    CHECK(effective_cost(&game, 0, card("Warrior")) == 2);
+
+    game.players[0].mana = 5;
+    cast(0, "Armored Dragon");
+    CHECK(game.players[0].mana == 0);
+
+    put(0, 2, "Dragonslayer");               /* Berserk 1 -> 2 here */
+    put(1, 1, "Goblin");
+    attack(&game, ref(0, 2), creature_target(1, 1));
+    CHECK(at(0, 2)->atk == 2 + 2);
+
+    /*
+        Replaced: the discount is gone.
+    */
+    cast(1, "Swamp");
+    CHECK(effective_cost(&game, 0, card("Armored Dragon")) == 7);
+}
+
+static void test_env_scorched_lands(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Big Goblin");
+    apply_status(&game, ref(0, 1), STATUS_FREEZE, 2, NOBODY);
+    game.players[1].mana = 10;
+    cast(1, "Scorched Lands");
+
+    /*
+        Existing Freeze does nothing; new Freeze is resisted.
+    */
+    CHECK(can_attack(&game, ref(0, 1)) != ACTION_CANNOT_ATTACK);
+    CHECK(apply_status(&game, ref(0, 1), STATUS_FREEZE, 1, NOBODY) == 0);
+
+    apply_status(&game, ref(0, 1), STATUS_BURN, 1, NOBODY);
+    begin_turn(&game);                       /* P1: burn ticks for 2 */
+    CHECK(at(0, 1)->hp == 5);
+}
+
+static void test_env_swamp(void)
+{
+    reset("Warrior");
+    cast(0, "Swamp");
+    put(0, 1, "Warrior");                    /* physical: gains Poison Tip 1 */
+    put(0, 2, "Thief");                      /* already Poison Tip 2: keeps 2 */
+    put(1, 1, "Big Goblin");
+
+    attack(&game, ref(0, 1), creature_target(1, 1));
+    CHECK(at(1, 1)->current_status[STATUS_POISON] == 1);
+
+    attack(&game, ref(0, 2), creature_target(1, 1));
+    CHECK(at(1, 1)->current_status[STATUS_POISON] == 3);
+
+    apply_status(&game, ref(1, 1), STATUS_POISON, 2, NOBODY);
+    CHECK(check_deaths(&game) == 1);         /* 5 poison: dies */
+}
+
+static void test_env_underworld(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Mana Hoarder");
+    game.players[1].mana = 10;
+    cast(1, "Underworld Wasteland");
+
+    begin_turn(&game);
+    CHECK(at(0, 1)->stored_mana == 0);
+
+    put(1, 1, "Goblin");
+    at(0, 1)->attacks_remaining = 1;
+    {
+        int mana = game.players[0].mana;
+
+        attack(&game, ref(0, 1), creature_target(1, 1));
+        CHECK(game.players[0].mana == mana); /* no Mana Harvest */
+    }
+}
+
+static void test_env_spirit_haven(void)
+{
+    reset_game("Warrior");
+    game.players[0].mana = 10;
+    begin_turn(&game);
+    cast(0, "Spirit Haven");
+    CHECK(extra_mana_income(&game, 0) == 1 && extra_mana_income(&game, 1) == 1);
+
+    next_turn();                             /* P2's first turn: no income yet */
+    next_turn();                             /* P1: +1 +1 */
+    CHECK(game.players[0].mana == 10 - 6 + 2);
+}
+
+static void test_artifact_ballista(void)
+{
+    reset_game("Warrior");
+    begin_turn(&game);
+    game.players[0].mana = 10;
+    use_picker(1, 1);
+
+    CHECK(can_activate(&game, 0) == ACTION_NO_ACTIVATION);
+    cast(0, "Ballista");
+    CHECK(at(0, ARTIFACT_SLOT)->usage == 8);
+
+    /*
+        No enemy creature: the enemy player.
+    */
+    CHECK(activate_artifact(&game, 0) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+    CHECK(game.players[0].mana == 10 - 1 - 1);
+    CHECK(at(0, ARTIFACT_SLOT)->usage == 7);
+    CHECK(can_activate(&game, 0) == ACTION_ALREADY_ACTIVATED);
+
+    next_turn();
+    put(1, 1, "Warrior");
+    next_turn();                             /* P1 again: usable, usage per activation only */
+    CHECK(at(0, ARTIFACT_SLOT)->usage == 7);
+    CHECK(activate_artifact(&game, 0) == ACTION_OK);
+    CHECK(at(1, 1)->hp == 1);
+
+    /*
+        Last use: destroyed.
+    */
+    next_turn();
+    next_turn();
+    at(0, ARTIFACT_SLOT)->usage = 1;
+    activate_artifact(&game, 0);
+    CHECK(!at(0, ARTIFACT_SLOT)->active);
+}
+
+static void test_artifact_staff_turn_usage(void)
+{
+    reset_game("Warrior");
+    begin_turn(&game);
+    game.players[0].mana = 10;
+    cast(0, "Necromancer's Staff");
+    put(0, 1, "Skeleton");
+    apply_status(&game, ref(0, 1), STATUS_DECAY, 1, NOBODY);   /* allowed? immune */
+    CHECK(at(0, 1)->current_status[STATUS_DECAY] == 0);
+
+    for (int turn = 0; turn < 5; turn++)
+    {
+        next_turn();
+        next_turn();
+    }
+
+    CHECK(at(0, ARTIFACT_SLOT)->active && at(0, ARTIFACT_SLOT)->usage == 1);
+
+    next_turn();
+    next_turn();                             /* 6th of its owner's turns: gone */
+    CHECK(!at(0, ARTIFACT_SLOT)->active);
+}
+
+static void test_ai_activates_artifact(void)
+{
+    static Controller ai;
+
+    reset("Warrior");
+    ai = ai_controller();
+    game.controllers[1] = &ai;
+
+    cast(1, "Ballista");
+    put(0, 1, "Archer");                     /* 2/1: the ballista kills it */
+    game.players[1].mana = 1;
+
+    CHECK(ai.choose_card_to_cast(&ai, &game, 1) == CHOICE_ACTIVATE);
+    CHECK(activate_artifact(&game, 1) == ACTION_OK);
+    CHECK(!at(0, 1)->active);
+}
+
+/*=========================================================
     Main
 =========================================================*/
 
@@ -1164,6 +1761,30 @@ int main(void)
     run("status: decay", test_decay);
     run("status: inflicted on hit", test_inflict_on_hit);
     run("status: cleansing / transfer / counting", test_status_cleansing);
+    run("effect: damage spell", test_effect_damage_spell);
+    run("effect: spells need a target", test_effect_needs_target);
+    run("effect: targets on both sides", test_effect_targets_both_sides);
+    run("effect: inflict (spell, on itself)", test_effect_inflict);
+    run("effect: army + race buff", test_effect_army_and_buff);
+    run("effect: buff per race", test_effect_buff_per_race);
+    run("effect: call kin", test_effect_call_kin);
+    run("effect: draw / discard / on death", test_effect_draw_and_discard);
+    run("effect: nature's blessing", test_effect_natures_blessing);
+    run("effect: fizzles when its creature is gone", test_effect_fizzles_without_source);
+    run("ai: picks the best effect target", test_ai_picks_effect_target);
+    run("ai: casts spells", test_ai_casts_spells);
+    run("env: cursed grove", test_env_cursed_grove);
+    run("env: snow storm", test_env_snow_storm);
+    run("env: graveyard", test_env_graveyard);
+    run("env: blood moon", test_env_blood_moon);
+    run("env: dragon's den + replacement", test_env_dragons_den);
+    run("env: scorched lands", test_env_scorched_lands);
+    run("env: swamp", test_env_swamp);
+    run("env: underworld wasteland", test_env_underworld);
+    run("env: spirit haven", test_env_spirit_haven);
+    run("artifact: ballista", test_artifact_ballista);
+    run("artifact: necromancer's staff + turn usage", test_artifact_staff_turn_usage);
+    run("ai: activates an artifact", test_ai_activates_artifact);
     run("ai: takes a good attack", test_ai_takes_good_attack);
     run("ai: avoids a bad attack", test_ai_avoids_bad_attack);
     run("ai: attacks the player on an empty board", test_ai_attacks_face);

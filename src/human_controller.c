@@ -1,5 +1,6 @@
 #define _DEFAULT_SOURCE
 #include "controller.h"
+#include "effects.h"
 #include "selection.h"
 #include "card_artwork.h"
 #include "board_art.h"
@@ -50,7 +51,7 @@ static void prompt(
     int player,
     const char *text)
 {
-    char message[MAX_PLAYER_NAME + 128];
+    char message[MAX_PLAYER_NAME + 640];
 
     snprintf(
         message,
@@ -144,9 +145,10 @@ static int human_choose_card_to_cast(
     int player)
 {
     Player *p = &game->players[player];
-    SelectionOption options[MAX_HAND_SIZE];
+    SelectionOption options[MAX_HAND_SIZE + 1];
     int option_count = 0;
     int selected;
+    bool can_use_artifact = can_activate(game, player) == ACTION_OK;
 
     (void)self;
 
@@ -167,7 +169,27 @@ static int human_choose_card_to_cast(
         option_count++;
     }
 
-    prompt(game, player, "choose a card to cast (I: inspect, P: pass)");
+    /*
+        The artifact, if its ability can be used now.
+    */
+    if (can_use_artifact)
+    {
+        CardInstance *artifact = &game->board.cards[player][ARTIFACT_SLOT];
+
+        options[option_count].position = board_slots[player][ARTIFACT_SLOT];
+        options[option_count].normal_color = normal_outline(artifact->card);
+        options[option_count].label = NULL;
+        options[option_count].card = artifact->card;
+        options[option_count].instance = artifact;
+        options[option_count].index = CHOICE_ACTIVATE;
+
+        option_count++;
+    }
+
+    prompt(game, player,
+           can_use_artifact
+               ? "choose a card to cast, or your artifact to activate it (I: inspect, P: pass)"
+               : "choose a card to cast (I: inspect, P: pass)");
 
     selected = select_target(options, option_count);
 
@@ -292,10 +314,13 @@ static int human_choose_target(
     GameState *game,
     int player,
     const Target *targets,
-    int count)
+    int count,
+    const PendingEffect *effect)
 {
     SelectionOption options[MAX_TARGETS];
     int map[MAX_TARGETS];
+    char text[512];
+    char rules[192];
     int option_count;
     int selected;
 
@@ -309,12 +334,22 @@ static int human_choose_target(
     option_count = target_options(
         game, targets, count, options, map);
 
-    prompt(game, player, "choose a target");
+    describe_effect(pending_effect(effect), rules, sizeof(rules));
 
-    selected = select_target(options, option_count);
+    snprintf(text, sizeof(text), "%s - %s. Choose a target (I: inspect)",
+             effect != NULL && effect->card != NULL ? effect->card->name : "Effect",
+             rules);
 
-    if (selected < 0)
-        return CHOICE_CANCEL;
+    prompt(game, player, text);
+
+    /*
+        The card has already been paid for: no cancelling.
+    */
+    do
+    {
+        selected = select_target(options, option_count);
+    }
+    while (selected < 0);
 
     return map[selected];
 }

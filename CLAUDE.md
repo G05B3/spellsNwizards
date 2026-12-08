@@ -18,7 +18,7 @@ All binaries are built at the repo root by the Makefile (`make` builds all; `mak
 
 | Target | Binary | Entry point | Purpose |
 |---|---|---|---|
-| `carddb` | `./carddb` | `create_cards.c` | CLI that appends a card to `src/card_info.json` (`-a/--add_card NAME`, `-i`, `-p`, `--atk`, `--hp`, `--cost`, `-at`, `-ct`, `-r`, `--abilities`, `--on_cast`, `--on_death`) |
+| `carddb` | `./carddb` | `create_cards.c` | CLI that appends a card to `src/card_info.json` (`-a/--add_card NAME`, `-i`, `-p`, `--atk`, `--hp`, `--cost`, `-at`, `-ct`, `-r`, `--abilities`, `--effect '<json>'` (repeatable, see the Effects comment in `cards.h`)) |
 | `card_viewer` | `./card_viewer` (`make run`) | `card_viewer.c` | Draws every card in the database |
 | `deck_builder` | `./deck_builder <deck.txt>` | `deck_builder.c` | Converts a text deck list (see `test_deck.txt`: `name:`, `front_card:`, then `Nx Card Name` lines) into a JSON deck |
 | `board_viewer` | `./board_viewer` | `board_viewer.c` | Renders the empty board |
@@ -40,7 +40,8 @@ turn.c   begin_turn, set_phase, end_turn, check_game_over     -- turn structure 
         |
 rules.c  cast_card, attack, deal_damage, draw_cards...  -- change GameState, emit events
         |  emit_event
-events.c  -> listeners: renderer.c (draw + log + pause); Phase 5: trigger dispatcher
+events.c  -> listeners: renderer.c (draw + log + pause)
+effects.c  triggered card effects: queued by rules.c / turn.c, resolved after each action
 ```
 
 **Rules for working in this code:**
@@ -64,16 +65,18 @@ Modules:
 - **`player.c/h`** – `Player` (hp, mana, `Deck`, hand, `deck_position` draw index); starting values `PLAYER_STARTING_HP/MANA`, `OPENING_HAND_SIZE`.
 - **`game_state.c/h`** – `GameState` (players, board, `card_db`, `controllers[2]`, event listeners, turn tracking: `current_player`, `phase`, `round`, `game_over`, `winner`) and the game / phase loops.
 - **`turn.c/h`** – turn structure: `start_game`, `begin_turn` (attacks reset, Mana Generation, draw step), `set_phase`, `end_turn`, `check_game_over`.
+- **`effects.c/h`** – card effects (rules only). `Effect` definitions (ID, trigger, target, parameters) live in `cards.h` and are parsed from each card's `"effects"` array; Army / Call Kin are converted into summon effects at load. Triggers (`on_cast`, `on_enter`, `on_death`, `turn_start`) push `PendingEffect`s onto `GameState.pending`; `resolve_pending_effects()` runs them FIFO (checking deaths after each) at the end of `cast_card`, `attack`, `begin_turn`, `end_turn`. A new effect = new `EffectId` + a case in `apply_effect` + text in `describe_effect`. CardInstance `uid` tells a waiting effect whether "itself" is still on the board.
+- **`modifiers.c/h`** – passive effects of the environment and artifacts (trigger `passive`, effect IDs 10–17): `effective_cost`, `extra_mana_income`, `effective_attacks`, `effective_berserk`, `effective_inflict`, `effective_mana_generation/harvest`, `status_blocked/active`, `status_tick_bonus`, `status_conversion`, `status_death_threshold`. Nothing is stored on creatures: rules code must read these instead of the raw `CardInstance` fields (e.g. `effective_attacks` rather than `multiple_attacks`), so a modifier ends the moment its card leaves the board.
 - **`status.c/h`** – statuses: apply / remove / clear / transfer, on-hit infliction, turn ticks (rules only).
 - **`inspection.c/h`** – the CARD INSPECTION box (press I while selecting a card).
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`** (AI is a stub until Phase 3), **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key cursor over `SelectionOption`s (raw termios); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
 
-**AI (`ai_controller.c`)**: for each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI.
+**AI (`ai_controller.c`)**: environment / artifact casts are judged by playing the simulation forward to the start of the AI's next turn (`score_next_turn`), since they work over time. For each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI. Simulations nest (a simulated cast asks the AI for an effect target, which it picks by simulating each target): always pair `begin_simulation()` with `end_simulation()`. Inside a simulation both players are AI-controlled, so the human is never prompted.
 
 **Terminal input**: `initial_state.c` wraps the game in `begin_game_input()` / `end_game_input()` (echo and line buffering off). Human choices call `flush_pending_input()` first, so keys pressed during the AI's turn are discarded.
 
-Not built yet: card effects (the `on_cast` / `on_death` numbers in `card_info.json` are ignored by the loader, see `cards.c`), environments and artifacts.
+Not built yet: the casting stack (Phase 7).
 
 Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
 
@@ -119,6 +122,20 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - **Decay X**: −X HP at the start of every player turn. Permanent.
 - On-hit statuses (`Card.inflicts[]`) are inflicted by attacks *and* counter-attacks whose hit isn't prevented (immunity, invincibility, parry), even with 0 ATK. Healers inflict on the creature they heal. Freeze is applied before Burn.
 
+**Effects** (Phase 5; `effects.h`):
+- Triggers: **on cast** (a spell resolves), **on enter** (a creature enters, cast *or* summoned), **on death** (destroyed; annihilation doesn't trigger it), **each turn** (start of the controller's turn).
+- Triggered effects wait until the current action is finished, then resolve in order. An effect on "itself" does nothing if the card has left the board. An effect with no legal target does nothing; a spell whose effect needs a target can't be cast without one.
+- Targets are picked when the effect resolves (Phase 7 may move spell targets to cast time). A paid-for target choice can't be cancelled.
+- Discard effects discard **random** cards. Effect HP boosts are **gain HP** (max HP rises).
+- Kills by a creature's effect count as its kills (Berserk, Mana Harvest).
+- **Army**: on enter, fill your side with one specific creature (Commander → Soldiers). Exception: King's Army summons random Humans costing less than the King. A race given instead of a name always means "random of that race, costing less than the caller".
+- **Call Kin**: at the start of your turn, summon one creature (by name, or random of the race costing less than the caller) straight onto the board.
+
+**Environments & artifacts** (Phase 6):
+- One environment on the board (a new one replaces it; the board outline takes its colour). Its effects apply to both players; "each turn" effects fire at the start of **every** turn.
+- Artifacts: one per player (slot 0). An activated ability costs `mana`, once per turn, in a main phase. **Usage** counts down at the start of each of the owner's turns ("turns") or on each activation ("activations"); at 0 the artifact is destroyed.
+- Passive modifiers are read live (see `modifiers.c`); "any_death" effects (Graveyard, Blood Moon) are triggered by every destroyed creature.
+
 **Standard abilities**:
 - **First Strike**: if its hit kills, no counter-damage.
 - **Guardian**: must be targeted first (see Combat).
@@ -128,8 +145,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - **Mana Harvest**: +1 mana on a kill (not if the killer dies in the same exchange).
 - **Mana Generation X**: stores X mana at the start of each of its owner's turns and gives it to the owner when the creature dies.
 - **Berserk X**: +X ATK per kill (not if the killer dies in the same exchange).
-- **Army**: on enter, fill your side with a named creature or race.
-- **Call Kin**: each turn add one creature that is weaker or cheaper than the caller.
+- **Army** / **Call Kin**: see Effects above.
 - **Immunities**: to attack types (Physical / Magic / Void) and to statuses. Void is just a third attack type that few cards are immune to.
 - **Inflict on attack**: Poison Tip → poison, Flammable / "burn X" → burn, Cold Touch / "freeze X" → freeze, Blight Touch → blight.
 

@@ -60,6 +60,15 @@ typedef enum
     EV_STATUS_RESISTED,     // target, status, amount (status immunity)
     EV_PARRIED,             // target = parrying creature, source = attacker, amount
 
+    /*---- Effects ----*/
+    EV_EFFECT_TRIGGERED,    // player = controller, card, source, amount = effect index
+    EV_EFFECT_FIZZLED,      // same fields: no legal target / source gone
+    EV_ABILITY_GAINED,      // target, card, source_card = effect's card, amount = effect index
+
+    /*---- Artifacts ----*/
+    EV_ARTIFACT_ACTIVATED,  // player, target = artifact slot, card, amount = mana paid
+    EV_USAGE_CHANGED,       // player, target = artifact slot, card, amount = usage left
+
     /*---- Players ----*/
     EV_PLAYER_DAMAGED,      // player, amount, damage
     EV_PLAYER_HEALED,       // player, amount

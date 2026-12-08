@@ -1,5 +1,7 @@
 #include "turn.h"
 #include "status.h"
+#include "effects.h"
+#include "modifiers.h"
 
 
 const char *phase_name(
@@ -88,6 +90,28 @@ void begin_turn(
     tick_statuses_turn_start(game, player);
 
     check_deaths(game);
+    resolve_pending_effects(game);
+
+    /*
+        The player's artifact: its ability is usable again,
+        and Usage counted in turns goes down (at 0 it is
+        destroyed).
+    */
+    if (game->board.cards[player][ARTIFACT_SLOT].active)
+    {
+        CardInstance *artifact = &game->board.cards[player][ARTIFACT_SLOT];
+
+        artifact->activated_this_turn = false;
+
+        if (!artifact->card->usage_per_activation)
+            use_artifact(game, player, 1);
+    }
+
+    /*
+        Turn-start effects (Call Kin, environments...).
+    */
+    queue_turn_start_effects(game, player);
+    resolve_pending_effects(game);
 
     /*
         The player's creatures can attack again: Multiple
@@ -103,24 +127,25 @@ void begin_turn(
         if (!instance->active)
             continue;
 
-        instance->attacks_remaining = instance->multiple_attacks;
+        instance->attacks_remaining = effective_attacks(game, instance);
 
-        if (instance->mana_generation > 0)
+        if (effective_mana_generation(game, instance) > 0)
         {
-            instance->stored_mana += instance->mana_generation;
+            instance->stored_mana += effective_mana_generation(game, instance);
 
             event = make_event(EV_MANA_STORED);
             event.player = player;
             event.target.side = player;
             event.target.slot = slot;
             event.card = instance->card;
-            event.amount = instance->mana_generation;
+            event.amount = effective_mana_generation(game, instance);
 
             emit_event(game, &event);
         }
     }
 
     check_deaths(game);
+    resolve_pending_effects(game);
 
     /*
         Draw step. The player starts the game with
@@ -130,7 +155,7 @@ void begin_turn(
     set_phase(game, PHASE_DRAW);
 
     if (game->turns_taken[player] > 1)
-        change_mana(game, player, 1);
+        change_mana(game, player, 1 + extra_mana_income(game, player));
 
     draw_cards(game, player, 1);
 
@@ -153,6 +178,7 @@ void end_turn(
     tick_statuses_turn_end(game, game->current_player);
 
     check_deaths(game);
+    resolve_pending_effects(game);
     check_game_over(game);
 
     game->current_player = 1 - game->current_player;

@@ -111,6 +111,15 @@ void main_phase(
         if (choice == CHOICE_PASS)
             break;
 
+        if (choice == CHOICE_ACTIVATE)
+        {
+            if (activate_artifact(game, player_index) != ACTION_OK)
+                failures++;
+
+            check_game_over(game);
+            continue;
+        }
+
         if (choice < 0)
         {
             failures++;

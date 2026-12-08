@@ -20,8 +20,9 @@
     (Phase 6: choose_activation, Phase 7: choose_response).
 =========================================================*/
 
-#define CHOICE_CANCEL (-1)
-#define CHOICE_PASS   (-2)
+#define CHOICE_CANCEL   (-1)
+#define CHOICE_PASS     (-2)
+#define CHOICE_ACTIVATE (-3)   // main phase: activate your artifact
 
 typedef struct Controller
 {
@@ -35,7 +36,8 @@ typedef struct Controller
 
     /*
         Main phase: which card to cast.
-        Returns a hand index, CHOICE_CANCEL (ask again) or
+        Returns a hand index, CHOICE_ACTIVATE (activate the
+        player's artifact), CHOICE_CANCEL (ask again) or
         CHOICE_PASS (end the main phase).
     */
     int (*choose_card_to_cast)(
@@ -56,15 +58,18 @@ typedef struct Controller
         Target *target);
 
     /*
-        Pick one of `count` targets (for effects).
-        Returns an index into options, or CHOICE_CANCEL.
+        Pick one of `count` targets for an effect that is
+        resolving (`effect`: which card / effect, see
+        effects.h). Returns an index into options, or
+        CHOICE_CANCEL.
     */
     int (*choose_target)(
         struct Controller *self,
         GameState *game,
         int player,
         const Target *options,
-        int count);
+        int count,
+        const PendingEffect *effect);
 
     /*
         Controller-specific data.

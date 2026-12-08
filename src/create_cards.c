@@ -22,6 +22,7 @@
 #define MAX_COLOR_LEN 32
 
 #define MAX_ABILITIES 32
+#define MAX_CARD_EFFECTS 6   // same as cards.h
 #define MAX_ABILITY_VALUES 16
 #define MAX_ABILITY_LEN 64
 #define MAX_ABILITY_VALUE_LEN 256
@@ -725,11 +726,12 @@ typedef struct
     Ability abilities[MAX_ABILITIES];
     int ability_count;
 
-    int on_cast;
-    int on_cast_given;
-
-    int on_death;
-    int on_death_given;
+    /*
+        --effect '<json object>' (repeatable), see the
+        "Effects" comment in cards.h.
+    */
+    const char *effects[MAX_CARD_EFFECTS];
+    int effect_count;
 
     char race[MAX_COLORS][MAX_COLOR_LEN];
     int race_size;
@@ -1000,43 +1002,35 @@ static int parse_arguments(
             continue;
         }
 
-        if (!strcmp(argv[i], "--on_cast"))
+        if (!strcmp(argv[i], "--effect"))
         {
+            cJSON *check;
+
             if (i + 1 >= argc)
             {
-                printf("Error: missing on_cast value.\n");
+                printf("Error: missing effect JSON.\n");
                 return 0;
             }
 
-            if (!is_integer(argv[i + 1]))
+            check = cJSON_Parse(argv[i + 1]);
+
+            if (!cJSON_IsObject(check))
             {
-                printf("Error: invalid on_cast value.\n");
+                printf("Error: --effect needs a JSON object, e.g. "
+                       "'{\"id\": 9, \"trigger\": \"on_cast\", \"target\": \"chosen\", \"amount\": 4}'.\n");
+                cJSON_Delete(check);
                 return 0;
             }
 
-            args->on_cast = atoi(argv[i + 1]);
-            args->on_cast_given = 1;
+            cJSON_Delete(check);
 
-            i += 2;
-            continue;
-        }
-
-        if (!strcmp(argv[i], "--on_death"))
-        {
-            if (i + 1 >= argc)
+            if (args->effect_count >= MAX_CARD_EFFECTS)
             {
-                printf("Error: missing on_death value.\n");
+                printf("Error: at most %d effects.\n", MAX_CARD_EFFECTS);
                 return 0;
             }
 
-            if (!is_integer(argv[i + 1]))
-            {
-                printf("Error: invalid on_death value.\n");
-                return 0;
-            }
-
-            args->on_death = atoi(argv[i + 1]);
-            args->on_death_given = 1;
+            args->effects[args->effect_count++] = argv[i + 1];
 
             i += 2;
             continue;
@@ -1406,20 +1400,14 @@ static void append_card_to_database(
         Optional effects
     -----------------------------------------------------*/
 
-    if (args->on_cast_given)
+    if (args->effect_count > 0)
     {
-        cJSON_AddNumberToObject(
-            card,
-            "on_cast",
-            args->on_cast);
-    }
+        cJSON *effects = cJSON_CreateArray();
 
-    if (args->on_death_given)
-    {
-        cJSON_AddNumberToObject(
-            card,
-            "on_death",
-            args->on_death);
+        for (int e = 0; e < args->effect_count; e++)
+            cJSON_AddItemToArray(effects, cJSON_Parse(args->effects[e]));
+
+        cJSON_AddItemToObject(card, "effects", effects);
     }
 
     /*-----------------------------------------------------

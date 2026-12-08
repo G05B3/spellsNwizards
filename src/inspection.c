@@ -1,4 +1,5 @@
 #include "inspection.h"
+#include "effects.h"
 #include "card_artwork.h"
 #include "board_art.h"
 #include "access.h"
@@ -81,15 +82,16 @@ static void list_init(
     list->length = 0;
 }
 
-static void list_add(
+static void list_add_separated(
     TextList *list,
-    const char *item)
+    const char *item,
+    const char *separator)
 {
     int written = snprintf(
         list->text + list->length,
         sizeof(list->text) - list->length,
         "%s%s",
-        list->length > 0 ? ", " : "",
+        list->length > 0 ? separator : "",
         item);
 
     if (written > 0)
@@ -97,6 +99,13 @@ static void list_add(
 
     if (list->length >= (int)sizeof(list->text))
         list->length = sizeof(list->text) - 1;
+}
+
+static void list_add(
+    TextList *list,
+    const char *item)
+{
+    list_add_separated(list, item, ", ");
 }
 
 static int details_block(
@@ -215,6 +224,18 @@ void inspect_card(
     snprintf(line, sizeof(line), "Cost: %d", card->cost);
     column_line(row++, CYAN, line);
 
+    if (card->card_type == CARD_ARTIFACT && card->usage > 0)
+    {
+        if (instance != NULL)
+            snprintf(line, sizeof(line), "Usage: %d / %d %s", instance->usage, card->usage,
+                     card->usage_per_activation ? "uses" : "turns");
+        else
+            snprintf(line, sizeof(line), "Usage: %d %s", card->usage,
+                     card->usage_per_activation ? "uses" : "turns");
+
+        column_line(row++, LIGHT_GREEN, line);
+    }
+
     if (card->card_type == CARD_CREATURE)
     {
         list_init(&list);
@@ -313,17 +334,15 @@ void inspect_card(
             }
         }
 
+        /*
+            Army / Call Kin are listed by name here, and
+            explained under Effects.
+        */
         if (card->army[0] != '\0')
-        {
-            snprintf(line, sizeof(line), "Army [%s]", card->army);
-            list_add(&list, line);
-        }
+            list_add(&list, "Army");
 
         if (card->call_kin[0] != '\0')
-        {
-            snprintf(line, sizeof(line), "Call Kin [%s]", card->call_kin);
-            list_add(&list, line);
-        }
+            list_add(&list, "Call Kin");
 
         for (int a = ATTACK_NONE + 1; a < ATTACK_TYPE_COUNT; a++)
         {
@@ -364,15 +383,22 @@ void inspect_card(
     }
 
     /*
-        Phase 5: show each effect's rules text here (the
-        effect IDs in card_info.json are not loaded yet).
+        Effects, one sentence each.
     */
-    if (card->card_type != CARD_CREATURE)
+    if (card->effect_count > 0 || card->card_type != CARD_CREATURE)
     {
         list_init(&list);
 
-        details_block(row, "Effect:", YELLOW, &list,
-                      "(card effects are not implemented yet)");
+        for (int e = 0; e < card->effect_count; e++)
+        {
+            char rules[256];
+
+            describe_effect(&card->effects[e], rules, sizeof(rules));
+            list_add_separated(&list, rules, ". ");
+        }
+
+        details_block(row, "Effects:", LIGHT_CYAN, &list,
+                      "None");
     }
 
     reset_color();

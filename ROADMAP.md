@@ -45,7 +45,7 @@ Done: `events.c/h`, `rules.c/h`, `controller.h` + `human_controller.c` / `ai_con
 - [x] **Stat pipeline**: `deal_damage` (immunities, records cause + source), `heal_creature` (capped), `gain_hp` (raises max HP), `modify_atk` (≥ 0), `damage_player`, `heal_player`, `change_mana` (≥ 0).
 - [x] **Removal**: `destroy_card` / `annihilate_card`; `check_deaths()` after every action. Dead instances are kept in the graveyard with `last_damage` (cause + killer card).
 - [x] **Zone moves**: `draw_cards`, `discard_card`, `add_card_to_hand` (full hand → annihilated), `return_to_hand`, `search_deck` (+ shuffle), `spawn_creature`.
-- [ ] Card lookup helpers for spawning "by name" / "random of race R with cost ≤ M" (`card_db` is already in `GameState`). Moved to Phase 5, with Army / Call Kin.
+- [x] Card lookup helpers for spawning "by name" / "random of race R with cost ≤ M" (done in Phase 5: `find_card_by_name`, `pick_summon`).
 - [x] Graveyard snapshots + `last_fallen_creature`.
 - [x] `find_targets(game, chooser, TF_* flags, exclude, ...)` with Guardian rule; `find_attack_targets`.
 - [ ] Known UI nit: keys pressed while the AI acts are echoed on screen (echo is only off inside `read_key`). Fix with the Phase 3 pacing work.
@@ -73,28 +73,23 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] `ai_controller` v1 (`ai_controller.c`): **one-move lookahead by simulation**. Every legal cast / attack is played on a copy of the GameState with no listeners, scored with `ai_evaluate()`, and the best move is taken if it gains at least `AI_MIN_GAIN`.
   - The evaluation is the AI's side minus 1.2 × the enemy's side: player HP, mana, and creature value (ATK, HP, abilities, stored mana). The 1.2 "aggression" makes it accept even trades instead of stalling.
   - Because moves go through the real rules, statuses and effects will be valued automatically once their *results* are scored (e.g. add status counters to `creature_value` in Phase 4).
-  - It doesn't cast spells / environments / artifacts yet: they have no effects, so simulating them shows only lost mana.
+  - Since Phase 5 it casts spells and picks effect targets by simulation. Environments / artifacts still have no effects (Phase 6), so it skips them.
 - [x] Opponent gets a random deck; human picks theirs.
 - [x] Pacing: renderer pauses on important events; the opponent's phases are announced.
 - [x] Input: echo is off for the whole game (`begin_game_input`), and keys pressed while it wasn't your turn are discarded (`flush_pending_input`).
 - [x] Tests: AI decisions (good/bad attacks, face, healing, casting) and AI-vs-AI games over every deck pairing. They all finish, won by HP, in ~14 rounds with no illegal actions.
 - [x] Deck choice: you pick your deck, then the AI's (Esc = random).
-- [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Phase 5 adds effect text.
+- [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Since Phase 5 it also shows each effect's rules text.
 - [ ] Inspect *any* card at any time (e.g. a free-look cursor over the whole board, including the opponent's cards outside of targeting).
-- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; choose effect targets by simulation (Phase 5); respond on the stack (Phase 7).
+- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; respond on the stack (Phase 7).
 
-## Card coverage (as of Phase 4)
+## Card coverage (as of Phase 5)
 
 `src/card_info.json` has **35 cards** (25 creatures, 7 spells, 3 environments, 0 artifacts). The ideas file has ~128.
 
-- **Fully working (16)**, plain stats + working keywords: Warrior, Blue Mage, White Mage, Soldier, Knight, Archer, Goblin, Hobgoblin, Big Goblin, Spear Goblin, Mana Hoarder, Vampire, Ancient Dragon, and since Phase 4 Thief, Goblin Shaman, Flaming Dragon.
-- **Playable, but part of their text is missing:**
-  - Army / Call Kin (Phase 5): Commander, King, Goblin Chieftain;
-  - on-cast / on-death effects (Phase 5): King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon. Several of these are really statuses on self (Decay, Invincibility), so they also need Phase 4.
-- **Castable but do nothing yet:**
-  - spells (Phase 5): Nature's Blessing, Embers, Goblin Horn, Amnesia, Mind Mist, Vampiric Rite, Lightning Bolt;
-  - environments (Phase 6): Cursed Grove, Snow Storm, Graveyard.
-- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 8 by race theme. Mechanics-driven cards can also be added in the phase that introduces their mechanic (e.g. Antidote / Purify / Frostbite in Phase 4).
+- **Fully working (32)**: every creature and spell. Phase 5 added Army / Call Kin (Commander, King, Goblin Chieftain), the on-enter / on-death effects (King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon) and all 7 spells.
+- **Phase 6**: all 3 environments work; 6 new environments and 3 artifacts were added (placeholder art). The database now has **44 cards**.
+- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 8 by race theme.
 
 ## Phase 4 — Status system ✅
 
@@ -120,72 +115,68 @@ Done in `status.c/h` (+ hooks in `rules.c`, `turn.c`, renderer, AI). Rules are i
 - [x] Counters on the card face ("Po2", "Fr1"... between the cost and ATK boxes) and in inspection; log messages.
 - [x] AI values statuses (`status_value`); attacks into Parry / Invincible are simulated with the real rules, so it avoids them.
 - [x] 14 status tests.
-- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...) need the effect system: Phase 5. Their primitives are ready.
+- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...): the effect system exists now; they need new effect IDs (remove / transfer counters), added with the cards in Phase 8.
 
-## Phase 5 — Effects & triggers
+## Phase 5 — Effects & triggers ✅
 
-Design: effects are **C functions selected by ID with parameters**, and each card says **which trigger** fires each one. The ideas file's numbered list is only a **partial starting point**: the author's ID list is incomplete. Work out the full list from the card texts, and confirm new IDs with the author.
+Done in `effects.c/h` (definitions in `cards.h`). Rules summary in CLAUDE.md "Game rules → Effects".
 
-| # | Effect (params) |
-|---|---|
-| 1 | Nature's Blessing (+1 mana per own creature, +1 HP per own empty slot) |
-| 2 | Give +A/+B to all other `<ally/enemy/both>` creatures of race R |
-| 3 | Gain +A/+B per other `<ally/enemy/both>` creature of race R on the field |
-| 4 | Inflict status S (X) on `<target / all / self / enemies / allies>` |
-| 5 | Target player draws X cards (X = "until hand full" allowed) |
-| 6 | Target player discards X cards (X = all allowed) |
-| 7 | Summon X creatures by name or race with cost ≤ M |
-| 8 | Add standard abilities to `<target / self / …>` |
-| 9 | Deal X damage of type T to `<target / all>` |
+| # | Effect (params) | Used by |
+|---|---|---|
+| 1 | Nature's Blessing (+1 mana per own creature, +1 HP per own empty slot) | Nature's Blessing |
+| 2 | +A/+B to matching creatures (target, side, `other`, race) | King |
+| 3 | The card gets +A/+B per matching creature | Dragonslayer |
+| 4 | Inflict status S × X (self / chosen / all / random) | Embers, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon |
+| 5 | Player draws X (−1: until hand full) | Wise Dragon |
+| 6 | Player discards X random cards (−1: all) | Amnesia, Mind Mist, Wise Dragon |
+| 7 | Summon X by name, or random of race R with cost ≤ M (−1: fill side) | Goblin Horn, Army, Call Kin |
+| 8 | Grant a standard ability | Vampiric Rite |
+| 9 | X damage of type T | Lightning Bolt |
 
-Expected additions from the card list:
-- add ATK/HP;
-- heal / gain HP;
-- return to hand;
-- transform (Minimize);
-- copy / respawn (Rebirth, Necromance);
-- annihilate;
-- remove / transfer counters;
-- mana gain / loss / burst;
-- search the deck;
-- generate a card into the hand;
-- sacrifice;
-- counter a spell;
-- conditional variants (by race, by counter count on the board).
+- [x] `"effects"` array in `card_info.json` (`id`, `trigger`, `target`, `side`, `other`, `race`, `amount`, `atk`, `hp`, `status`, `damage_type`, `max_cost`, `card`, `ability`, `value`); old `on_cast` / `on_death` numbers removed; `carddb --effect '<json>'`.
+- [x] Triggers `on_cast`, `on_enter`, `on_death`, `turn_start`; FIFO queue resolved after each action; uid check for "itself".
+- [x] Army / Call Kin converted to summon effects at load.
+- [x] Targeted effects ask the controller (`choose_target` now receives the effect); no target → fizzles; spells can't be cast without a target.
+- [x] AI: picks targets by nested simulation, casts spells, values cards in hand.
+- [x] Effect rules text in inspection, the event log and the target prompt.
+- [x] 11 effect tests; AI-vs-AI games report effects resolved.
+- [ ] More triggers, added with the cards that need them (Phase 8): `after_draw_step`, `on_kill`, `on_ally_enters` (race filter), `on_any_death`, `on_self_gain_hp`, `on_ally_gain_atk`, `on_ally_status`. They can hook into `emit_event` and push onto the same queue.
+- [ ] More effect IDs, from the card list (confirm each with the author): add / remove / transfer counters, heal, return to hand, transform, copy / respawn, annihilate, mana gain / loss, search the deck, generate a card, sacrifice, counter a spell, conditional variants.
 
-- [ ] JSON: replace integer `on_cast` / `on_death` with an `effects` array, e.g.
-  ```json
-  "effects": [
-    { "id": 2, "trigger": "on_enter", "params": { "atk": 1, "hp": 3, "race": "human", "side": "ally" } },
-    { "id": 5, "trigger": "on_death", "params": { "player": "opponent", "amount": 1 } }
-  ]
-  ```
-  Update `cards.c`, `carddb` and `card_info.json` (its current `on_cast` numbers don't match the ideas-file IDs).
-- [ ] **Triggers** (dispatched from the Phase 1 event bus):
-  - `on_cast` / `on_enter`, `on_death`;
-  - `after_draw_step`, `turn_start`;
-  - `on_kill`, `on_ally_enters` (filter: race), `on_any_death`;
-  - `on_self_gain_hp`, `on_ally_gain_atk`, `on_ally_status` (Ancient Treant).
-- [ ] Targeted effects ask the controller; effects with no legal target do nothing.
-- [ ] Rework **Army** (fill own side on enter) and **Call Kin** (each turn, add one creature that is weaker / cheaper than the caller) as triggered effects.
-- [ ] AI: simple scoring of effects.
+## Phase 6 — Environments & artifacts ✅
 
-## Phase 6 — Environments & artifacts (continuous effects)
+Done in `modifiers.c/h` (passive effects, read live), `effects.c` (new triggers), `rules.c` (activation, Usage), renderer, AI.
 
-Needs **derived stats/abilities**: effective cost, abilities and modifiers are computed from base values + active auras every time they're read. Environments can then nullify or alter things and stop when replaced.
+New triggers: `any_death` (environment / artifacts, "subject" = the dead creature), `activated` (artifacts), `passive`. Environment `turn_start` fires every turn.
 
-- [ ] Environments (one on the whole board; a new one replaces the old):
-  - **Mana / cost modifiers**: Spirit Haven (+1 mana/turn, spirits −1), Dragon's Den (dragons −2, +1 Berserk, doesn't stack), Underworld Wasteland (demons −1, Mana Generation/Harvest nullified).
-  - **Per-turn**: Cursed Grove (poison 1 to all, each turn).
-  - **Rule changes**: Snowstorm (max one attack each; freeze X becomes blight X + freeze 1), Scorched Lands (burn +1, freeze nullified), Deep Sea Kingdom (multi-attack changes, burn nullified), Swamp (physical creatures gain Poison Tip 1; 5+ poison → dies).
-  - **Death triggers**: Graveyard (dead non-undead become skeletons), Blood Moon (owner loses HP on death).
-- [ ] Environment visuals: the board outline takes the environment's colour.
-- [ ] Artifacts (one per player):
-  - **Usage** counters (per turn or per activation);
-  - passive effects (Necromancer's Staff, Void Staff, Reflecting Shield);
-  - **activated abilities** — pay mana, once per turn (Ballista, Paladin's Shield, Mana Furnace);
-  - removal via Disenchant / usage running out; Blacksmith's usage +2.
-- [ ] UI: activate an artifact during main phases.
+New effect IDs (passive), **to confirm**:
+
+| # | Effect | Used by |
+|---|---|---|
+| 10 | Cards of race R cost X more / less | Dragon's Den, Spirit Haven, Underworld Wasteland |
+| 11 | +X mana per turn | Spirit Haven |
+| 12 | Ability A does nothing | Underworld Wasteland |
+| 13 | Status rule: +X per tick / nullified / converted (Freeze X → Blight X + Freeze 1) | Scorched Lands, Snow Storm |
+| 14 | Attack limit X per turn | Snow Storm |
+| 15 | Ability bonus (Berserk +X for those with it; on-hit ability for those without it) | Dragon's Den, Swamp |
+| 16 | Status immunity for matching creatures | Necromancer's Staff |
+| 17 | X+ counters of status S destroy a creature | Swamp |
+
+Existing IDs extended: 7 summon with target `subject` (in the dead creature's slot; Graveyard), 9 damage to a player (`player` / `subject` = its owner; Blood Moon, Ballista's `or_player`).
+
+- [x] Environments: Cursed Grove, Snow Storm, Graveyard (existing) + **new cards** Blood Moon, Spirit Haven, Underworld Wasteland, Dragon's Den, Scorched Lands, Swamp.
+- [x] Artifacts: **new cards** Ballista, Paladin's Shield (activated, Usage in activations), Necromancer's Staff (passive, Usage in turns).
+- [x] Usage counters, activation (once per turn, pay mana), destroyed at 0. `CHOICE_ACTIVATE` in the main phase (human: select your artifact; AI: simulated as a move).
+- [x] Board outline in the environment's colour; Usage on the card ("U5") and in inspection.
+- [x] AI: environment / artifact casts judged at the start of its next turn.
+- [x] 12 tests; AI-vs-AI games with these cards: no illegal actions.
+- [ ] **Art**: the 9 new cards use the "Unknown Art" placeholder (`image_id` -1). They need pictures (a `case` in `draw_image`).
+- [ ] Deferred (need rules or other mechanics):
+  - Deep Sea Kingdom (needs sea creatures; "whenever a creature is cast" multi-attack rewrite);
+  - Void Staff (whose spells? see questions);
+  - Reflecting Shield (reflecting spells: after the stack, Phase 7);
+  - Mana Furnace (needs the Magic Spirit card);
+  - Disenchant / Blacksmith (artifact removal / +2 Usage effects).
 
 ## Phase 7 — Casting stack & responses
 
@@ -234,7 +225,17 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 6. **Races**: is Imp the same as Demon?
 7. *(answered: Berserk is +X per kill)*
 8. **Regeneration**: is +1 HP a heal (capped at max HP) or gain HP (raises max)? *(Currently: heal, since Ancient Treant's "also get HP +1" suggests it.)*
-9. **Artifact Usage**: "6 turns" counts down each of the owner's turns, and a plain "8" (Ballista) counts activations — right?
+9. **Artifact Usage**: "6 turns" counts down each of the owner's turns, and a plain "8" (Ballista) counts activations — right? *(Implemented that way: `"usage_type"` in the JSON.)*
 10. **Triggered effects and the stack**: on-enter/on-death effects resolve immediately and can't be responded to — right?
 11. *(answered: no player HP cap)*
 12. **Status timing**: Freeze/Flinch count down at the *end* of their controller's turn, Invincibility/Parry at the *start* (see Phase 4 table), so that X always means "X turns that matter". Confirm?
+13. *(answered: discard picks random cards)*
+14. *(answered: Call Kin summons straight onto the board)*
+15. *(answered: Army fills the side with one specific creature, like Commander's Soldiers. King is the exception: random Humans costing less than the King)*
+16. *(answered: Goblin Horn fills your side with random goblins of cost ≤ 2)*
+17. *(answered: kills by a creature's effect trigger its Berserk / Mana Harvest)*
+18. *(answered: Skeleton ATK 2, Mind Mist costs 6; card_info.json updated)*
+19. **Blood Moon**: the owner loses 1 HP, or HP equal to the dead creature's cost? *(Currently: 1.)*
+20. **Ballista**: any target creature, or enemy creatures only? *(Currently: enemy only, or the enemy player if they have none.)*
+21. **Void Staff**: "(Enemy?) Spells cannot be cast": only the opponent's spells, or everyone's?
+22. **New effect IDs 10–17** (Phase 6 table): OK as defined?

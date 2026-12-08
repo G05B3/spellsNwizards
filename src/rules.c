@@ -1,5 +1,7 @@
 #include "rules.h"
 #include "status.h"
+#include "effects.h"
+#include "modifiers.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +24,9 @@ const char *action_result_text(
     case ACTION_NO_ATTACKS_LEFT:  return "That creature cannot attack anymore";
     case ACTION_ILLEGAL_TARGET:   return "Illegal target";
     case ACTION_CANNOT_ATTACK:    return "That creature cannot attack right now";
+    case ACTION_NO_TARGET:        return "No legal target for that spell";
+    case ACTION_NO_ACTIVATION:    return "No artifact ability to activate";
+    case ACTION_ALREADY_ACTIVATED:return "The artifact was already used this turn";
     default:                      return "Unknown result";
     }
 }
@@ -656,6 +661,19 @@ static int remove_from_board(
 
     emit_event(game, &event);
 
+    /*
+        Dying (not annihilation) triggers on_death.
+    */
+    if (reason == GRAVE_DESTROYED)
+    {
+        queue_card_effects(
+            game, snapshot.card, TRIGGER_ON_DEATH,
+            snapshot.owner, target, &snapshot);
+
+        if (snapshot.card->card_type == CARD_CREATURE)
+            queue_death_watchers(game, target, &snapshot);
+    }
+
     return 1;
 }
 
@@ -738,11 +756,30 @@ static void award_kill(
 
     killer_ref = victim->last_damage.source;
 
-    if (killer->berserk > 0)
-        modify_atk(game, killer_ref, killer->berserk);
+    if (effective_berserk(game, killer) > 0)
+        modify_atk(game, killer_ref, effective_berserk(game, killer));
 
-    if (killer->mana_harvest)
+    if (effective_mana_harvest(game, killer))
         change_mana(game, killer->owner, 1);
+}
+
+
+/*
+    Swamp: 5+ Poison counters destroy a creature.
+*/
+static bool dies_to_status(
+    const GameState *game,
+    const CardInstance *instance)
+{
+    for (int s = 0; s < STATUS_COUNT; s++)
+    {
+        int threshold = status_death_threshold(game, s);
+
+        if (threshold > 0 && instance->current_status[s] >= threshold)
+            return true;
+    }
+
+    return false;
 }
 
 
@@ -776,11 +813,12 @@ int check_deaths(
                     continue;
 
                 /*
-                    Dead: no HP left, or 3+ Blight counters.
-                    Phase 6: Swamp (5+ Poison) goes here.
+                    Dead: no HP left, 3+ Blight counters, or a
+                    status death threshold (Swamp: 5+ Poison).
                 */
                 if (instance->hp > 0 &&
-                    instance->current_status[STATUS_BLIGHT] < 3)
+                    instance->current_status[STATUS_BLIGHT] < 3 &&
+                    !dies_to_status(game, instance))
                 {
                     continue;
                 }
@@ -1055,10 +1093,34 @@ static void enter_board(
 
     init_card_instance(instance, card, side);
 
+    instance->uid = ++game->board.last_uid;
+
     event = creature_event(
         EV_CARD_ENTERED, instance, slot_ref(side, slot), reason);
 
     emit_event(game, &event);
+
+    queue_card_effects(
+        game, card, TRIGGER_ON_ENTER, side,
+        slot_ref(side, slot), NULL);
+}
+
+
+int spawn_creature_at(
+    GameState *game,
+    SlotRef where,
+    Card *card)
+{
+    if (game == NULL || card == NULL || !valid_player(where.side) ||
+        where.slot < FIRST_CREATURE_SLOT || where.slot >= BOARD_SLOTS ||
+        game->board.cards[where.side][where.slot].active)
+    {
+        return -1;
+    }
+
+    enter_board(game, where.side, where.slot, card, ENTER_SPAWNED);
+
+    return where.slot;
 }
 
 
@@ -1107,7 +1169,7 @@ ActionResult can_cast(
     if (card == NULL)
         return ACTION_INVALID;
 
-    if (p->mana < card->cost)
+    if (p->mana < effective_cost(game, player, card))
         return ACTION_NOT_ENOUGH_MANA;
 
     if (card->card_type == CARD_CREATURE &&
@@ -1121,6 +1183,9 @@ ActionResult can_cast(
     {
         return ACTION_NO_ARTIFACT_SLOT;
     }
+
+    if (!spell_has_targets(game, player, card))
+        return ACTION_NO_TARGET;
 
     return ACTION_OK;
 }
@@ -1189,20 +1254,42 @@ static void resolve_card(
         init_card_instance(
             &game->board.environment, card, player);
 
+        game->board.environment.uid = ++game->board.last_uid;
+
         event = make_event(EV_ENVIRONMENT_CHANGED);
         event.player = player;
         event.card = card;
         event.source_card = old_card;
 
         emit_event(game, &event);
+
+        /*
+            Attack limits (Snowstorm) apply right away.
+        */
+        for (int side = 0; side < PLAYER_COUNT; side++)
+        {
+            for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+            {
+                CardInstance *instance = &game->board.cards[side][slot];
+                int limit = effective_attacks(game, instance);
+
+                if (instance->active && instance->attacks_remaining > limit)
+                    instance->attacks_remaining = limit;
+            }
+        }
+
+        queue_card_effects(
+            game, card, TRIGGER_ON_ENTER, player,
+            slot_ref(-1, NO_SLOT), &game->board.environment);
         break;
     }
 
     case CARD_SPELL:
     default:
-        /*
-            Phase 5: spell effects resolve here.
-        */
+        queue_card_effects(
+            game, card, TRIGGER_ON_CAST, player,
+            slot_ref(-1, NO_SLOT), NULL);
+
         add_to_graveyard(
             &game->board, card, player, GRAVE_CAST, NULL);
         break;
@@ -1232,7 +1319,7 @@ ActionResult cast_card(
     /*
         Pay and take the card out of the hand.
     */
-    change_mana(game, player, -card->cost);
+    change_mana(game, player, -effective_cost(game, player, card));
 
     game->players[player].hand[hand_index] = NULL;
 
@@ -1256,6 +1343,150 @@ ActionResult cast_card(
     emit_event(game, &event);
 
     check_deaths(game);
+    resolve_pending_effects(game);
+
+    return ACTION_OK;
+}
+
+
+/*=========================================================
+    Artifacts
+=========================================================*/
+
+const Effect *activated_effect(
+    const Card *card)
+{
+    if (card == NULL)
+        return NULL;
+
+    for (int i = 0; i < card->effect_count; i++)
+    {
+        if (card->effects[i].trigger == TRIGGER_ACTIVATED)
+            return &card->effects[i];
+    }
+
+    return NULL;
+}
+
+
+ActionResult can_activate(
+    const GameState *game,
+    int player)
+{
+    const CardInstance *artifact;
+    const Effect *effect;
+
+    if (game == NULL || !valid_player(player))
+        return ACTION_INVALID;
+
+    artifact = &game->board.cards[player][ARTIFACT_SLOT];
+
+    if (!artifact->active ||
+        (effect = activated_effect(artifact->card)) == NULL)
+    {
+        return ACTION_NO_ACTIVATION;
+    }
+
+    if (artifact->activated_this_turn)
+        return ACTION_ALREADY_ACTIVATED;
+
+    if (game->players[player].mana < effect->mana)
+        return ACTION_NOT_ENOUGH_MANA;
+
+    /*
+        Targeted abilities need a target (or_player always
+        has one).
+    */
+    if (effect_needs_choice(effect) && !effect->or_player)
+    {
+        PendingEffect pending;
+        Target targets[1];
+
+        memset(&pending, 0, sizeof(PendingEffect));
+        pending.card = artifact->card;
+        pending.effect_index = (int)(effect - artifact->card->effects);
+        pending.controller = player;
+        pending.source = slot_ref(player, ARTIFACT_SLOT);
+        pending.source_uid = artifact->uid;
+
+        if (find_effect_targets(game, &pending, targets, 1) == 0)
+            return ACTION_NO_TARGET;
+    }
+
+    return ACTION_OK;
+}
+
+
+void use_artifact(
+    GameState *game,
+    int player,
+    int amount)
+{
+    CardInstance *artifact;
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player))
+        return;
+
+    artifact = &game->board.cards[player][ARTIFACT_SLOT];
+
+    if (!artifact->active || artifact->card->usage <= 0 || amount <= 0)
+        return;
+
+    artifact->usage -= amount;
+
+    if (artifact->usage < 0)
+        artifact->usage = 0;
+
+    event = creature_event(
+        EV_USAGE_CHANGED, artifact,
+        slot_ref(player, ARTIFACT_SLOT), artifact->usage);
+
+    emit_event(game, &event);
+
+    if (artifact->usage == 0)
+        remove_from_board(game, slot_ref(player, ARTIFACT_SLOT), GRAVE_DESTROYED);
+}
+
+
+ActionResult activate_artifact(
+    GameState *game,
+    int player)
+{
+    ActionResult result = can_activate(game, player);
+    CardInstance *artifact;
+    const Effect *effect;
+    GameEvent event;
+
+    if (result != ACTION_OK)
+    {
+        emit_failure(game, player, result);
+        return result;
+    }
+
+    artifact = &game->board.cards[player][ARTIFACT_SLOT];
+    effect = activated_effect(artifact->card);
+
+    change_mana(game, player, -effect->mana);
+    artifact->activated_this_turn = true;
+
+    event = creature_event(
+        EV_ARTIFACT_ACTIVATED, artifact,
+        slot_ref(player, ARTIFACT_SLOT), effect->mana);
+
+    emit_event(game, &event);
+
+    queue_card_effects(
+        game, artifact->card, TRIGGER_ACTIVATED, player,
+        slot_ref(player, ARTIFACT_SLOT), NULL);
+
+    resolve_pending_effects(game);
+
+    if (artifact->active && artifact->card->usage_per_activation)
+        use_artifact(game, player, 1);
+
+    check_deaths(game);
+    resolve_pending_effects(game);
 
     return ACTION_OK;
 }
@@ -1278,8 +1509,8 @@ ActionResult can_attack(
         return ACTION_INVALID;
     }
 
-    if (instance->current_status[STATUS_FREEZE] > 0 ||
-        instance->current_status[STATUS_FLINCH] > 0)
+    if (status_active(game, instance, STATUS_FREEZE) ||
+        status_active(game, instance, STATUS_FLINCH))
     {
         return ACTION_CANNOT_ATTACK;
     }
@@ -1484,6 +1715,9 @@ ActionResult attack(
 
         attacker->attacks_remaining--;
 
+        check_deaths(game);
+        resolve_pending_effects(game);
+
         return ACTION_OK;
     }
 
@@ -1514,6 +1748,9 @@ ActionResult attack(
 
         attacker->attacks_remaining--;
 
+        check_deaths(game);
+        resolve_pending_effects(game);
+
         return ACTION_OK;
     }
 
@@ -1534,7 +1771,7 @@ ActionResult attack(
         A frozen defender cannot counter-attack.
     */
     defender_counters =
-        defender->current_status[STATUS_FREEZE] == 0;
+        !status_active(game, defender, STATUS_FREEZE);
 
     attacker_strikes_first =
         attacker->first_strike && !defender->first_strike;
@@ -1590,6 +1827,7 @@ ActionResult attack(
         gain_hp(game, defender_ref, defender_dealt);
 
     check_deaths(game);
+    resolve_pending_effects(game);
 
     return ACTION_OK;
 }

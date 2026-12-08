@@ -88,6 +88,68 @@ static int read_key(void)
     label (e.g. a player) are highlighted by redrawing the
     label in the given colour.
 */
+/*
+    Where the cursor goes from `current`:
+
+        w / s   the nearest option on the closest row above /
+                below (rows = different y positions)
+        a / d   the nearest option to the left / right on the
+                same row; at the end of a row, the previous /
+                next option in the list (so every option can
+                be reached with a / d alone)
+*/
+static int neighbour(
+    const SelectionOption *options,
+    int count,
+    int current,
+    int key)
+{
+    BoardPosition here = options[current].position;
+    int best = current;
+    int best_dy = 0;
+    int best_dx = 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        BoardPosition there = options[i].position;
+        int dy = there.y - here.y;
+        int dx = there.x - here.x;
+        int ady = dy < 0 ? -dy : dy;
+        int adx = dx < 0 ? -dx : dx;
+
+        if (i == current)
+            continue;
+
+        if ((key == 'w' && dy < 0) || (key == 's' && dy > 0))
+        {
+            if (best == current || ady < best_dy ||
+                (ady == best_dy && adx < best_dx))
+            {
+                best = i;
+                best_dy = ady;
+                best_dx = adx;
+            }
+        }
+        else if (dy == 0 && ((key == 'a' && dx < 0) || (key == 'd' && dx > 0)))
+        {
+            if (best == current || adx < best_dx)
+            {
+                best = i;
+                best_dx = adx;
+            }
+        }
+    }
+
+    if (best == current && key == 'a' && current > 0)
+        best = current - 1;
+
+    if (best == current && key == 'd' && current < count - 1)
+        best = current + 1;
+
+    return best;
+}
+
+
 static void draw_option(
     const SelectionOption *option,
     Color color)
@@ -206,49 +268,16 @@ int select_target(
             ------------------------------------------------
         */
 
-        if (key == 'a' || key == 'A')
+        if (key == 'a' || key == 'A' || key == 'd' || key == 'D' ||
+            key == 'w' || key == 'W' || key == 's' || key == 'S')
         {
-            if (current > 0)
+            int next = neighbour(options, option_count, current, key | 0x20);
+
+            if (next != current)
             {
                 draw_option(&options[current], options[current].normal_color);
 
-                current--;
-
-                draw_option(&options[current], HOVER_COLOR);
-            }
-        }
-
-        else if (key == 'd' || key == 'D')
-        {
-            if (current < option_count - 1)
-            {
-                draw_option(&options[current], options[current].normal_color);
-
-                current++;
-
-                draw_option(&options[current], HOVER_COLOR);
-            }
-        }
-
-        else if (key == 'w' || key == 'W')
-        {
-            if (current > 0)
-            {
-                draw_option(&options[current], options[current].normal_color);
-
-                current--;
-
-                draw_option(&options[current], HOVER_COLOR);
-            }
-        }
-
-        else if (key == 's' || key == 'S')
-        {
-            if (current < option_count - 1)
-            {
-                draw_option(&options[current], options[current].normal_color);
-
-                current++;
+                current = next;
 
                 draw_option(&options[current], HOVER_COLOR);
             }

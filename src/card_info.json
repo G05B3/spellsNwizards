@@ -44,7 +44,10 @@
 			"atk_type":	"None",
 			"race":	[],
 			"abilities":	[],
-			"on_cast":	0
+			"effects":	[{
+					"id":	1,
+					"trigger":	"on_cast"
+				}]
 		}, {
 			"name":	"Soldier",
 			"image_id":	5,
@@ -115,7 +118,13 @@
 			"color_palette":	["red", "orange", "yellow"],
 			"card_type":	"spell",
 			"cost":	1,
-			"on_cast":	2
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"status":	"burn",
+					"amount":	5
+				}]
 		}, {
 			"name":	"Archer",
 			"image_id":	11,
@@ -143,7 +152,16 @@
 					"type":	"Army",
 					"value":	"Human"
 				}],
-			"on_cast":	2
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"other":	true,
+					"race":	"human",
+					"atk":	1,
+					"hp":	3
+				}]
 		}, {
 			"name":	"Dragonslayer",
 			"image_id":	5,
@@ -164,7 +182,14 @@
 					"type":	"Attack Immunity",
 					"value":	["Magic"]
 				}],
-			"on_cast":	3
+			"effects":	[{
+					"id":	3,
+					"trigger":	"on_enter",
+					"side":	"enemy",
+					"race":	"dragon",
+					"atk":	2,
+					"hp":	0
+				}]
 		}, {
 			"name":	"Goblin",
 			"image_id":	4,
@@ -237,7 +262,15 @@
 			"color_palette":	["white", "brown"],
 			"card_type":	"spell",
 			"cost":	4,
-			"on_cast":	7
+			"effects":	[{
+					"id":	7,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"ally",
+					"race":	"goblin",
+					"max_cost":	2,
+					"amount":	-1
+				}]
 		}, {
 			"name":	"Goblin Chieftain",
 			"image_id":	16,
@@ -273,19 +306,37 @@
 			"image_id":	18,
 			"color_palette":	["dark_green", "brown", "gray", "green"],
 			"card_type":	"environment",
-			"cost":	3
+			"cost":	3,
+			"effects":	[{
+					"id":	4,
+					"trigger":	"turn_start",
+					"target":	"all",
+					"status":	"poison",
+					"amount":	1
+				}]
 		}, {
 			"name":	"Snow Storm",
 			"image_id":	19,
 			"color_palette":	["cyan", "light_blue", "light_cyan", "white"],
 			"card_type":	"environment",
-			"cost":	5
+			"cost":	5,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	14,
+					"amount":	1
+				}, {
+					"trigger":	"passive",
+					"id":	13,
+					"status":	"freeze",
+					"convert_to":	"blight",
+					"value":	1
+				}]
 		}, {
 			"name":	"Skeleton",
 			"image_id":	20,
 			"color_palette":	["gray"],
 			"card_type":	"creature",
-			"atk":	1,
+			"atk":	2,
 			"hp":	4,
 			"cost":	1,
 			"atk_type":	"Physical",
@@ -294,13 +345,26 @@
 					"type":	"Attack Immunity",
 					"value":	["Physical"]
 				}],
-			"on_cast":	4
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	1
+				}]
 		}, {
 			"name":	"Graveyard",
 			"image_id":	21,
 			"color_palette":	["gray", "white", "green"],
 			"card_type":	"environment",
-			"cost":	3
+			"cost":	3,
+			"effects":	[{
+					"id":	7,
+					"trigger":	"any_death",
+					"target":	"subject",
+					"card":	"Skeleton",
+					"exclude_race":	"undead"
+				}]
 		}, {
 			"name":	"Skeleton Mage",
 			"image_id":	1,
@@ -317,21 +381,39 @@
 					"type":	"Attack Immunity",
 					"value":	["Physical"]
 				}],
-			"on_cast":	4
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	2
+				}]
 		}, {
 			"name":	"Amnesia",
 			"image_id":	22,
 			"color_palette":	["gray"],
 			"card_type":	"spell",
 			"cost":	3,
-			"on_cast":	6
+			"effects":	[{
+					"id":	6,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"enemy",
+					"amount":	1
+				}]
 		}, {
 			"name":	"Mind Mist",
 			"image_id":	23,
 			"color_palette":	["gray"],
 			"card_type":	"spell",
-			"cost":	3,
-			"on_cast":	6
+			"cost":	6,
+			"effects":	[{
+					"id":	6,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"enemy",
+					"amount":	-1
+				}]
 		}, {
 			"name":	"Vampire",
 			"image_id":	24,
@@ -356,14 +438,26 @@
 			"atk_type":	"None",
 			"race":	[],
 			"abilities":	[],
-			"on_cast":	8
+			"effects":	[{
+					"id":	8,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"side":	"ally",
+					"ability":	"Vampirism"
+				}]
 		}, {
 			"name":	"Lightning Bolt",
 			"image_id":	25,
 			"color_palette":	["gray", "yellow"],
 			"card_type":	"spell",
 			"cost":	1,
-			"on_cast":	9
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"amount":	4,
+					"damage_type":	"magic"
+				}]
 		}, {
 			"name":	"Armored Dragon",
 			"image_id":	3,
@@ -381,7 +475,13 @@
 					"type":	"Attack Immunity",
 					"value":	["Physical"]
 				}],
-			"on_cast":	4
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"invincibility",
+					"amount":	1
+				}]
 		}, {
 			"name":	"Flaming Dragon",
 			"image_id":	3,
@@ -413,8 +513,19 @@
 			"atk_type":	"Magic",
 			"race":	["Dragon"],
 			"abilities":	[],
-			"on_cast":	5,
-			"on_death":	6
+			"effects":	[{
+					"id":	5,
+					"trigger":	"on_enter",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	-1
+				}, {
+					"id":	6,
+					"trigger":	"on_death",
+					"target":	"player",
+					"side":	"enemy",
+					"amount":	1
+				}]
 		}, {
 			"name":	"Ancient Dragon",
 			"image_id":	3,
@@ -449,6 +560,160 @@
 					"type":	"Berserk",
 					"value":	4
 				}],
-			"on_cast":	4
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	5
+				}]
+		}, {
+			"name":	"Blood Moon",
+			"image_id":	-1,
+			"color_palette":	["red", "dark_gray"],
+			"card_type":	"environment",
+			"cost":	3,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"any_death",
+					"target":	"subject",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Spirit Haven",
+			"image_id":	-1,
+			"color_palette":	["light_cyan", "white"],
+			"card_type":	"environment",
+			"cost":	6,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	11,
+					"amount":	1
+				}, {
+					"trigger":	"passive",
+					"id":	10,
+					"race":	"spirit",
+					"amount":	-1
+				}]
+		}, {
+			"name":	"Underworld Wasteland",
+			"image_id":	-1,
+			"color_palette":	["dark_gray", "red"],
+			"card_type":	"environment",
+			"cost":	4,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	12,
+					"ability":	"Mana Generation"
+				}, {
+					"trigger":	"passive",
+					"id":	12,
+					"ability":	"Mana Harvest"
+				}, {
+					"trigger":	"passive",
+					"id":	10,
+					"race":	"demon",
+					"amount":	-1
+				}]
+		}, {
+			"name":	"Dragon's Den",
+			"image_id":	-1,
+			"color_palette":	["orange", "brown"],
+			"card_type":	"environment",
+			"cost":	3,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	10,
+					"race":	"dragon",
+					"amount":	-2
+				}, {
+					"trigger":	"passive",
+					"id":	15,
+					"ability":	"Berserk",
+					"value":	1
+				}]
+		}, {
+			"name":	"Scorched Lands",
+			"image_id":	-1,
+			"color_palette":	["red", "orange"],
+			"card_type":	"environment",
+			"cost":	4,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	13,
+					"status":	"burn",
+					"amount":	1
+				}, {
+					"trigger":	"passive",
+					"id":	13,
+					"status":	"freeze",
+					"nullify":	true
+				}]
+		}, {
+			"name":	"Swamp",
+			"image_id":	-1,
+			"color_palette":	["purple", "olive"],
+			"card_type":	"environment",
+			"cost":	3,
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	15,
+					"ability":	"Poison Tip",
+					"value":	1,
+					"atk_filter":	"physical"
+				}, {
+					"trigger":	"passive",
+					"id":	17,
+					"status":	"poison",
+					"amount":	5
+				}]
+		}, {
+			"name":	"Necromancer's Staff",
+			"image_id":	-1,
+			"color_palette":	["purple", "gray"],
+			"card_type":	"artifact",
+			"cost":	6,
+			"usage":	6,
+			"usage_type":	"turns",
+			"effects":	[{
+					"trigger":	"passive",
+					"id":	16,
+					"race":	"undead",
+					"status":	"decay"
+				}]
+		}, {
+			"name":	"Ballista",
+			"image_id":	-1,
+			"color_palette":	["brown", "gray"],
+			"card_type":	"artifact",
+			"cost":	1,
+			"usage":	8,
+			"usage_type":	"activations",
+			"effects":	[{
+					"id":	9,
+					"trigger":	"activated",
+					"mana":	1,
+					"target":	"chosen",
+					"side":	"enemy",
+					"amount":	2,
+					"damage_type":	"physical",
+					"or_player":	true
+				}]
+		}, {
+			"name":	"Paladin's Shield",
+			"image_id":	-1,
+			"color_palette":	["yellow", "white"],
+			"card_type":	"artifact",
+			"cost":	1,
+			"usage":	4,
+			"usage_type":	"activations",
+			"effects":	[{
+					"id":	4,
+					"trigger":	"activated",
+					"mana":	1,
+					"target":	"chosen",
+					"status":	"invincibility",
+					"amount":	1
+				}]
 		}]
 }

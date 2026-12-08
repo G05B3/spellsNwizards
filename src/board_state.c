@@ -80,6 +80,8 @@ void init_card_instance(
             card->attack_immunity[i];
     }
 
+    instance->usage = card->usage;
+
 
     instance->active = true;
 }
@@ -594,6 +596,19 @@ void draw_cardInstance(
 
     if (card->card_type == CARD_CREATURE)
         draw_status_column(x, y, instance);
+
+    /*
+        Artifacts: Usage left.
+    */
+    if (card->card_type == CARD_ARTIFACT && card->usage > 0)
+    {
+        draw_text(
+            x + STATUS_COLUMN_X,
+            y + STATUS_FIRST_ROW,
+            LIGHT_GREEN,
+            "U%-3d",
+            instance->usage);
+    }
 
     reset_color();
     fflush(stdout);

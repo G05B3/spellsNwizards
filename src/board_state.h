@@ -189,6 +189,21 @@ typedef struct
 
     bool has_taken_damage;
 
+    /*
+        Unique per creature that enters the board (0 = none).
+        Lets a waiting effect check that "itself" is still
+        the same creature, not a new one in the same slot.
+    */
+    int uid;
+
+    /*
+        Artifacts: Usage left (0 with card->usage == 0 means
+        unlimited), and whether the activated ability was
+        used this turn.
+    */
+    int usage;
+    bool activated_this_turn;
+
 } CardInstance;
 
 
@@ -270,6 +285,11 @@ typedef struct
         Shared graveyard.
     */
     Graveyard graveyard;
+
+    /*
+        Last CardInstance.uid handed out.
+    */
+    int last_uid;
 
 } BoardState;
 

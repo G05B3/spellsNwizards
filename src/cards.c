@@ -58,6 +58,10 @@ static void init_card(Card *card)
     card->call_kin[0] = '\0';
     card->army[0] = '\0';
 
+    card->effect_count = 0;
+    card->usage = 0;
+    card->usage_per_activation = false;
+
     /* Immunities */
     for (i = 0; i < STATUS_COUNT; i++)
         card->status_immunity[i] = false;
@@ -653,6 +657,240 @@ static void parse_palette(
     Card Parsing
 =========================================================*/
 
+/*=========================================================
+    Effect Parsing
+=========================================================*/
+
+bool find_race(
+    const char *name,
+    int *race)
+{
+    RaceType parsed;
+
+    if (name == NULL || !parse_race(name, &parsed))
+        return false;
+
+    *race = parsed;
+    return true;
+}
+
+
+static void init_effect(
+    Effect *effect)
+{
+    memset(effect, 0, sizeof(Effect));
+
+    effect->target = EFFECT_TARGET_SELF;
+    effect->side = SIDE_ANY;
+    effect->race = ANY_RACE;
+    effect->status = STATUS_COUNT;
+    effect->damage_type = ATTACK_NONE;
+    effect->max_cost = NO_COST_LIMIT;
+    effect->exclude_race = ANY_RACE;
+    effect->atk_filter = ATTACK_NONE;
+    effect->convert_to = STATUS_COUNT;
+}
+
+
+static Effect *add_effect(
+    Card *card)
+{
+    Effect *effect;
+
+    if (card->effect_count >= MAX_CARD_EFFECTS)
+    {
+        printf("Warning: '%s' has more than %d effects.\n",
+               card->name, MAX_CARD_EFFECTS);
+        return NULL;
+    }
+
+    effect = &card->effects[card->effect_count++];
+    init_effect(effect);
+
+    return effect;
+}
+
+
+/*
+    "Soldier" (a card name) or "Human" (a race).
+*/
+static void set_summon_what(
+    Effect *effect,
+    const char *what)
+{
+    if (!find_race(what, &effect->race))
+        snprintf(effect->card_name, sizeof(effect->card_name), "%s", what);
+}
+
+
+/*
+    Army: on enter, fill your side. Call Kin: one creature
+    at the start of each of your turns. When they name a
+    race, the creatures must cost less than the caller
+    ("weaker or cheaper").
+*/
+static void parse_keyword_effects(
+    Card *card)
+{
+    Effect *effect;
+
+    if (card->army[0] != '\0' && (effect = add_effect(card)) != NULL)
+    {
+        effect->id = EFFECT_SUMMON;
+        effect->trigger = TRIGGER_ON_ENTER;
+        effect->target = EFFECT_TARGET_PLAYER;
+        effect->side = SIDE_ALLY;
+        effect->amount = EFFECT_ALL;
+        set_summon_what(effect, card->army);
+
+        if (effect->race != ANY_RACE)
+            effect->max_cost = card->cost - 1;
+    }
+
+    if (card->call_kin[0] != '\0' && (effect = add_effect(card)) != NULL)
+    {
+        effect->id = EFFECT_SUMMON;
+        effect->trigger = TRIGGER_TURN_START;
+        effect->target = EFFECT_TARGET_PLAYER;
+        effect->side = SIDE_ALLY;
+        effect->amount = 1;
+        set_summon_what(effect, card->call_kin);
+
+        if (effect->race != ANY_RACE)
+            effect->max_cost = card->cost - 1;
+    }
+}
+
+
+static const char *json_string(
+    cJSON *json,
+    const char *field)
+{
+    cJSON *item = cJSON_GetObjectItem(json, field);
+
+    return cJSON_IsString(item) ? item->valuestring : NULL;
+}
+
+
+static int parse_trigger(
+    const char *name,
+    EffectTrigger *trigger)
+{
+    for (int t = TRIGGER_ON_CAST; t < TRIGGER_COUNT; t++)
+    {
+        if (!strcasecmp(name, effect_trigger_name(t)))
+        {
+            *trigger = t;
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+
+static void parse_effects(
+    cJSON *json,
+    Card *card)
+{
+    cJSON *effects = cJSON_GetObjectItem(json, "effects");
+    int count;
+
+    if (!cJSON_IsArray(effects))
+        return;
+
+    count = cJSON_GetArraySize(effects);
+
+    for (int i = 0; i < count; i++)
+    {
+        cJSON *item = cJSON_GetArrayItem(effects, i);
+        const char *text;
+        Effect *effect;
+        int id = 0;
+
+        if (!cJSON_IsObject(item))
+            continue;
+
+        parse_int_field(item, "id", &id);
+
+        if (id <= EFFECT_NONE || id >= EFFECT_ID_COUNT)
+        {
+            printf("Warning: '%s' has an unknown effect id %d.\n",
+                   card->name, id);
+            continue;
+        }
+
+        if ((effect = add_effect(card)) == NULL)
+            return;
+
+        effect->id = id;
+
+        text = json_string(item, "trigger");
+
+        if (text == NULL || !parse_trigger(text, &effect->trigger))
+        {
+            printf("Warning: '%s' effect %d has no valid trigger.\n",
+                   card->name, id);
+            card->effect_count--;
+            continue;
+        }
+
+        if ((text = json_string(item, "target")) != NULL)
+        {
+            if (!strcasecmp(text, "self"))        effect->target = EFFECT_TARGET_SELF;
+            else if (!strcasecmp(text, "chosen")) effect->target = EFFECT_TARGET_CHOSEN;
+            else if (!strcasecmp(text, "all"))    effect->target = EFFECT_TARGET_ALL;
+            else if (!strcasecmp(text, "random")) effect->target = EFFECT_TARGET_RANDOM;
+            else if (!strcasecmp(text, "player")) effect->target = EFFECT_TARGET_PLAYER;
+            else if (!strcasecmp(text, "subject")) effect->target = EFFECT_TARGET_SUBJECT;
+        }
+
+        if ((text = json_string(item, "side")) != NULL)
+        {
+            if (!strcasecmp(text, "ally"))        effect->side = SIDE_ALLY;
+            else if (!strcasecmp(text, "enemy"))  effect->side = SIDE_ENEMY;
+            else                                  effect->side = SIDE_ANY;
+        }
+
+        effect->other = cJSON_IsTrue(cJSON_GetObjectItem(item, "other"));
+
+        if ((text = json_string(item, "race")) != NULL)
+            find_race(text, &effect->race);
+
+        if ((text = json_string(item, "status")) != NULL)
+            parse_status_type(text, &effect->status);
+
+        if ((text = json_string(item, "damage_type")) != NULL)
+            parse_attack_type(text, &effect->damage_type);
+
+        if ((text = json_string(item, "card")) != NULL)
+            snprintf(effect->card_name, sizeof(effect->card_name), "%s", text);
+
+        if ((text = json_string(item, "ability")) != NULL)
+            snprintf(effect->ability, sizeof(effect->ability), "%s", text);
+
+        if ((text = json_string(item, "exclude_race")) != NULL)
+            find_race(text, &effect->exclude_race);
+
+        if ((text = json_string(item, "atk_filter")) != NULL)
+            parse_attack_type(text, &effect->atk_filter);
+
+        if ((text = json_string(item, "convert_to")) != NULL)
+            parse_status_type(text, &effect->convert_to);
+
+        effect->nullify = cJSON_IsTrue(cJSON_GetObjectItem(item, "nullify"));
+        effect->or_player = cJSON_IsTrue(cJSON_GetObjectItem(item, "or_player"));
+
+        parse_int_field(item, "mana", &effect->mana);
+        parse_int_field(item, "amount", &effect->amount);
+        parse_int_field(item, "atk", &effect->atk);
+        parse_int_field(item, "hp", &effect->hp);
+        parse_int_field(item, "max_cost", &effect->max_cost);
+        parse_int_field(item, "value", &effect->ability_value);
+    }
+}
+
+
 static int parse_card(
     cJSON *json,
     Card *card)
@@ -776,13 +1014,30 @@ static int parse_card(
         card);
 
 
-    /*
-        on_cast / on_death are intentionally NOT
-        represented in Card yet.
+    /*-----------------------------------------------------
+        Effects (after abilities: Army / Call Kin become
+        the first effects)
+    -----------------------------------------------------*/
 
-        We can add them once we decide what those
-        numbers actually represent.
-    */
+    parse_keyword_effects(card);
+
+    parse_effects(
+        json,
+        card);
+
+    /*-----------------------------------------------------
+        Artifact Usage
+    -----------------------------------------------------*/
+
+    parse_int_field(json, "usage", &card->usage);
+
+    {
+        cJSON *usage_type = cJSON_GetObjectItem(json, "usage_type");
+
+        card->usage_per_activation =
+            cJSON_IsString(usage_type) &&
+            !strcasecmp(usage_type->valuestring, "activations");
+    }
 
     return 1;
 }
@@ -902,6 +1157,25 @@ int load_cards(
     cJSON_Delete(root);
 
     return 1;
+}
+
+
+/*-------------------------------------------------------*/
+
+Card *find_card_by_name(
+    CardDatabase *db,
+    const char *name)
+{
+    if (db == NULL || name == NULL)
+        return NULL;
+
+    for (int i = 0; i < db->card_count; i++)
+    {
+        if (!strcasecmp(db->cards[i].name, name))
+            return &db->cards[i];
+    }
+
+    return NULL;
 }
 
 
@@ -1401,6 +1675,23 @@ const char *status_name(
     case STATUS_PARRY:         return "Parry";
     case STATUS_DECAY:         return "Decay";
     default:                   return "?";
+    }
+}
+
+
+const char *effect_trigger_name(
+    EffectTrigger trigger)
+{
+    switch (trigger)
+    {
+    case TRIGGER_ON_CAST:    return "on_cast";
+    case TRIGGER_ON_ENTER:   return "on_enter";
+    case TRIGGER_ON_DEATH:   return "on_death";
+    case TRIGGER_TURN_START: return "turn_start";
+    case TRIGGER_ANY_DEATH:  return "any_death";
+    case TRIGGER_ACTIVATED:  return "activated";
+    case TRIGGER_PASSIVE:    return "passive";
+    default:                 return "";
     }
 }
 

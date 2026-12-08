@@ -5,6 +5,7 @@
 #include "board_art.h"
 #include "access.h"
 #include "turn.h"
+#include "effects.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -203,7 +204,28 @@ static void on_event(
         break;
 
     case EV_ENVIRONMENT_CHANGED:
-        draw_card(environment_slot.x, environment_slot.y, event->card);
+        /*
+            The board outline takes the environment's colour.
+        */
+        render_full(game);
+        log_line("The environment is now %s", name, NULL, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_ARTIFACT_ACTIVATED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s activates %s", game->players[event->player].name, name, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_USAGE_CHANGED:
+        draw_slot(game, event->target.side, event->target.slot);
+
+        if (event->amount == 0)
+        {
+            log_line("%s has no Usage left", name, NULL, 0);
+            pause_ms(RENDER_EVENT_DELAY_MS);
+        }
         break;
 
     case EV_CARD_LEFT_BOARD:
@@ -311,6 +333,36 @@ static void on_event(
 
     case EV_PARRIED:
         log_line("%s parries %s's attack!", name, source, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_EFFECT_TRIGGERED:
+    case EV_EFFECT_FIZZLED:
+    {
+        char rules[256];
+        char message[512];
+        const Effect *effect =
+            event->card != NULL &&
+            event->amount >= 0 &&
+            event->amount < event->card->effect_count
+                ? &event->card->effects[event->amount]
+                : NULL;
+
+        describe_effect(effect, rules, sizeof(rules));
+
+        snprintf(message, sizeof(message),
+                 event->type == EV_EFFECT_FIZZLED ? "%s - %s (no effect)" : "%s - %s",
+                 name, rules);
+
+        write_event(message);
+        pause_ms(RENDER_EVENT_DELAY_MS * 3 / 2);
+        break;
+    }
+
+    case EV_ABILITY_GAINED:
+        draw_slot(game, event->target.side, event->target.slot);
+        log_line("%s gains a new ability from %s", name,
+                 event->source_card != NULL ? event->source_card->name : "an effect", 0);
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;
 
@@ -430,7 +482,12 @@ void render_full(
 
     clear_screen();
 
-    draw_board(NULL);
+    environment = get_environment(&game->board);
+
+    draw_board(environment != NULL ? &environment->card->palette[0] : NULL);
+
+    if (game->round > 0)
+        draw_round_number(game->round);
 
     for (int side = 0; side < PLAYER_COUNT; side++)
     {
@@ -440,8 +497,6 @@ void render_full(
                 draw_slot(game, side, slot);
         }
     }
-
-    environment = get_environment(&game->board);
 
     if (environment != NULL)
     {

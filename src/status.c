@@ -1,4 +1,5 @@
 #include "status.h"
+#include "modifiers.h"
 
 
 /*=========================================================
@@ -116,7 +117,47 @@ int apply_status(
     if (instance == NULL || !valid_status(status) || amount <= 0)
         return 0;
 
-    if (instance->status_immunity[status])
+    /*
+        Snowstorm: Freeze X is inflicted as Blight X +
+        Freeze `keep`.
+    */
+    {
+        static bool converting = false;   /* no chains of conversions */
+        StatusEffect convert_to;
+        int keep;
+
+        if (!converting &&
+            status_conversion(game, status, &convert_to, &keep) &&
+            convert_to != status)
+        {
+            int added;
+
+            converting = true;
+            added = apply_status(game, target, convert_to, amount, source);
+            converting = false;
+
+            if (keep > 0 && instance_at(game, target) != NULL)
+            {
+                instance = instance_at(game, target);
+
+                if (!status_blocked(game, instance, status))
+                {
+                    instance->current_status[status] += keep;
+
+                    event = status_event(
+                        EV_STATUS_APPLIED, instance, target, status, keep);
+                    event.source = source;
+                    emit_event(game, &event);
+
+                    added += keep;
+                }
+            }
+
+            return added;
+        }
+    }
+
+    if (status_blocked(game, instance, status))
     {
         event = status_event(
             EV_STATUS_RESISTED, instance, target, status, amount);
@@ -242,7 +283,7 @@ void inflict_on_hit(
         Copy first: applying statuses may change the board.
     */
     for (int s = 0; s < STATUS_COUNT; s++)
-        inflicts[s] = source->card->inflicts[s];
+        inflicts[s] = effective_inflict(game, source, s);
 
     for (int s = 0; s < STATUS_COUNT; s++)
     {
@@ -288,7 +329,7 @@ void tick_statuses_turn_start(
         {
             CardInstance *instance = &game->board.cards[side][slot];
 
-            if (has_status(instance, STATUS_DECAY))
+            if (status_active(game, instance, STATUS_DECAY))
             {
                 DamageInfo info = status_damage(game, STATUS_DECAY);
 
@@ -310,7 +351,7 @@ void tick_statuses_turn_start(
         if (!instance->active)
             continue;
 
-        if (has_status(instance, STATUS_POISON))
+        if (status_active(game, instance, STATUS_POISON))
         {
             DamageInfo info = status_damage(game, STATUS_POISON);
 
@@ -319,19 +360,18 @@ void tick_statuses_turn_start(
             remove_status(game, ref, STATUS_POISON, 1);
         }
 
-        if (has_status(instance, STATUS_BURN))
+        if (status_active(game, instance, STATUS_BURN))
         {
             /*
-                Phase 6: Scorched Lands (+1), Deep Sea
-                Kingdom (no burn) change this.
+                Scorched Lands: +1 damage per tick.
             */
             DamageInfo info = status_damage(game, STATUS_BURN);
 
-            deal_damage(game, ref, 1, &info);
+            deal_damage(game, ref, 1 + status_tick_bonus(game, STATUS_BURN), &info);
             remove_status(game, ref, STATUS_BURN, 1);
         }
 
-        if (has_status(instance, STATUS_REGENERATION))
+        if (status_active(game, instance, STATUS_REGENERATION))
         {
             heal_creature(game, ref, 1);
             remove_status(game, ref, STATUS_REGENERATION, 1);

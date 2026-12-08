@@ -11,6 +11,7 @@
 
         begin_turn   -> EV_TURN_START
                         status ticks (status.h), deaths
+                        turn_start effects (effects.h)
                         reset attacks of the player's creatures
                         Mana Generation stores mana
         draw step    -> +1 mana (not on the player's first turn),

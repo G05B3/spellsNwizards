@@ -1,5 +1,6 @@
 #include "controller.h"
 #include "turn.h"
+#include "effects.h"
 
 #include <string.h>
 
@@ -46,16 +47,29 @@
 */
 #define AI_AGGRESSION           1.2
 
-/*
-    Simulation buffer. GameState is large (graveyard), so it
-    is static rather than on the stack.
+#define AI_HAND_WEIGHT          0.8
+#define AI_ARTIFACT_WEIGHT      1.0
 
-    Phase 5: effects that ask a controller for a target
-    during a simulated cast must not start another
-    simulation in this same buffer (use a stack of buffers,
-    or a depth limit).
+/*
+    Simulation buffers. GameState is large (graveyard), so
+    they are static rather than on the stack.
+
+    Simulations nest: a simulated cast may resolve an effect
+    that asks for a target, and the AI picks it by
+    simulating each target (depth 1). Deeper than
+    AI_SIM_DEPTH, targets are picked by a simple rule.
 */
-static GameState simulation;
+#define AI_SIM_DEPTH 3
+
+static GameState simulations[AI_SIM_DEPTH];
+static int sim_depth = 0;
+
+/*
+    Inside a simulation, both players are played by the AI
+    (so the human is never asked anything).
+*/
+static Controller sim_controller;
+static bool sim_controller_ready = false;
 
 
 /*=========================================================
@@ -156,6 +170,12 @@ static double side_value(
     value += AI_PLAYER_HP_WEIGHT * p->hp;
     value += AI_MANA_WEIGHT * p->mana;
 
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] != NULL)
+            value += AI_HAND_WEIGHT;
+    }
+
     for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
     {
         const CardInstance *instance = &game->board.cards[side][slot];
@@ -165,9 +185,18 @@ static double side_value(
     }
 
     /*
-        Phase 6: value artifacts (and the environment) by
-        their effects.
+        Artifacts: a rough value for their effects (passive
+        effects don't show up in a one-move simulation),
+        more with more Usage left. Environments affect both
+        sides, so they are only valued by what they do.
     */
+    if (game->board.cards[side][ARTIFACT_SLOT].active)
+    {
+        const CardInstance *artifact = &game->board.cards[side][ARTIFACT_SLOT];
+        int usage = artifact->card->usage > 0 ? artifact->usage : 6;
+
+        value += AI_ARTIFACT_WEIGHT * (1.0 + 0.5 * (usage < 6 ? usage : 6));
+    }
 
     return value;
 }
@@ -197,16 +226,40 @@ double ai_evaluate(
 
 /*
     Copy the game for a "what if" move: no listeners, so
-    nothing is drawn and no triggers fire twice.
+    nothing is drawn, and the AI decides for both players.
+    Every begin_simulation() must be paired with
+    end_simulation(). NULL when nested too deep.
 */
 static GameState *begin_simulation(
     const GameState *game)
 {
-    memcpy(&simulation, game, sizeof(GameState));
+    GameState *sim;
 
-    simulation.listener_count = 0;
+    if (sim_depth >= AI_SIM_DEPTH)
+        return NULL;
 
-    return &simulation;
+    if (!sim_controller_ready)
+    {
+        sim_controller = ai_controller();
+        sim_controller_ready = true;
+    }
+
+    sim = &simulations[sim_depth++];
+
+    memcpy(sim, game, sizeof(GameState));
+
+    sim->listener_count = 0;
+    sim->controllers[PLAYER_ONE] = &sim_controller;
+    sim->controllers[PLAYER_TWO] = &sim_controller;
+
+    return sim;
+}
+
+
+static void end_simulation(void)
+{
+    if (sim_depth > 0)
+        sim_depth--;
 }
 
 
@@ -214,12 +267,46 @@ static GameState *begin_simulation(
     Main Phase
 =========================================================*/
 
+/*
+    Play a simulated game forward to the start of the
+    player's next turn (the turn starts have no decisions:
+    status ticks, income, turn effects), then score it.
+    Environments and artifacts work over time, so a cast is
+    judged by this rather than by the board right after it.
+*/
+static double score_next_turn(
+    GameState *sim,
+    int player)
+{
+    for (int i = 0; i < 2 && !sim->game_over; i++)
+    {
+        end_turn(sim);
+
+        if (!check_game_over(sim))
+            begin_turn(sim);
+    }
+
+    check_game_over(sim);
+
+    return ai_evaluate(sim, player);
+}
+
+
+static bool works_over_time(
+    const Card *card)
+{
+    return card->card_type == CARD_ENVIRONMENT ||
+           card->card_type == CARD_ARTIFACT;
+}
+
 static int ai_choose_card_to_cast(
     Controller *self,
     GameState *game,
     int player)
 {
     double base = ai_evaluate(game, player);
+    double base_next_turn = 0.0;
+    bool have_base_next_turn = false;
     double best_gain = AI_MIN_GAIN;
     int best = CHOICE_PASS;
 
@@ -233,14 +320,56 @@ static int ai_choose_card_to_cast(
         if (can_cast(game, player, i) != ACTION_OK)
             continue;
 
-        sim = begin_simulation(game);
+        if (works_over_time(game->players[player].hand[i]))
+        {
+            /*
+                Compare next turn with and without it.
+            */
+            if (!have_base_next_turn)
+            {
+                if ((sim = begin_simulation(game)) == NULL)
+                    continue;
+
+                base_next_turn = score_next_turn(sim, player);
+                have_base_next_turn = true;
+                end_simulation();
+            }
+
+            if ((sim = begin_simulation(game)) == NULL)
+                continue;
+
+            if (cast_card(sim, player, i) != ACTION_OK)
+            {
+                end_simulation();
+                continue;
+            }
+
+            gain = score_next_turn(sim, player) - base_next_turn;
+            end_simulation();
+
+            if (gain > best_gain)
+            {
+                best_gain = gain;
+                best = i;
+            }
+
+            continue;
+        }
+
+        if ((sim = begin_simulation(game)) == NULL)
+            return CHOICE_PASS;
 
         if (cast_card(sim, player, i) != ACTION_OK)
+        {
+            end_simulation();
             continue;
+        }
 
         check_game_over(sim);
 
         gain = ai_evaluate(sim, player) - base;
+
+        end_simulation();
 
         /*
             Ties go to the more expensive card.
@@ -252,6 +381,29 @@ static int ai_choose_card_to_cast(
         {
             best_gain = gain;
             best = i;
+        }
+    }
+
+    /*
+        Activating the artifact is one more possible move.
+    */
+    if (can_activate(game, player) == ACTION_OK)
+    {
+        GameState *sim = begin_simulation(game);
+
+        if (sim != NULL)
+        {
+            double gain;
+
+            activate_artifact(sim, player);
+            check_game_over(sim);
+
+            gain = ai_evaluate(sim, player) - base;
+
+            end_simulation();
+
+            if (gain > best_gain)
+                best = CHOICE_ACTIVATE;
         }
     }
 
@@ -292,12 +444,20 @@ static int ai_choose_attack(
             GameState *sim = begin_simulation(game);
             double gain;
 
+            if (sim == NULL)
+                return CHOICE_PASS;
+
             if (attack(sim, from, targets[t]) != ACTION_OK)
+            {
+                end_simulation();
                 continue;
+            }
 
             check_game_over(sim);
 
             gain = ai_evaluate(sim, player) - base;
+
+            end_simulation();
 
             if (gain > best_gain)
             {
@@ -317,23 +477,84 @@ static int ai_choose_attack(
     Targets
 =========================================================*/
 
+/*
+    Without simulating: harmful effects go to an enemy
+    creature, helpful ones to an ally.
+*/
+static int quick_target(
+    int player,
+    const Target *options,
+    int count,
+    const PendingEffect *pending)
+{
+    const Effect *effect = pending_effect(pending);
+    bool harmful = false;
+
+    if (effect != NULL)
+    {
+        harmful = effect->id == EFFECT_DAMAGE ||
+                  (effect->id == EFFECT_INFLICT &&
+                   effect->status != STATUS_INVINCIBILITY &&
+                   effect->status != STATUS_PARRY &&
+                   effect->status != STATUS_REGENERATION) ||
+                  (effect->id == EFFECT_BUFF_RACE &&
+                   effect->atk + effect->hp < 0);
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        if ((options[i].side != player) == harmful)
+            return i;
+    }
+
+    return 0;
+}
+
+
+/*
+    Try every target on a copy of the game and keep the best
+    result (there is always a pick, even if all are bad).
+*/
 static int ai_choose_target(
     Controller *self,
     GameState *game,
     int player,
     const Target *options,
-    int count)
+    int count,
+    const PendingEffect *pending)
 {
-    (void)self;
-    (void)game;
-    (void)player;
-    (void)options;
+    double best_score = 0.0;
+    int best = -1;
 
-    /*
-        Phase 5: simulate each target with the effect being
-        resolved, like attacks.
-    */
-    return count > 0 ? 0 : CHOICE_CANCEL;
+    (void)self;
+
+    if (count <= 0)
+        return CHOICE_CANCEL;
+
+    for (int t = 0; t < count; t++)
+    {
+        GameState *sim = begin_simulation(game);
+        double score;
+
+        if (sim == NULL)
+            return quick_target(player, options, count, pending);
+
+        apply_effect(sim, pending, &options[t]);
+        resolve_pending_effects(sim);
+        check_game_over(sim);
+
+        score = ai_evaluate(sim, player);
+
+        end_simulation();
+
+        if (best < 0 || score > best_score)
+        {
+            best_score = score;
+            best = t;
+        }
+    }
+
+    return best;
 }
 
 

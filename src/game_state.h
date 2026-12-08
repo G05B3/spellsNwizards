@@ -49,6 +49,41 @@ typedef enum
 
 struct Controller;
 
+/*
+    A triggered effect waiting to resolve.
+*/
+#define MAX_PENDING_EFFECTS 32
+
+typedef struct PendingEffect
+{
+    const Card *card;          // whose effect
+    int effect_index;          // into card->effects[]
+    int controller;            // the player it belongs to
+
+    /*
+        Where the card was when it triggered, and which
+        creature it was (uid). NO_SLOT for spells.
+    */
+    SlotRef source;
+    int source_uid;
+
+    /*
+        The card as it was when it triggered (dead
+        creatures: their last state).
+    */
+    CardInstance snapshot;
+    bool has_snapshot;
+
+    /*
+        any_death: the creature that died (its slot and last
+        state).
+    */
+    SlotRef subject;
+    CardInstance subject_snapshot;
+    bool has_subject;
+} PendingEffect;
+
+
 typedef struct GameState
 {
     Player players[PLAYER_COUNT];
@@ -94,6 +129,14 @@ typedef struct GameState
     */
     bool game_over;
     int winner;
+
+    /*
+        Triggered effects waiting to resolve, in order (see
+        effects.h). They resolve once the action that
+        triggered them has finished.
+    */
+    PendingEffect pending[MAX_PENDING_EFFECTS];
+    int pending_count;
 
 } GameState;
 
