@@ -741,8 +741,8 @@
 				}]
 		}, {
 			"name":	"Reflecting Shield",
-			"image_id":	-1,
-			"color_palette":	["cyan", "white"],
+			"image_id":	27,
+			"color_palette":	["blue", "dark_gray", "red"],
 			"card_type":	"artifact",
 			"cost":	3,
 			"usage":	3,
@@ -835,8 +835,8 @@
 				}]
 		}, {
 			"name":	"Royal Guard",
-			"image_id":	-1,
-			"color_palette":	["gray", "yellow"],
+			"image_id":	9,
+			"color_palette":	["dark_gray", "yellow"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	4,
@@ -962,8 +962,8 @@
 				}]
 		}, {
 			"name":	"Blighted Skeleton",
-			"image_id":	-1,
-			"color_palette":	["purple", "gray"],
+			"image_id":	20,
+			"color_palette":	["dark_gray", "purple", "purple"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	4,
@@ -1471,8 +1471,8 @@
 				}]
 		}, {
 			"name":	"Demonic Vex",
-			"image_id":	-1,
-			"color_palette":	["red", "dark_gray"],
+			"image_id":	38,
+			"color_palette":	["orange", "dark_red", "yellow", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	5,

@@ -45,6 +45,7 @@ static const ArtCredit ART_CREDITS[] = {
     { "Bone Dragon",     "Roland Waylor" },
     { "Dragon King",     "unsigned ([nosign])" },
     { "Skeleton",        "jjs" },
+    { "Blighted Skeleton", "jjs (recoloured, cracked)" },
     { "Lightning Bolt",  "Dave Bird" },
     { "Electromancer",   "Dave Bird, Ts97, l42" },
     { "Pyromancer",      "Dave Bird, Ts97, l42 (recoloured)" },
@@ -609,6 +610,24 @@ void draw_skeleton(
 {
     const Color *p = card->palette;
 
+    /*
+        Blighted Skeleton: palette 0 bones, 1 the glowing
+        eye, 2 the blight cracks.
+    */
+    if (!strcmp(card->name, "Blighted Skeleton"))
+    {
+        draw_line(x + 1, y + 3, p[0], "       __ _");
+        draw3(x + 1, y + 4, p[0], "     .' ", p[2], "/", p[0], "Y '>,");
+        draw5(x + 1, y + 5, p[0], "    / _ ", p[2], "\\", p[0], " _ ", p[2], ",", p[0], " \\");
+        draw3(x + 1, y + 6, p[0], "    )(_) (", p[1], "#", p[0], ")(|}");
+        draw3(x + 1, y + 7, p[0], "    {  4A ", p[2], "`", p[0], " } /");
+        draw_line(x + 1, y + 8, p[0], "     \\uLu_J/\\l");
+        draw3(x + 1, y + 9, p[0], "     |3  ", p[2], ",", p[0], " p)/");
+        draw_line(x + 1, y + 10, p[0], "     /nnm_n//");
+        draw_line(x + 1, y + 11, p[0], "     \\_>-<_/");
+        return;
+    }
+
     draw_line(x + 1, y + 3, p[0], "       __ _");
     draw_line(x + 1, y + 4, p[0], "     .'  Y '>,");
     draw_line(x + 1, y + 5, p[0], "    / _   _   \\");
@@ -1015,7 +1034,7 @@ void draw_image(
         draw_commander(x, y, card);
         break;
 
-    // Knight
+    // Knight, Royal Guard
     case 9:
         draw_knight(x, y, card);
         break;
@@ -1067,6 +1086,7 @@ void draw_image(
         draw_snow(x, y, card);
         break;
 
+    // Skeleton, Blighted Skeleton
     case 20:
         draw_skeleton(x, y, card);
         break;
@@ -1098,7 +1118,7 @@ void draw_image(
     /*
         Ported from the original game (card_art_ported.c).
     */
-    // Paladin's Shield
+    // Paladin's Shield, Reflecting Shield
     case 27:
         draw_paladins_shield(x, y, card);
         break;
@@ -1153,7 +1173,7 @@ void draw_image(
         draw_darkling(x, y, card);
         break;
 
-    // Toxic Vex
+    // Toxic Vex, Demonic Vex
     case 38:
         draw_toxic_vex(x, y, card);
         break;

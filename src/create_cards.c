@@ -256,7 +256,8 @@ static int valid_color(const char *s)
             "light_blue",
             "light_brown",
 
-            "dark_green"
+            "dark_green",
+            "dark_red"
         };
             
 

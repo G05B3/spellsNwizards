@@ -43,7 +43,8 @@ typedef enum
     OUTLINE_CYAN   = 123,
     OUTLINE_GREEN  = 120,
 
-    DARK_GREEN = 22
+    DARK_GREEN = 22,
+    DARK_RED   = 88
 
 } Color;
 

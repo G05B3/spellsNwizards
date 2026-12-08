@@ -211,7 +211,8 @@ static const ColorEntry color_table[] =
     {"light_green",  LIGHT_GREEN,  157},
     {"light_blue",   LIGHT_BLUE,   117},
     {"light_brown", LIGHT_BROWN, 180},
-    {"dark_green", DARK_GREEN, 22}
+    {"dark_green", DARK_GREEN, 22},
+    {"dark_red",   DARK_RED,   88}
 };
 
 
