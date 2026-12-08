@@ -454,4 +454,11 @@ void draw_cardInstance(
     int y,
     const CardInstance *instance);
 
+/*
+    The colour a status is shown in (its counters on the
+    card face, the rules screen).
+*/
+Color status_color(
+    StatusEffect status);
+
 #endif

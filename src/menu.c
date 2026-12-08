@@ -4,9 +4,11 @@
 #include "inspection.h"
 #include "selection.h"
 #include "platform.h"
+#include "board_state.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 
 /*=========================================================
@@ -545,6 +547,182 @@ static int paginate_rules(
 }
 
 
+/*---------------------------------------------------------
+    Keyword colours
+
+    The rules text is plain; when it's drawn, game terms are
+    coloured the way the game shows them: statuses in their
+    counter colours, attack types and card types in theirs,
+    abilities in yellow, HP green, mana cyan. Matching is
+    whole-word and case-sensitive, longest keyword first, and
+    accepts a plural "s".
+---------------------------------------------------------*/
+
+typedef struct
+{
+    char word[32];
+    Color color;
+} Keyword;
+
+#define MAX_KEYWORDS 96
+
+static Keyword keywords[MAX_KEYWORDS];
+static int keyword_count = 0;
+
+
+static void add_keyword(
+    const char *word,
+    Color color)
+{
+    if (keyword_count >= MAX_KEYWORDS)
+        return;
+
+    snprintf(keywords[keyword_count].word, sizeof(keywords[0].word), "%s", word);
+    keywords[keyword_count].color = color;
+    keyword_count++;
+}
+
+
+static int keyword_longer_first(
+    const void *a,
+    const void *b)
+{
+    return (int)strlen(((const Keyword *)b)->word) -
+           (int)strlen(((const Keyword *)a)->word);
+}
+
+
+static void build_keywords(void)
+{
+    static const char *const ABILITIES[] = {
+        "First Strike", "Guardian", "Healer", "Vampirism",
+        "Multiple Attacks", "Berserk", "Mana Harvest",
+        "Mana Generation", "Army", "Call Kin", "Poison Tip",
+        "Flammable", "Cold Touch", "Blight Touch", "Counter",
+        "Immunities", "Usage"
+    };
+    static const char *const CARD_TYPES[] = {
+        "Creature", "creature", "Spell", "spell",
+        "Artifact", "artifact", "Environment", "environment"
+    };
+    static const CardType CARD_TYPE_OF[] = {
+        CARD_CREATURE, CARD_CREATURE, CARD_SPELL, CARD_SPELL,
+        CARD_ARTIFACT, CARD_ARTIFACT, CARD_ENVIRONMENT, CARD_ENVIRONMENT
+    };
+
+    if (keyword_count > 0)
+        return;
+
+    for (int s = 0; s < STATUS_COUNT; s++)
+        add_keyword(status_name(s), status_color(s));
+
+    add_keyword("Invincible", status_color(STATUS_INVINCIBILITY));
+    add_keyword("Frozen", status_color(STATUS_FREEZE));
+
+    for (int a = ATTACK_NONE + 1; a < ATTACK_TYPE_COUNT; a++)
+        add_keyword(attack_type_name(a), ATK_TYPE_COLORS[a]);
+
+    for (size_t i = 0; i < sizeof(CARD_TYPES) / sizeof(CARD_TYPES[0]); i++)
+    {
+        /*
+            Environments have no colour of their own.
+        */
+        Color color = CARD_TYPE_OF[i] == CARD_ENVIRONMENT ?
+                      LIGHT_BROWN : CARD_TYPE_COLORS[CARD_TYPE_OF[i]];
+
+        add_keyword(CARD_TYPES[i], color);
+    }
+
+    for (size_t i = 0; i < sizeof(ABILITIES) / sizeof(ABILITIES[0]); i++)
+        add_keyword(ABILITIES[i], YELLOW);
+
+    add_keyword("HP", GREEN);
+    add_keyword("ATK", RED);
+    add_keyword("mana", CYAN);
+    add_keyword("Mana", CYAN);
+
+    qsort(keywords, keyword_count, sizeof(Keyword), keyword_longer_first);
+}
+
+
+static bool is_word_char(
+    char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9');
+}
+
+
+/*
+    Length of the keyword (plus a plural "s") starting at
+    text[i], or 0. *color gets its colour.
+*/
+static int keyword_at(
+    const char *text,
+    int i,
+    Color *color)
+{
+    if (i > 0 && is_word_char(text[i - 1]))
+        return 0;
+
+    for (int k = 0; k < keyword_count; k++)
+    {
+        int length = (int)strlen(keywords[k].word);
+
+        if (strncmp(text + i, keywords[k].word, length) != 0)
+            continue;
+
+        if (text[i + length] == 's' && !is_word_char(text[i + length + 1]))
+            length++;
+
+        if (is_word_char(text[i + length]))
+            continue;
+
+        *color = keywords[k].color;
+        return length;
+    }
+
+    return 0;
+}
+
+
+static void draw_rich_line(
+    int x,
+    int y,
+    const char *text)
+{
+    int i = 0;
+    int start = 0;
+
+    gotoxy(x, y);
+    set_color(WHITE);
+
+    while (text[i] != '\0')
+    {
+        Color color;
+        int length = keyword_at(text, i, &color);
+
+        if (length == 0)
+        {
+            i++;
+            continue;
+        }
+
+        printf("%.*s", i - start, text + start);
+
+        set_color(color);
+        printf("%.*s", length, text + i);
+        set_color(WHITE);
+
+        i += length;
+        start = i;
+    }
+
+    printf("%s", text + start);
+    reset_color();
+}
+
+
 void show_rules(void)
 {
     static int starts[RULES_MAX_PAGES + 1];
@@ -559,6 +737,7 @@ void show_rules(void)
     int top;
     int left;
 
+    build_keywords();
     get_terminal_size();
 
     width = terminal_width - 10;
@@ -619,7 +798,7 @@ void show_rules(void)
                 if (rule_lines[i].kind != LINE_TEXT)
                     continue;
 
-                draw_text(left, y++, WHITE, "%s", rule_lines[i].text);
+                draw_rich_line(left, y++, rule_lines[i].text);
             }
 
             snprintf(counter, sizeof(counter), "Page %d / %d", page + 1, pages);

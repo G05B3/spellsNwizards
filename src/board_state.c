@@ -362,6 +362,15 @@ static const Color STATUS_COLORS[STATUS_COUNT] =
     [STATUS_DECAY]         = BROWN
 };
 
+Color status_color(
+    StatusEffect status)
+{
+    if (status < 0 || status >= STATUS_COUNT)
+        return WHITE;
+
+    return STATUS_COLORS[status];
+}
+
 static void draw_status_column(
     int x,
     int y,
