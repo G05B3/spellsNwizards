@@ -48,7 +48,7 @@ Done: `events.c/h`, `rules.c/h`, `controller.h` + `human_controller.c` / `ai_con
 - [x] Card lookup helpers for spawning "by name" / "random of race R with cost ≤ M" (done in Phase 5: `find_card_by_name`, `pick_summon`).
 - [x] Graveyard snapshots + `last_fallen_creature`.
 - [x] `find_targets(game, chooser, TF_* flags, exclude, ...)` with Guardian rule; `find_attack_targets`.
-- [ ] Known UI nit: keys pressed while the AI acts are echoed on screen (echo is only off inside `read_key`). Fix with the Phase 3 pacing work.
+- [x] Keys pressed while the AI acts are no longer echoed (fixed in Phase 3).
 
 ## Phase 2 — Core turn loop ✅
 
@@ -165,7 +165,7 @@ Existing IDs extended: 7 summon with target `subject` (in the dead creature's sl
 - [x] Board outline in the environment's colour; Usage on the card ("U5") and in inspection.
 - [x] AI: environment / artifact casts judged at the start of its next turn.
 - [x] 12 tests; AI-vs-AI games with these cards: no illegal actions.
-- [ ] **Art**: the 9 new cards use the "Unknown Art" placeholder (`image_id` -1). They need pictures (a `case` in `draw_image`).
+- [ ] **Art**: Paladin's Shield is ported; the other environments and artifacts still show "Unknown Art" (see Phase 9).
 - [ ] Deferred (need rules or other mechanics):
   - Deep Sea Kingdom (needs sea creatures; "whenever a creature is cast" multi-attack rewrite);
   - Mana Furnace (needs the Magic Spirit card);
@@ -184,7 +184,7 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 - [x] AI: responds by simulating each possible response against letting the stack resolve (only in the real game: inside simulations nobody responds, so the AI doesn't predict responses to its own casts).
 - [x] Test decks: Counter in Frost Legion, Dragon's Hoard and Crypt of Bones; Reflecting Shield in Frost Legion; Void Staff in Dragon's Hoard.
 - [ ] Respond to activated artifact abilities / attacks? Currently only casting a card opens a response window.
-- [ ] Art for Counter, Void Staff, Reflecting Shield (placeholder for now).
+- [ ] Art for Counter and Void Staff (Reflecting Shield is a Paladin's Shield reskin).
 - [x] Spells can target players: `"players": true` on a chosen-target effect (Lightning Bolt) adds both players (filtered by `side`) to its targets, whatever is on the board. The "only an empty board" rule is for combat only.
 
 ## Phase 8 — Graphical client (window) ✅ (first version)
@@ -198,7 +198,7 @@ Goal: the game in a resizable window, so it fits any screen and cards can use pi
 - [x] Window (`src/gui/gui.c`): stdout parser (cursor moves, 256 colours, UTF-8), font `assets/fonts/DejaVuSansMono.ttf` (free licence, `DejaVu-LICENSE.txt`), box-drawing characters drawn as lines, resizing, waits keep the window responsive, closing the window quits.
 - [x] **Mouse**: hovering a selectable card or player moves the cursor, left click selects, right click inspects any card. Keyboard works as before (arrows / WASD, Enter, Esc, I, P).
 - [x] **Card pictures**: `art/<card name>.png` or `art/<image_id>.png` replaces a card's ASCII art in the window (format in `art/README.md`: 6:5, any size). No picture → ASCII art.
-- [ ] Not tested on screen by Claude (the sandbox couldn't open a window): needs a first look by the author.
+- [x] Seen and used on screen by the author.
 - [x] A clickable **PASS** button (window only, right of the HP/mana box; P still works).
 - [x] Mouse in the deck selection screen: click a side deck to move to it, click the middle deck (or "ENTER: choose") to pick it, click the ESC line for Esc.
 - [x] **Title screen** (`menu.c`): Play vs AI, Card browser, Rules, Quit, with keyboard and mouse. After a game you're back at the title; Esc on "Choose YOUR deck" goes back too.
@@ -252,7 +252,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [ ] Picture art (PNG in `art/`, see Phase 8) for the cards still showing "Unknown Art" (environments, artifacts, most new spells and creatures).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
 - [x] Card browser with full rules text (done in Phase 8).
-- [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio. (The author allowed copying the old project's audio files; done, see above.)
+- [x] Per-environment music (see above).
 - [x] Music as OGG (the author converted it), plus environment themes (the music switches from Battle1 to the environment's theme when one enters; `assets/audio/<card name slug>`) and a victory theme. Rules and the deck builder use CheckCards.
 - [x] All themes are Ogg Vorbis now (the author re-exported the Opus ones); every file in `assets/audio/` decodes.
 - [ ] Themes still missing: Snow Storm, Scorched Lands.
