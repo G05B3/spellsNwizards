@@ -81,7 +81,41 @@ typedef struct PendingEffect
     SlotRef subject;
     CardInstance subject_snapshot;
     bool has_subject;
+
+    /*
+        Spells: the target picked when the card was cast
+        (re-checked on resolution; `preset_uid` is the
+        creature's / stack entry's uid, so a different card
+        in the same place doesn't count).
+    */
+    Target preset;
+    int preset_uid;
+    bool has_preset;
 } PendingEffect;
+
+
+/*
+    The casting stack (Phase 7). A cast card waits here while
+    the players respond: the opponent may respond with a
+    spell, and the caster may respond to that. Entries
+    resolve last in, first out.
+*/
+#define MAX_STACK_DEPTH 3
+
+typedef struct StackEntry
+{
+    Card *card;
+    int caster;
+    int uid;            // tells Counter it still has the same card
+    bool countered;     // nullified: goes to the graveyard instead of resolving
+
+    /*
+        Targets chosen when cast, per effect (spells).
+    */
+    Target targets[MAX_CARD_EFFECTS];
+    int target_uids[MAX_CARD_EFFECTS];
+    bool has_target[MAX_CARD_EFFECTS];
+} StackEntry;
 
 
 typedef struct GameState
@@ -137,6 +171,13 @@ typedef struct GameState
     */
     PendingEffect pending[MAX_PENDING_EFFECTS];
     int pending_count;
+
+    /*
+        Cards cast and waiting to resolve; stack[0] is the
+        bottom (the card that was cast in the main phase).
+    */
+    StackEntry stack[MAX_STACK_DEPTH];
+    int stack_count;
 
 } GameState;
 

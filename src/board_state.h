@@ -34,6 +34,33 @@ typedef struct
 } SlotRef;
 
 
+/*
+    Something that can be chosen as a target.
+*/
+typedef enum
+{
+    TARGET_NONE = 0,
+    TARGET_CREATURE,
+    TARGET_ARTIFACT,
+    TARGET_PLAYER,
+    TARGET_STACK        // a card on the casting stack: slot = stack index
+} TargetKind;
+
+/*
+    Something that can be chosen as a target.
+    For TARGET_PLAYER, side is the player index and slot is
+    NO_SLOT.
+*/
+typedef struct
+{
+    TargetKind kind;
+
+    int side;
+    int slot;
+
+} Target;
+
+
 /*=========================================================
     Damage Information
 =========================================================*/
@@ -220,7 +247,8 @@ typedef enum
     GRAVE_DESTROYED,    // Died / destroyed
     GRAVE_ANNIHILATED,  // Annihilated (ignores invincibility, etc.)
     GRAVE_DISCARDED,    // Discarded from hand
-    GRAVE_REPLACED      // Environment replaced by a new one
+    GRAVE_REPLACED,     // Environment replaced by a new one
+    GRAVE_COUNTERED     // Nullified on the stack (Counter)
 } GraveReason;
 
 typedef struct

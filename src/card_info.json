@@ -715,5 +715,41 @@
 					"status":	"invincibility",
 					"amount":	1
 				}]
+		}, {
+			"name":	"Counter",
+			"image_id":	-1,
+			"color_palette":	["magenta", "white"],
+			"card_type":	"spell",
+			"cost":	2,
+			"effects":	[{
+					"id":	18,
+					"trigger":	"on_cast"
+				}]
+		}, {
+			"name":	"Void Staff",
+			"image_id":	-1,
+			"color_palette":	["purple", "dark_gray"],
+			"card_type":	"artifact",
+			"cost":	3,
+			"usage":	3,
+			"usage_type":	"turns",
+			"effects":	[{
+					"id":	19,
+					"trigger":	"passive",
+					"side":	"any"
+				}]
+		}, {
+			"name":	"Reflecting Shield",
+			"image_id":	-1,
+			"color_palette":	["cyan", "white"],
+			"card_type":	"artifact",
+			"cost":	3,
+			"usage":	3,
+			"usage_type":	"turns",
+			"effects":	[{
+					"id":	20,
+					"trigger":	"passive",
+					"side":	"ally"
+				}]
 		}]
 }

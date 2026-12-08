@@ -2,9 +2,16 @@
 #include "status.h"
 #include "effects.h"
 #include "modifiers.h"
+#include "controller.h"
 
 #include <stdlib.h>
 #include <string.h>
+
+/*
+    A human may pick an illegal response; ask again this
+    many times.
+*/
+#define MAX_RESPONSE_RETRIES 16
 
 
 /*=========================================================
@@ -27,6 +34,9 @@ const char *action_result_text(
     case ACTION_NO_TARGET:        return "No legal target for that spell";
     case ACTION_NO_ACTIVATION:    return "No artifact ability to activate";
     case ACTION_ALREADY_ACTIVATED:return "The artifact was already used this turn";
+    case ACTION_ONLY_SPELLS:      return "Only spells can be cast in response";
+    case ACTION_SPELLS_LOCKED:    return "Spells cannot be cast right now";
+    case ACTION_STACK_FULL:       return "The stack is full";
     default:                      return "Unknown result";
     }
 }
@@ -1149,58 +1159,16 @@ int spawn_creature(
     Casting
 =========================================================*/
 
-ActionResult can_cast(
-    const GameState *game,
-    int player,
-    int hand_index)
-{
-    const Player *p;
-    const Card *card;
-
-    if (game == NULL || !valid_player(player) ||
-        hand_index < 0 || hand_index >= MAX_HAND_SIZE)
-    {
-        return ACTION_INVALID;
-    }
-
-    p = &game->players[player];
-    card = p->hand[hand_index];
-
-    if (card == NULL)
-        return ACTION_INVALID;
-
-    if (p->mana < effective_cost(game, player, card))
-        return ACTION_NOT_ENOUGH_MANA;
-
-    if (card->card_type == CARD_CREATURE &&
-        find_free_creature_slot(game, player) < 0)
-    {
-        return ACTION_NO_CREATURE_SLOT;
-    }
-
-    if (card->card_type == CARD_ARTIFACT &&
-        game->board.cards[player][ARTIFACT_SLOT].active)
-    {
-        return ACTION_NO_ARTIFACT_SLOT;
-    }
-
-    if (!spell_has_targets(game, player, card))
-        return ACTION_NO_TARGET;
-
-    return ACTION_OK;
-}
-
-
 /*
-    Put a cast card into play. Split from cast_card so that
-    the stack (Phase 7) can resolve cards later.
+    Put a card from the stack into play.
 */
 static void resolve_card(
     GameState *game,
-    int player,
-    Card *card)
+    const StackEntry *entry)
 {
     GameEvent event;
+    Card *card = entry->card;
+    int player = entry->caster;
 
     switch (card->card_type)
     {
@@ -1286,13 +1254,247 @@ static void resolve_card(
 
     case CARD_SPELL:
     default:
+    {
+        int first = game->pending_count;
+
         queue_card_effects(
             game, card, TRIGGER_ON_CAST, player,
             slot_ref(-1, NO_SLOT), NULL);
 
+        /*
+            The targets picked when it was cast.
+        */
+        for (int i = first; i < game->pending_count; i++)
+        {
+            PendingEffect *pending = &game->pending[i];
+            int e = pending->effect_index;
+
+            if (e >= 0 && e < MAX_CARD_EFFECTS && entry->has_target[e])
+            {
+                pending->preset = entry->targets[e];
+                pending->preset_uid = entry->target_uids[e];
+                pending->has_preset = true;
+            }
+        }
+
         add_to_graveyard(
             &game->board, card, player, GRAVE_CAST, NULL);
         break;
+    }
+    }
+}
+
+
+/*
+    Pay for a card, take it out of the hand and put it on
+    top of the stack. Its spell targets are picked now.
+    The card must have passed can_cast().
+*/
+static void push_cast(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    GameEvent event;
+    StackEntry *entry;
+    Card *card = game->players[player].hand[hand_index];
+    int index = game->stack_count;
+
+    change_mana(game, player, -effective_cost(game, player, card));
+
+    game->players[player].hand[hand_index] = NULL;
+
+    entry = &game->stack[index];
+    memset(entry, 0, sizeof(StackEntry));
+
+    entry->card = card;
+    entry->caster = player;
+    entry->uid = ++game->board.last_uid;
+
+    game->stack_count++;
+
+    event = make_event(EV_CARD_CAST);
+    event.player = player;
+    event.hand_index = hand_index;
+    event.card = card;
+    event.amount = index;
+
+    emit_event(game, &event);
+
+    choose_cast_targets(game, index);
+}
+
+
+ActionResult can_cast(
+    const GameState *game,
+    int player,
+    int hand_index)
+{
+    const Player *p;
+    const Card *card;
+
+    if (game == NULL || !valid_player(player) ||
+        hand_index < 0 || hand_index >= MAX_HAND_SIZE)
+    {
+        return ACTION_INVALID;
+    }
+
+    p = &game->players[player];
+    card = p->hand[hand_index];
+
+    if (card == NULL)
+        return ACTION_INVALID;
+
+    if (game->stack_count >= MAX_STACK_DEPTH)
+        return ACTION_STACK_FULL;
+
+    /*
+        Responding: spells only.
+    */
+    if (game->stack_count > 0 && card->card_type != CARD_SPELL)
+        return ACTION_ONLY_SPELLS;
+
+    if (card->card_type == CARD_SPELL && spells_locked(game, player))
+        return ACTION_SPELLS_LOCKED;
+
+    if (p->mana < effective_cost(game, player, card))
+        return ACTION_NOT_ENOUGH_MANA;
+
+    if (card->card_type == CARD_CREATURE &&
+        find_free_creature_slot(game, player) < 0)
+    {
+        return ACTION_NO_CREATURE_SLOT;
+    }
+
+    if (card->card_type == CARD_ARTIFACT &&
+        game->board.cards[player][ARTIFACT_SLOT].active)
+    {
+        return ACTION_NO_ARTIFACT_SLOT;
+    }
+
+    if (!spell_has_targets(game, player, card))
+        return ACTION_NO_TARGET;
+
+    return ACTION_OK;
+}
+
+
+bool has_response(
+    const GameState *game,
+    int player)
+{
+    if (game == NULL || !valid_player(player) || game->stack_count == 0)
+        return false;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (can_cast(game, player, i) == ACTION_OK)
+            return true;
+    }
+
+    return false;
+}
+
+
+ActionResult cast_response(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    ActionResult result;
+
+    if (game == NULL || game->stack_count == 0)
+        return ACTION_INVALID;
+
+    result = can_cast(game, player, hand_index);
+
+    if (result != ACTION_OK)
+    {
+        emit_failure(game, player, result);
+        return result;
+    }
+
+    push_cast(game, player, hand_index);
+
+    return ACTION_OK;
+}
+
+
+/*
+    Response window: the player who didn't cast the top
+    card may respond, then the other, until someone passes
+    or the stack is full.
+*/
+static void run_responses(
+    GameState *game)
+{
+    while (game->stack_count > 0 && game->stack_count < MAX_STACK_DEPTH)
+    {
+        int responder = 1 - game->stack[game->stack_count - 1].caster;
+        Controller *controller = game->controllers[responder];
+        bool responded = false;
+
+        if (controller == NULL || controller->choose_response == NULL ||
+            !has_response(game, responder))
+        {
+            return;
+        }
+
+        for (int attempt = 0; attempt < MAX_RESPONSE_RETRIES; attempt++)
+        {
+            int choice = controller->choose_response(controller, game, responder);
+
+            if (choice < 0)
+                break;
+
+            if (cast_response(game, responder, choice) == ACTION_OK)
+            {
+                responded = true;
+                break;
+            }
+
+            if (!controller->interactive)
+                break;
+        }
+
+        if (!responded)
+            return;
+    }
+}
+
+
+void resolve_stack(
+    GameState *game)
+{
+    if (game == NULL)
+        return;
+
+    while (game->stack_count > 0)
+    {
+        GameEvent event;
+        int index = --game->stack_count;
+        StackEntry entry = game->stack[index];
+
+        if (entry.countered)
+        {
+            add_to_graveyard(
+                &game->board, entry.card, entry.caster,
+                GRAVE_COUNTERED, NULL);
+        }
+        else
+        {
+            resolve_card(game, &entry);
+        }
+
+        event = make_event(EV_CARD_RESOLVED);
+        event.player = entry.caster;
+        event.card = entry.card;
+        event.amount = index;
+
+        emit_event(game, &event);
+
+        check_deaths(game);
+        resolve_pending_effects(game);
     }
 }
 
@@ -1303,8 +1505,9 @@ ActionResult cast_card(
     int hand_index)
 {
     ActionResult result;
-    GameEvent event;
-    Card *card;
+
+    if (game != NULL && game->stack_count > 0)
+        return cast_response(game, player, hand_index);
 
     result = can_cast(game, player, hand_index);
 
@@ -1314,36 +1517,9 @@ ActionResult cast_card(
         return result;
     }
 
-    card = game->players[player].hand[hand_index];
-
-    /*
-        Pay and take the card out of the hand.
-    */
-    change_mana(game, player, -effective_cost(game, player, card));
-
-    game->players[player].hand[hand_index] = NULL;
-
-    event = make_event(EV_CARD_CAST);
-    event.player = player;
-    event.hand_index = hand_index;
-    event.card = card;
-
-    emit_event(game, &event);
-
-    /*
-        Phase 7: the opponent gets to respond here before
-        the card resolves.
-    */
-    resolve_card(game, player, card);
-
-    event = make_event(EV_CARD_RESOLVED);
-    event.player = player;
-    event.card = card;
-
-    emit_event(game, &event);
-
-    check_deaths(game);
-    resolve_pending_effects(game);
+    push_cast(game, player, hand_index);
+    run_responses(game);
+    resolve_stack(game);
 
     return ACTION_OK;
 }

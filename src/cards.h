@@ -142,6 +142,13 @@ typedef enum
     EFFECT_ABILITY_BONUS = 15,    // Berserk: +X to creatures that have it; on-hit abilities: given at X if missing
     EFFECT_STATUS_IMMUNITY = 16,  // matching creatures are immune to status S
     EFFECT_STATUS_DEATH = 17,     // X+ counters of status S destroy a creature
+
+    /*
+        The casting stack (Phase 7).
+    */
+    EFFECT_COUNTER = 18,          // on cast: nullify the card this spell responds to
+    EFFECT_SPELL_LOCK = 19,       // passive: spells (of `side`'s players) can't be cast
+    EFFECT_SPELL_REFLECT = 20,    // passive: enemy spells targeting `side` (you / your creatures) hit their caster instead (damage only)
     EFFECT_ID_COUNT
 } EffectId;
 

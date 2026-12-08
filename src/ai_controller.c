@@ -412,6 +412,74 @@ static int ai_choose_card_to_cast(
 
 
 /*=========================================================
+    Responses (the casting stack)
+=========================================================*/
+
+/*
+    Compare resolving the stack as it is with resolving it
+    after each possible response, and respond if one is
+    clearly better. Only in the real game: inside a
+    simulation the AI never responds (keeps simulations
+    cheap; the AI doesn't predict responses to its casts).
+*/
+static int ai_choose_response(
+    Controller *self,
+    GameState *game,
+    int player)
+{
+    GameState *sim;
+    double base;
+    double best_gain = AI_MIN_GAIN;
+    int best = CHOICE_PASS;
+
+    (void)self;
+
+    if (sim_depth > 0)
+        return CHOICE_PASS;
+
+    if ((sim = begin_simulation(game)) == NULL)
+        return CHOICE_PASS;
+
+    resolve_stack(sim);
+    check_game_over(sim);
+    base = ai_evaluate(sim, player);
+    end_simulation();
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        double gain;
+
+        if (can_cast(game, player, i) != ACTION_OK)
+            continue;
+
+        if ((sim = begin_simulation(game)) == NULL)
+            break;
+
+        if (cast_response(sim, player, i) != ACTION_OK)
+        {
+            end_simulation();
+            continue;
+        }
+
+        resolve_stack(sim);
+        check_game_over(sim);
+
+        gain = ai_evaluate(sim, player) - base;
+
+        end_simulation();
+
+        if (gain > best_gain)
+        {
+            best_gain = gain;
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+
+/*=========================================================
     Attack Phase
 =========================================================*/
 
@@ -567,6 +635,7 @@ Controller ai_controller(void)
     controller.choose_card_to_cast = ai_choose_card_to_cast;
     controller.choose_attack = ai_choose_attack;
     controller.choose_target = ai_choose_target;
+    controller.choose_response = ai_choose_response;
     controller.data = NULL;
 
     return controller;

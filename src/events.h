@@ -34,8 +34,10 @@ typedef enum
     EV_DECK_SHUFFLED,       // player
 
     /*---- Casting ----*/
-    EV_CARD_CAST,           // player, hand_index, card (mana paid, left the hand)
-    EV_CARD_RESOLVED,       // player, card (finished resolving)
+    EV_CARD_CAST,           // player, hand_index, card, amount = stack index (0 = cast, 1+ = response)
+    EV_CARD_RESOLVED,       // player, card, amount = stack index (finished resolving, or countered)
+    EV_CARD_COUNTERED,      // player = its caster, card, amount = stack index, source_card = the Counter
+    EV_SPELL_REFLECTED,     // player = the spell's caster (who takes the damage), card = the spell, source_card = the reflecting card, amount = damage (0: nullified)
     EV_ACTION_FAILED,       // player, amount = ActionResult
 
     /*---- Board ----*/

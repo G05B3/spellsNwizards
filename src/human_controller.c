@@ -355,6 +355,80 @@ static int human_choose_target(
 }
 
 
+/*=========================================================
+    Responses
+=========================================================*/
+
+/*
+    Offer the spells that can be cast in response, plus the
+    cards on the stack (to inspect them; picking one does
+    nothing).
+*/
+static int human_choose_response(
+    Controller *self,
+    GameState *game,
+    int player)
+{
+    Player *p = &game->players[player];
+    SelectionOption options[MAX_HAND_SIZE + MAX_STACK_DEPTH];
+    const StackEntry *top = &game->stack[game->stack_count - 1];
+    int option_count = 0;
+    int spell_count = 0;
+    char text[MAX_PLAYER_NAME + 320];
+
+    (void)self;
+
+    flush_pending_input();
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (can_cast(game, player, i) != ACTION_OK)
+            continue;
+
+        options[option_count].position = hand_slots[i];
+        options[option_count].normal_color = normal_outline(p->hand[i]);
+        options[option_count].label = NULL;
+        options[option_count].card = p->hand[i];
+        options[option_count].instance = NULL;
+        options[option_count].index = i;
+        option_count++;
+        spell_count++;
+    }
+
+    if (spell_count == 0)
+        return CHOICE_PASS;
+
+    for (int i = game->stack_count - 1; i >= 0; i--)
+    {
+        options[option_count].position = stack_slots[STACK_SLOTS - 1 - i];
+        options[option_count].normal_color = MAGENTA;
+        options[option_count].label = NULL;
+        options[option_count].card = game->stack[i].card;
+        options[option_count].instance = NULL;
+        options[option_count].index = CHOICE_CANCEL;
+        option_count++;
+    }
+
+    snprintf(text, sizeof(text),
+             "%s casts %s. Respond with a spell? (I: inspect, P/Esc: pass)",
+             game->players[top->caster].name, top->card->name);
+
+    for (;;)
+    {
+        int selected;
+
+        prompt(game, player, text);
+        selected = select_target(options, option_count);
+
+        if (selected < 0)
+            return CHOICE_PASS;
+
+        if (options[selected].index >= 0)
+            return options[selected].index;
+    }
+}
+
+
 Controller human_controller(void)
 {
     Controller controller;
@@ -364,6 +438,7 @@ Controller human_controller(void)
     controller.choose_card_to_cast = human_choose_card_to_cast;
     controller.choose_attack = human_choose_attack;
     controller.choose_target = human_choose_target;
+    controller.choose_response = human_choose_response;
     controller.data = NULL;
 
     return controller;

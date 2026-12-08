@@ -108,6 +108,27 @@ static void draw_hand_slot(
 }
 
 
+/*
+    Stack entry `index` (0 = bottom) is drawn in the lowest
+    stack slot, responses above it. Empty entries are
+    cleared.
+*/
+static void draw_stack_slot(
+    GameState *game,
+    int index)
+{
+    int slot = STACK_SLOTS - 1 - index;
+
+    if (index < 0 || index >= STACK_SLOTS)
+        return;
+
+    if (index < game->stack_count)
+        draw_card(stack_slots[slot].x, stack_slots[slot].y, game->stack[index].card);
+    else
+        delete_card(stack_slots[slot].x, stack_slots[slot].y);
+}
+
+
 static void draw_info(
     GameState *game)
 {
@@ -168,21 +189,33 @@ static void on_event(
 
     case EV_CARD_CAST:
         draw_hand_slot(game, event->player, event->hand_index);
+        draw_stack_slot(game, event->amount);
 
-        draw_card(
-            stack_slots[STACK_SLOTS - 1].x,
-            stack_slots[STACK_SLOTS - 1].y,
-            event->card);
+        if (event->amount > 0)
+            log_line("%s responds with %s",
+                     player_name(game, event->player), name, 0);
+        else
+            log_line("%s casts %s",
+                     player_name(game, event->player), name, 0);
 
-        log_line("%s casts %s",
-                 player_name(game, event->player), name, 0);
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;
 
     case EV_CARD_RESOLVED:
-        delete_card(
-            stack_slots[STACK_SLOTS - 1].x,
-            stack_slots[STACK_SLOTS - 1].y);
+        draw_stack_slot(game, event->amount);
+        break;
+
+    case EV_CARD_COUNTERED:
+        log_line("%s counters %s", source, name, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_SPELL_REFLECTED:
+        if (event->amount > 0)
+            log_line("%s reflects %s back at its caster", source, name, 0);
+        else
+            log_line("%s nullifies %s", source, name, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
         break;
 
     case EV_ACTION_FAILED:
@@ -508,6 +541,9 @@ void render_full(
 
     for (int i = 0; i < HAND_SLOTS; i++)
         draw_hand_slot(game, renderer_state.viewer, i);
+
+    for (int i = 0; i < game->stack_count; i++)
+        draw_stack_slot(game, i);
 
     draw_info(game);
 

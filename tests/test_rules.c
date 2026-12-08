@@ -1467,6 +1467,240 @@ static void cast(
     CHECK(cast_card(&game, player, index) == ACTION_OK);
 }
 
+
+/*=========================================================
+    Phase 7: the casting stack
+=========================================================*/
+
+/*
+    Scripted responses: each player responds with the named
+    card from their hand (NULL: pass). Targets as use_picker.
+*/
+static const char *respond_with[PLAYER_COUNT];
+static int responses_asked[PLAYER_COUNT];
+
+static int scripted_response(
+    Controller *self,
+    GameState *g,
+    int player)
+{
+    (void)self;
+
+    responses_asked[player]++;
+
+    if (respond_with[player] == NULL)
+        return CHOICE_PASS;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (g->players[player].hand[i] != NULL &&
+            !strcmp(g->players[player].hand[i]->name, respond_with[player]))
+        {
+            respond_with[player] = NULL;   /* once */
+            return i;
+        }
+    }
+
+    return CHOICE_PASS;
+}
+
+static void use_responders(
+    const char *p0,
+    const char *p1,
+    int side,
+    int slot)
+{
+    use_picker(side, slot);
+    picker.choose_response = scripted_response;
+    respond_with[0] = p0;
+    respond_with[1] = p1;
+    responses_asked[0] = responses_asked[1] = 0;
+}
+
+static const GraveyardEntry *grave_top(void)
+{
+    if (game.board.graveyard.count == 0)
+        return NULL;
+
+    return &game.board.graveyard.entries[game.board.graveyard.count - 1];
+}
+
+static void test_stack_counter(void)
+{
+    reset("Warrior");
+    put(1, 1, "Warrior");                    /* 2/3: a bolt kills it */
+    give(1, "Counter");
+    use_responders(NULL, "Counter", 1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 3);   /* countered */
+    CHECK(game.players[0].mana == 49);
+    CHECK(game.players[1].mana == 48);
+    CHECK(count_events(EV_CARD_COUNTERED) == 1);
+    CHECK(game.stack_count == 0);
+
+    /* The bolt resolved last: countered, on top of the graveyard. */
+    CHECK(grave_top() != NULL && grave_top()->reason == GRAVE_COUNTERED &&
+          !strcmp(grave_top()->card->name, "Lightning Bolt"));
+
+    /* The caster was asked after the Counter, and passed. */
+    CHECK(responses_asked[1] == 1);
+}
+
+static void test_stack_counter_the_counter(void)
+{
+    reset("Warrior");
+    put(1, 1, "Warrior");
+    give(1, "Counter");
+    give(0, "Counter");
+    use_responders("Counter", "Counter", 1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(!at(1, 1)->active);                /* the bolt resolved */
+    CHECK(count_events(EV_CARD_COUNTERED) == 1);
+    CHECK(responses_asked[0] == 1);
+    CHECK(responses_asked[1] == 1);          /* depth 3: no more responses */
+    CHECK(game.stack_count == 0);
+}
+
+static void test_stack_rules(void)
+{
+    int counter;
+
+    reset("Warrior");
+    counter = give(0, "Counter");
+    CHECK(can_cast(&game, 0, counter) == ACTION_NO_TARGET);   /* nothing to counter */
+
+    /* Something on the stack: spells only, up to depth 3. */
+    game.stack[0].card = card("Warrior");
+    game.stack[0].caster = 1;
+    game.stack_count = 1;
+
+    CHECK(can_cast(&game, 0, counter) == ACTION_OK);
+    CHECK(can_cast(&game, 0, give(0, "Goblin")) == ACTION_ONLY_SPELLS);
+    CHECK(has_response(&game, 0));
+
+    game.stack_count = MAX_STACK_DEPTH;
+    CHECK(can_cast(&game, 0, counter) == ACTION_STACK_FULL);
+    CHECK(!has_response(&game, 0));
+    game.stack_count = 0;
+}
+
+static void test_stack_target_fizzles(void)
+{
+    reset("Warrior");
+    put(1, 1, "Warrior");                    /* 2/3 */
+    put(1, 2, "Big Goblin");
+    give(1, "Lightning Bolt");
+
+    /*
+        P1 embers the Warrior; P2 responds by bolting their
+        own Warrior (silly, but it leaves the target gone).
+        Embers' target was picked when cast: it fizzles
+        instead of moving to the Big Goblin.
+    */
+    use_responders(NULL, "Lightning Bolt", 1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Embers")) == ACTION_OK);
+    CHECK(!at(1, 1)->active);
+    CHECK(at(1, 2)->current_status[STATUS_BURN] == 0);
+    CHECK(count_events(EV_EFFECT_FIZZLED) == 1);
+}
+
+static void test_stack_lifo(void)
+{
+    reset("Warrior");
+    put(1, 1, "Warrior");                    /* 2/3 */
+    give(1, "Vampiric Rite");
+
+    /*
+        P2 responds to the bolt with Vampiric Rite on the
+        Warrior: the response resolves first (LIFO), then
+        the bolt kills it anyway.
+    */
+    use_responders(NULL, "Vampiric Rite", 1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+
+    /* Rite resolved (ability gained) before the bolt killed it. */
+    CHECK(count_events(EV_ABILITY_GAINED) == 1);
+    CHECK(!at(1, 1)->active);
+}
+
+static void test_void_staff(void)
+{
+    reset("Warrior");
+    put(1, 0, "Void Staff");
+
+    CHECK(can_cast(&game, 0, give(0, "Lightning Bolt")) == ACTION_SPELLS_LOCKED);
+    CHECK(can_cast(&game, 1, give(1, "Nature's Blessing")) == ACTION_SPELLS_LOCKED);
+    CHECK(can_cast(&game, 0, give(0, "Goblin")) == ACTION_OK);
+}
+
+static void test_reflecting_shield(void)
+{
+    int hp0;
+
+    reset("Warrior");
+    put(1, 0, "Reflecting Shield");
+    put(1, 1, "Warrior");                    /* 2/3 */
+    put(0, 1, "Warrior");
+    use_picker(1, 1);
+
+    /* Damage spell at a protected creature: hits the caster. */
+    hp0 = game.players[0].hp;
+    CHECK(cast_card(&game, 0, give(0, "Lightning Bolt")) == ACTION_OK);
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 3);
+    CHECK(game.players[0].hp == hp0 - 4);
+    CHECK(count_events(EV_SPELL_REFLECTED) == 1);
+
+    /* Status spell: nullified. */
+    CHECK(cast_card(&game, 0, give(0, "Embers")) == ACTION_OK);
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == 0);
+
+    /* Spell at the protected player: nullified. */
+    give(1, "Goblin");
+    CHECK(cast_card(&game, 0, give(0, "Amnesia")) == ACTION_OK);
+    CHECK(hand_count(1) == 1);
+
+    /* The shield's owner's own spells work normally. */
+    use_picker(0, 1);
+    CHECK(cast_card(&game, 1, give(1, "Lightning Bolt")) == ACTION_OK);
+    CHECK(!at(0, 1)->active);
+}
+
+static void test_ai_counters_a_threat(void)
+{
+    static Controller ai;
+    static Controller script;
+
+    reset("Warrior");
+    put(1, 1, "Big Goblin");                 /* 4/7 */
+    put(1, 2, "Spear Goblin");               /* 2/1 */
+    game.players[1].mana = 2;
+    give(1, "Counter");
+
+    ai = ai_controller();
+    script = ai_controller();
+    script.choose_target = pick_target;
+    script.choose_response = NULL;
+    pick_side = 1;
+    pick_slot = 1;
+    game.controllers[0] = &script;
+    game.controllers[1] = &ai;
+
+    /*
+        Mind Mist would discard the AI's whole hand: worth a
+        Counter.
+    */
+    give(1, "Goblin");
+    give(1, "Goblin");
+    give(1, "Goblin");
+    CHECK(cast_card(&game, 0, give(0, "Mind Mist")) == ACTION_OK);
+    CHECK(count_events(EV_CARD_COUNTERED) == 1);
+    CHECK(hand_count(1) == 3);               /* kept the goblins */
+}
+
 static void test_env_cursed_grove(void)
 {
     reset_game("Warrior");
@@ -1790,6 +2024,14 @@ int main(void)
     run("ai: attacks the player on an empty board", test_ai_attacks_face);
     run("ai: heals a damaged ally", test_ai_heals);
     run("ai: casting", test_ai_casting);
+    run("stack: counter", test_stack_counter);
+    run("stack: counter the counter", test_stack_counter_the_counter);
+    run("stack: response rules", test_stack_rules);
+    run("stack: target fizzles", test_stack_target_fizzles);
+    run("stack: last in, first out", test_stack_lifo);
+    run("stack: void staff", test_void_staff);
+    run("stack: reflecting shield", test_reflecting_shield);
+    run("ai: counters a threat", test_ai_counters_a_threat);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

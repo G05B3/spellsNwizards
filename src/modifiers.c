@@ -598,3 +598,75 @@ int status_death_threshold(
 
     return query.total;
 }
+
+
+/*=========================================================
+    Spells (the casting stack)
+=========================================================*/
+
+typedef struct
+{
+    int player;
+    const void *found;
+} SpellQuery;
+
+static bool find_spell_rule(
+    const Effect *effect,
+    int owner,
+    void *context)
+{
+    SpellQuery *query = context;
+
+    if (side_matches(effect, owner, query->player))
+    {
+        query->found = effect;
+        return false;
+    }
+
+    return true;
+}
+
+
+bool spells_locked(
+    const GameState *game,
+    int player)
+{
+    SpellQuery query = { player, NULL };
+
+    for_each_passive(game, EFFECT_SPELL_LOCK, find_spell_rule, &query);
+
+    return query.found != NULL;
+}
+
+
+const Card *spell_reflector(
+    const GameState *game,
+    int player)
+{
+    PassiveSource sources[PLAYER_COUNT + 1];
+    int count;
+
+    if (game == NULL)
+        return NULL;
+
+    count = passive_sources(game, sources);
+
+    for (int i = 0; i < count; i++)
+    {
+        const Card *card = sources[i].card;
+
+        for (int e = 0; e < card->effect_count; e++)
+        {
+            const Effect *effect = &card->effects[e];
+
+            if (effect->trigger == TRIGGER_PASSIVE &&
+                effect->id == EFFECT_SPELL_REFLECT &&
+                side_matches(effect, sources[i].owner, player))
+            {
+                return card;
+            }
+        }
+    }
+
+    return NULL;
+}

@@ -16,8 +16,7 @@
 
     Later: a remote (network) controller.
 
-    New kinds of decisions get a new function pointer here
-    (Phase 6: choose_activation, Phase 7: choose_response).
+    New kinds of decisions get a new function pointer here.
 =========================================================*/
 
 #define CHOICE_CANCEL   (-1)
@@ -70,6 +69,17 @@ typedef struct Controller
         const Target *options,
         int count,
         const PendingEffect *effect);
+
+    /*
+        A card was cast (the top of game->stack): respond
+        with a spell? Returns a hand index or CHOICE_PASS.
+        Only asked when the player has a spell they can cast
+        in response. NULL = always pass.
+    */
+    int (*choose_response)(
+        struct Controller *self,
+        GameState *game,
+        int player);
 
     /*
         Controller-specific data.

@@ -67,6 +67,21 @@ int effective_attacks(
     const CardInstance *instance);
 
 /*
+    Void Staff: can `player` not cast spells?
+*/
+bool spells_locked(
+    const GameState *game,
+    int player);
+
+/*
+    Reflecting Shield: the card that reflects enemy spells
+    aimed at `player` or their creatures (NULL if none).
+*/
+const Card *spell_reflector(
+    const GameState *game,
+    int player);
+
+/*
     True if `status` can't affect this creature: it is
     nullified on the board (Scorched Lands: Freeze) or the
     creature is immune (printed or passive immunity).

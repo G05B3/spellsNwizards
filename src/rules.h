@@ -37,6 +37,9 @@ typedef enum
     ACTION_NO_TARGET,           // Spell needs a target and has none
     ACTION_NO_ACTIVATION,       // No artifact with an activated ability
     ACTION_ALREADY_ACTIVATED,   // Once per turn
+    ACTION_ONLY_SPELLS,         // Only spells can be cast in response
+    ACTION_SPELLS_LOCKED,       // Void Staff: spells can't be cast
+    ACTION_STACK_FULL,          // The stack is at its maximum depth
     ACTION_RESULT_COUNT
 } ActionResult;
 
@@ -53,27 +56,7 @@ const char *action_result_text(
 
 #define MAX_TARGETS 16
 
-typedef enum
-{
-    TARGET_NONE = 0,
-    TARGET_CREATURE,
-    TARGET_ARTIFACT,
-    TARGET_PLAYER
-} TargetKind;
-
-/*
-    Something that can be chosen as a target.
-    For TARGET_PLAYER, side is the player index and slot is
-    NO_SLOT.
-*/
-typedef struct
-{
-    TargetKind kind;
-
-    int side;
-    int slot;
-
-} Target;
+/* TargetKind / Target: see board_state.h */
 
 /*
     Target filter flags (combine with |).
@@ -342,16 +325,50 @@ ActionResult can_cast(
     int hand_index);
 
 /*
-    Pay for and resolve a card from hand:
+    Cast a card from hand (main phase), with the casting
+    stack:
+        1. pay, put it on the stack, pick its spell targets;
+        2. response window: the opponent may cast a spell in
+           response (Controller.choose_response), then the
+           caster may respond to that (MAX_STACK_DEPTH 3);
+        3. resolve the stack, last in first out. Each card's
+           triggered effects resolve before the next card.
+    Resolving:
         creature    -> first free creature slot
         artifact    -> the player's artifact slot
         environment -> replaces the current environment
-        spell       -> on_cast effects queued, graveyard
+        spell       -> on_cast effects (with the targets
+                       picked when cast, re-checked), graveyard
+        countered   -> graveyard (GRAVE_COUNTERED)
+    While the stack isn't empty, this is cast_response().
 */
 ActionResult cast_card(
     GameState *game,
     int player,
     int hand_index);
+
+/*
+    Can `player` cast any spell in response right now?
+*/
+bool has_response(
+    const GameState *game,
+    int player);
+
+/*
+    Put a spell on top of a non-empty stack, without
+    resolving anything (cast_card's response window and the
+    AI's simulations use it).
+*/
+ActionResult cast_response(
+    GameState *game,
+    int player,
+    int hand_index);
+
+/*
+    Resolve the whole stack, last in first out.
+*/
+void resolve_stack(
+    GameState *game);
 
 
 /*=========================================================

@@ -121,6 +121,15 @@ bool spell_has_targets(
     const Card *card);
 
 /*
+    A card was just put on the stack at `stack_index`: pick
+    the targets of its on_cast effects now (Counter: the
+    card below it). They are re-checked when it resolves.
+*/
+void choose_cast_targets(
+    GameState *game,
+    int stack_index);
+
+/*
     Rules text, e.g. "On cast: 4 Magic damage to target
     creature".
 */

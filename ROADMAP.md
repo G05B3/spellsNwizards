@@ -39,7 +39,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 
 Done: `events.c/h`, `rules.c/h`, `controller.h` + `human_controller.c` / `ai_controller.c`, `renderer.c/h`, `tests/test_rules.c` (`make test`). The Makefile now builds each program from `ENTRY_SRC` + a shared `LIB_SRC`. See CLAUDE.md "Architecture".
 
-- [x] **Controller interface**: `choose_card_to_cast`, `choose_attack`, `choose_target`. `choose_activation` (Phase 6) and `choose_response` (Phase 7) are added when needed.
+- [x] **Controller interface**: `choose_card_to_cast`, `choose_attack`, `choose_target`. `choose_response` added in Phase 7 (artifact activation is a `CHOICE_ACTIVATE` answer of `choose_card_to_cast`).
 - [x] Rule functions take explicit choices, validate legality, and only change `GameState`.
 - [x] **Event bus** (`EV_CARD_DRAWN`, `EV_CARD_CAST`, `EV_CARD_ENTERED`, `EV_CARD_LEFT_BOARD`, `EV_DAMAGED`, `EV_ATTACK_DECLARED`, …), consumed by the renderer. Turn/phase/status events come with Phases 2 and 4.
 - [x] **Stat pipeline**: `deal_damage` (immunities, records cause + source), `heal_creature` (capped), `gain_hp` (raises max HP), `modify_atk` (≥ 0), `damage_player`, `heal_player`, `change_mana` (≥ 0).
@@ -81,7 +81,7 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] Deck choice: you pick your deck, then the AI's (Esc = random).
 - [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Since Phase 5 it also shows each effect's rules text.
 - [ ] Inspect *any* card at any time (e.g. a free-look cursor over the whole board, including the opponent's cards outside of targeting).
-- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; respond on the stack (Phase 7).
+- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; predict the opponent's responses to its own casts.
 
 ## Card coverage (as of Phase 5)
 
@@ -89,7 +89,7 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 
 - **Fully working (32)**: every creature and spell. Phase 5 added Army / Call Kin (Commander, King, Goblin Chieftain), the on-enter / on-death effects (King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon) and all 7 spells.
 - **Phase 6**: all 3 environments work; 6 new environments and 3 artifacts were added (placeholder art). The database now has **44 cards**.
-- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 8 by race theme.
+- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 9 by race theme.
 
 ## Phase 4 — Status system ✅
 
@@ -115,7 +115,7 @@ Done in `status.c/h` (+ hooks in `rules.c`, `turn.c`, renderer, AI). Rules are i
 - [x] Counters on the card face ("Po2", "Fr1"... between the cost and ATK boxes) and in inspection; log messages.
 - [x] AI values statuses (`status_value`); attacks into Parry / Invincible are simulated with the real rules, so it avoids them.
 - [x] 14 status tests.
-- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...): the effect system exists now; they need new effect IDs (remove / transfer counters), added with the cards in Phase 8.
+- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...): the effect system exists now; they need new effect IDs (remove / transfer counters), added with the cards in Phase 9.
 
 ## Phase 5 — Effects & triggers ✅
 
@@ -140,7 +140,7 @@ Done in `effects.c/h` (definitions in `cards.h`). Rules summary in CLAUDE.md "Ga
 - [x] AI: picks targets by nested simulation, casts spells, values cards in hand.
 - [x] Effect rules text in inspection, the event log and the target prompt.
 - [x] 11 effect tests; AI-vs-AI games report effects resolved.
-- [ ] More triggers, added with the cards that need them (Phase 8): `after_draw_step`, `on_kill`, `on_ally_enters` (race filter), `on_any_death`, `on_self_gain_hp`, `on_ally_gain_atk`, `on_ally_status`. They can hook into `emit_event` and push onto the same queue.
+- [ ] More triggers, added with the cards that need them (Phase 9): `after_draw_step`, `on_kill`, `on_ally_enters` (race filter), `on_any_death`, `on_self_gain_hp`, `on_ally_gain_atk`, `on_ally_status`. They can hook into `emit_event` and push onto the same queue.
 - [ ] More effect IDs, from the card list (confirm each with the author): add / remove / transfer counters, heal, return to hand, transform, copy / respawn, annihilate, mana gain / loss, search the deck, generate a card, sacrifice, counter a spell, conditional variants.
 
 ## Phase 6 — Environments & artifacts ✅
@@ -173,22 +173,52 @@ Existing IDs extended: 7 summon with target `subject` (in the dead creature's sl
 - [ ] **Art**: the 9 new cards use the "Unknown Art" placeholder (`image_id` -1). They need pictures (a `case` in `draw_image`).
 - [ ] Deferred (need rules or other mechanics):
   - Deep Sea Kingdom (needs sea creatures; "whenever a creature is cast" multi-attack rewrite);
-  - Void Staff (blocks all spells; needs the stack, Phase 7);
-  - Reflecting Shield (reflecting spells: after the stack, Phase 7);
   - Mana Furnace (needs the Magic Spirit card);
   - Disenchant / Blacksmith (artifact removal / +2 Usage effects).
 
-## Phase 7 — Casting stack & responses
+## Phase 7 — Casting stack & responses ✅
 
-Rules: during the **main phases**, when **any** card is cast (creature, spell, artifact, environment), the opponent may respond with **any spell**, and the caster may respond to that response. **Max depth 3**: cast → response → counter-response. Resolve last-in, first-out. Triggered effects resolve immediately and don't use the stack (assumed, see open questions).
+Rules: during the **main phases**, when **any** card is cast (creature, spell, artifact, environment), the opponent may respond with **any spell**, and the caster may respond to that response. **Max depth 3**: cast → response → counter-response. Resolve last-in, first-out. Triggered effects resolve immediately and don't use the stack (assumed, see question 10).
 
-- [ ] `Stack` in `GameState` (card, caster, targets) drawn in `stack_slots`.
-- [ ] Priority/response loop with the controller's `choose_response`. Skip prompting when the responder has no affordable spell.
-- [ ] Re-validate targets on resolution (fizzle).
-- [ ] **Counter** (nullify the card below it), Void Staff (blocks spells), Reflecting Shield (redirects spell damage and nullifies statuses).
-- [ ] AI v2: respond with removal/cleansing when a simple rule matches (e.g. Antidote against poison-scaling cards).
+- [x] `StackEntry stack[3]` in `GameState` (card, caster, uid, countered, targets per effect), drawn in `stack_slots` (bottom slot = the cast card, responses above).
+- [x] `cast_card` = pay → push → response window → `resolve_stack`. `Controller.choose_response`; the player is only asked when they have a spell they can cast (`has_response`). `cast_response` / `resolve_stack` are public for the AI's simulations.
+- [x] **Spell targets are picked when cast** (`choose_cast_targets`) and re-checked on resolution: a target that left the board (or no longer matches) makes the effect fizzle; it doesn't move to another creature.
+- [x] **Counter** (new card, ID 18): nullifies the card it responds to; the countered card goes to the graveyard (`GRAVE_COUNTERED`). It can only be cast as a response. A Counter can be countered.
+- [x] **Void Staff** (new card, ID 19, Usage 3 turns): no one can cast spells (both players, as you leaned).
+- [x] **Reflecting Shield** (new card, ID 20, Usage 3 turns): enemy spells aimed at you or your creatures hit their caster instead: damage effects deal their damage to the caster, every other effect (statuses, discard...) does nothing. Spells that hit "all" creatures aren't aimed, so they aren't reflected.
+- [x] AI: responds by simulating each possible response against letting the stack resolve (only in the real game: inside simulations nobody responds, so the AI doesn't predict responses to its own casts).
+- [x] Test decks: Counter in Frost Legion, Dragon's Hoard and Crypt of Bones; Reflecting Shield in Frost Legion; Void Staff in Dragon's Hoard.
+- [ ] Respond to activated artifact abilities / attacks? Currently only casting a card opens a response window.
+- [ ] Art for Counter, Void Staff, Reflecting Shield (placeholder for now).
 
-## Phase 8 — Content, decks & shell
+## Phase 8 — Graphical client (window)
+
+Goal: the game in a resizable window instead of the terminal, so it fits any screen and cards can use picture art. Done **before** Phase 9 so the ~90 new cards get picture art once instead of ASCII art that gets thrown away.
+
+Only the presentation side changes: `rules.c`, `effects.c`, `status.c`, `modifiers.c`, `turn.c`, the AI, the JSON data and the tests stay as they are. The terminal client stays as a debug client.
+
+- [ ] Library: **raylib** (C, small, Linux + Windows; window, images, TTF text, mouse, sound). A new entry program (e.g. `gui.c`), linked like the others.
+- [ ] `gui_renderer.c`: an event listener like `renderer.c` that redraws the GameState and animates events (damage numbers, cards moving to the graveyard, status counters).
+- [ ] `gui_controller.c`: a human controller driven by the mouse (click a card, click a target; hover or right-click to inspect). Same `Controller` interface.
+- [ ] Board: **the same layout as the terminal board**, drawn in code (box lines, slot outlines, stack slots, environment slot, info boxes, event log), in the environment's colour and scaled to the window. No background image needed. Option: render it with a box-drawing pixel font to keep the ASCII look.
+- [ ] Cards: frame, name, cost, ATK/HP and status counters drawn in code; only the picture is an image. Missing picture → placeholder (race/type symbol on the palette colour).
+- [ ] `image_id` → `art/<image_id>.png`, with the terminal art kept as the fallback for the terminal client.
+- [ ] Title screen / menu (play vs AI, deck select, card browser).
+
+Art requirements (all optional at first: the game runs with zero images):
+
+| Asset | Needed? | Format |
+|---|---|---|
+| Card picture, one per `image_id` | for nice cards | PNG, one fixed size and aspect ratio for all (e.g. pixel art 64×48 scaled ×N, or painted 320×240). Transparent background optional. |
+| Card frame per type | no (drawn in code) | optional 9-slice PNG per type, tinted by the palette |
+| Icons: 9 statuses, 3 attack types, HP, mana, abilities | no (text labels like `Po2` work) | 16×16 or 24×24 PNG |
+| Board background | no (layout drawn in code) | optional, one per environment, ~1920×1080, shown dimmed behind the grid |
+| Font | yes, one | TTF; a pixel / monospace font with box-drawing glyphs keeps the ASCII charm (check its licence) |
+| Sounds / music | no | WAV/OGG (the old game had a few WAVs) |
+
+Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / Piskel with a Lospec palette), commissions for key cards. AI-generated images only after checking the licence.
+
+## Phase 9 — Content, decks & shell
 
 - [ ] Port the ideas-file cards by race theme. Each theme is playable once its phase lands:
   - Humans / Goblins (P2–P5);
@@ -200,9 +230,9 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
   - Sea Creatures (return-to-hand, ATK triggers: P5–P7);
   - Mythical (Minotaur, Ancient Hydra).
 - [ ] Pre-built decks: Sea Kingdom (listed in the ideas file) plus one per theme; fix `test.json`.
-- [ ] Unique art for cards sharing `image_id`s (all dragons use 3, goblins 4, …).
+- [ ] Unique picture art (PNG, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
-- [ ] Title screen / menu (play vs AI, card browser, deck select); card inspect screen with full rules text.
+- [ ] Card browser with full rules text (in the graphical client).
 - [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio.
 - [ ] Balance pass.
 
@@ -237,6 +267,9 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 18. *(answered: Skeleton ATK 2, Mind Mist costs 6; card_info.json updated)*
 19. *(answered: Blood Moon costs 1 HP for now; may change later)*
 20. *(answered: Ballista targets enemy creatures, or the enemy player if they have none)*
-21. *(answered, leaning: Void Staff blocks **all** spells, both players'; confirm when it's implemented in Phase 7)*
+21. *(answered: Void Staff blocks **all** spells, both players'; implemented in Phase 7)*
 22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `dragons_hoard`, `crypt_of_bones`, `frost_legion`.)*
 23. **Stalemates**: two decks that keep creatures alive forever (Graveyard respawning Skeletons, Skeleton Mages healing their player) can play forever once both decks are empty, since you only lose when decked out *with an empty board*. Add a rule (e.g. lose 1 HP per turn when you can't draw, or a round limit)?
+24. **New effect IDs 18–20** (Phase 7): 18 Counter (nullify the card it responds to), 19 spell lock (Void Staff), 20 spell reflect (Reflecting Shield). OK?
+25. **Reflecting Shield details**: only *enemy* spells are reflected (your own Nature's Blessing on your creature works normally), reflected damage goes to the **caster player**, and "all creatures" spells aren't reflected. Right?
+26. **Spell targets when cast**: you now pick a spell's target when you cast it (before the opponent responds), and if the target is gone when it resolves, the spell does nothing. OK?

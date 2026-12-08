@@ -1,6 +1,7 @@
 #include "effects.h"
 #include "status.h"
 #include "controller.h"
+#include "modifiers.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -722,6 +723,24 @@ void apply_effect(
         summon_effect(game, effect_player(pending, effect), effect, pending);
         return;
 
+    case EFFECT_COUNTER:
+        if (chosen != NULL && chosen->kind == TARGET_STACK &&
+            chosen->slot >= 0 && chosen->slot < game->stack_count &&
+            !game->stack[chosen->slot].countered)
+        {
+            GameEvent event = make_event(EV_CARD_COUNTERED);
+
+            game->stack[chosen->slot].countered = true;
+
+            event.player = game->stack[chosen->slot].caster;
+            event.card = game->stack[chosen->slot].card;
+            event.source_card = pending->card;
+            event.amount = chosen->slot;
+
+            emit_event(game, &event);
+        }
+        return;
+
     default:
         break;
     }
@@ -882,6 +901,114 @@ static bool choose_effect_target(
 }
 
 
+/*
+    Is a target picked when the card was cast still legal
+    (same creature, still matching; stack entry still
+    there)?
+*/
+static bool preset_still_valid(
+    GameState *game,
+    const PendingEffect *pending)
+{
+    const Target *preset = &pending->preset;
+
+    switch (preset->kind)
+    {
+    case TARGET_PLAYER:
+        return preset->side >= 0 && preset->side < PLAYER_COUNT;
+
+    case TARGET_STACK:
+        return preset->slot >= 0 && preset->slot < game->stack_count &&
+               game->stack[preset->slot].uid == pending->preset_uid;
+
+    case TARGET_CREATURE:
+    {
+        Target targets[MAX_TARGETS];
+        int count = find_effect_targets(game, pending, targets, MAX_TARGETS);
+        CardInstance *instance = instance_at(game, target_slot(preset));
+
+        if (instance == NULL || !instance->active ||
+            instance->uid != pending->preset_uid)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            if (target_equals(&targets[i], preset))
+                return true;
+        }
+
+        return false;
+    }
+
+    default:
+        return false;
+    }
+}
+
+
+/*
+    Reflecting Shield: an enemy spell aimed at a protected
+    player or their creature hits its caster instead (damage
+    effects) or does nothing (everything else). Returns true
+    if the effect was reflected.
+*/
+static bool reflect_spell(
+    GameState *game,
+    const PendingEffect *pending,
+    const Effect *effect,
+    const Target *chosen)
+{
+    GameEvent event;
+    const Card *reflector;
+    int aimed_at = -1;
+
+    if (pending->card == NULL || pending->card->card_type != CARD_SPELL ||
+        effect->trigger != TRIGGER_ON_CAST)
+    {
+        return false;
+    }
+
+    if (chosen != NULL &&
+        (chosen->kind == TARGET_CREATURE || chosen->kind == TARGET_PLAYER))
+    {
+        aimed_at = chosen->side;
+    }
+    else if (effect->target == EFFECT_TARGET_PLAYER)
+    {
+        aimed_at = effect_player(pending, effect);
+    }
+
+    if (aimed_at < 0 || aimed_at == pending->controller)
+        return false;
+
+    reflector = spell_reflector(game, aimed_at);
+
+    if (reflector == NULL)
+        return false;
+
+    event = make_event(EV_SPELL_REFLECTED);
+    event.player = pending->controller;
+    event.card = pending->card;
+    event.source_card = reflector;
+    event.amount = effect->id == EFFECT_DAMAGE ? effect->amount : 0;
+
+    emit_event(game, &event);
+
+    if (effect->id == EFFECT_DAMAGE)
+    {
+        DamageInfo info = make_damage(
+            game, effect->damage_type, DAMAGE_EFFECT, no_slot());
+
+        info.source_card = reflector;
+        damage_player(game, pending->controller, effect->amount, &info);
+    }
+
+    return true;
+}
+
+
 static void resolve_one(
     GameState *game,
     const PendingEffect *pending)
@@ -903,6 +1030,25 @@ static void resolve_one(
         return;
     }
 
+    /*
+        Target picked when cast (spells on the stack).
+    */
+    if (pending->has_preset)
+    {
+        if (!preset_still_valid(game, pending))
+        {
+            emit_effect_event(game, EV_EFFECT_FIZZLED, pending);
+            return;
+        }
+
+        if (reflect_spell(game, pending, effect, &pending->preset))
+            return;
+
+        emit_effect_event(game, EV_EFFECT_TRIGGERED, pending);
+        apply_effect(game, pending, &pending->preset);
+        return;
+    }
+
     if (effect_needs_choice(effect) && is_creature_effect(effect->id))
     {
         if (!choose_effect_target(game, pending, &chosen))
@@ -911,10 +1057,26 @@ static void resolve_one(
             return;
         }
 
+        if (reflect_spell(game, pending, effect, &chosen))
+            return;
+
         emit_effect_event(game, EV_EFFECT_TRIGGERED, pending);
         apply_effect(game, pending, &chosen);
         return;
     }
+
+    /*
+        A Counter without a target (cast outside a response)
+        does nothing.
+    */
+    if (effect->id == EFFECT_COUNTER)
+    {
+        emit_effect_event(game, EV_EFFECT_FIZZLED, pending);
+        return;
+    }
+
+    if (reflect_spell(game, pending, effect, NULL))
+        return;
 
     emit_effect_event(game, EV_EFFECT_TRIGGERED, pending);
     apply_effect(game, pending, NULL);
@@ -970,6 +1132,17 @@ bool spell_has_targets(
         PendingEffect pending;
         const Effect *effect = &card->effects[i];
 
+        /*
+            Counter: only as a response to a card.
+        */
+        if (effect->trigger == TRIGGER_ON_CAST && effect->id == EFFECT_COUNTER)
+        {
+            if (game->stack_count == 0)
+                return false;
+
+            continue;
+        }
+
         if (effect->trigger != TRIGGER_ON_CAST ||
             !effect_needs_choice(effect) ||
             !is_creature_effect(effect->id) ||
@@ -989,6 +1162,79 @@ bool spell_has_targets(
     }
 
     return true;
+}
+
+
+void choose_cast_targets(
+    GameState *game,
+    int stack_index)
+{
+    StackEntry *entry;
+    const Card *card;
+
+    if (game == NULL || stack_index < 0 || stack_index >= game->stack_count)
+        return;
+
+    entry = &game->stack[stack_index];
+    card = entry->card;
+
+    if (card == NULL || card->card_type != CARD_SPELL)
+        return;
+
+    for (int i = 0; i < card->effect_count && i < MAX_CARD_EFFECTS; i++)
+    {
+        const Effect *effect = &card->effects[i];
+        PendingEffect pending;
+        Target chosen;
+
+        if (effect->trigger != TRIGGER_ON_CAST)
+            continue;
+
+        /*
+            Counter targets the card it responds to.
+        */
+        if (effect->id == EFFECT_COUNTER)
+        {
+            if (stack_index > 0)
+            {
+                entry->targets[i].kind = TARGET_STACK;
+                entry->targets[i].side = game->stack[stack_index - 1].caster;
+                entry->targets[i].slot = stack_index - 1;
+                entry->target_uids[i] = game->stack[stack_index - 1].uid;
+                entry->has_target[i] = true;
+            }
+            continue;
+        }
+
+        if (!effect_needs_choice(effect) || !is_creature_effect(effect->id))
+            continue;
+
+        memset(&pending, 0, sizeof(PendingEffect));
+        pending.card = card;
+        pending.effect_index = i;
+        pending.controller = entry->caster;
+        pending.source = no_slot();
+
+        if (!choose_effect_target(game, &pending, &chosen))
+            continue;
+
+        /*
+            The controller may have changed the stack (it
+            shouldn't); re-read the entry.
+        */
+        entry = &game->stack[stack_index];
+
+        entry->targets[i] = chosen;
+        entry->has_target[i] = true;
+        entry->target_uids[i] = -1;
+
+        if (chosen.kind == TARGET_CREATURE)
+        {
+            CardInstance *instance = instance_at(game, target_slot(&chosen));
+
+            entry->target_uids[i] = instance != NULL ? instance->uid : -1;
+        }
+    }
 }
 
 
@@ -1295,6 +1541,23 @@ void describe_effect(
     case EFFECT_STATUS_DEATH:
         snprintf(what, sizeof(what), "creatures with %d+ %s counters die",
                  effect->amount, status_name(effect->status));
+        break;
+
+    case EFFECT_COUNTER:
+        snprintf(what, sizeof(what), "nullify the card this responds to");
+        break;
+
+    case EFFECT_SPELL_LOCK:
+        snprintf(what, sizeof(what), "%s",
+                 effect->side == SIDE_ENEMY ? "your opponent can't cast spells" :
+                 effect->side == SIDE_ALLY ? "you can't cast spells" :
+                 "spells can't be cast");
+        break;
+
+    case EFFECT_SPELL_REFLECT:
+        snprintf(what, sizeof(what),
+                 "enemy spells targeting you or your creatures hit their caster instead "
+                 "(damage only, other effects are nullified)");
         break;
 
     default:
