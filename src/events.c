@@ -1,5 +1,6 @@
 #include "events.h"
 #include "game_state.h"
+#include "effects.h"
 
 #include <string.h>
 
@@ -78,6 +79,11 @@ void emit_event(
 {
     if (game == NULL || event == NULL)
         return;
+
+    if (event->type == EV_PLAYER_DAMAGED || event->type == EV_CARD_LEFT_BOARD)
+        game->last_progress_round = game->round;
+
+    queue_event_watchers(game, event);
 
     for (int i = 0; i < game->listener_count; i++)
     {

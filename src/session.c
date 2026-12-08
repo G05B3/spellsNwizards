@@ -15,6 +15,7 @@
 #include "platform.h"
 #include "session.h"
 #include "menu.h"
+#include "deck_editor.h"
 
 /*
     The game: deck selection, then human vs AI until
@@ -84,6 +85,8 @@ static bool play_one_game(
 
     renderer_attach(&game, PLAYER_ONE);
 
+    play_music(MUSIC_BATTLE);
+
     hide_cursor();
     render_full(&game);
 
@@ -111,6 +114,7 @@ int run_game_session(void)
 
     static const char *const items[] = {
         "Play vs AI",
+        "Deck builder",
         "Card browser",
         "Rules",
         "Quit"
@@ -184,13 +188,15 @@ int run_game_session(void)
     {
         int choice = title_menu(
             "a card game of spells, wizards and worse",
-            items, 4);
+            items, 5);
 
         if (choice == 0)
             play_one_game(&cards, &decks);
         else if (choice == 1)
-            card_browser(&cards);
+            deck_builder_menu(&cards, &decks);
         else if (choice == 2)
+            card_browser(&cards);
+        else if (choice == 3)
             show_rules();
         else
             break;

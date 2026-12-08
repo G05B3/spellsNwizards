@@ -124,6 +124,16 @@ static int terminal_read_key(void)
 }
 
 
+bool play_music(
+    const char *track)
+{
+    if (active_platform != NULL && active_platform->play_music != NULL)
+        return active_platform->play_music(track);
+
+    return false;
+}
+
+
 int read_key(void)
 {
     if (active_platform != NULL)

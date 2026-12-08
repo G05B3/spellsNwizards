@@ -44,4 +44,10 @@ bool gui_open(void);
 
 void gui_close(void);
 
+/*
+    --mute: no music.
+*/
+void gui_set_muted(
+    bool muted);
+
 #endif

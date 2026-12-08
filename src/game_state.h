@@ -52,7 +52,7 @@ struct Controller;
 /*
     A triggered effect waiting to resolve.
 */
-#define MAX_PENDING_EFFECTS 32
+#define MAX_PENDING_EFFECTS 64
 
 typedef struct PendingEffect
 {
@@ -91,6 +91,12 @@ typedef struct PendingEffect
     Target preset;
     int preset_uid;
     bool has_preset;
+
+    /*
+        Whenever-triggers: how much was gained (ATK, HP,
+        status counters).
+    */
+    int trigger_amount;
 } PendingEffect;
 
 
@@ -155,6 +161,7 @@ typedef struct GameState
     GamePhase phase;
 
     int round;                        // 1-based; 0 = not started
+    int last_progress_round;          // last round a player took damage or a creature left the board (AI stall breaker)
     int turns_taken[PLAYER_COUNT];    // Completed + current turns
 
     /*
@@ -171,6 +178,21 @@ typedef struct GameState
     */
     PendingEffect pending[MAX_PENDING_EFFECTS];
     int pending_count;
+
+    /*
+        Effect resolution bookkeeping (effects.c): the
+        trigger of the effect being resolved (a
+        whenever-effect can't set off another one of the
+        same trigger), and the last target picked, for
+        same_target / linked effects of the same card.
+    */
+    EffectTrigger resolving_trigger;
+    int resolve_serial;
+    Target last_target;
+    int last_target_uid;
+    const Card *last_target_card;
+    int last_target_index;
+    int last_target_serial;
 
     /*
         Cards cast and waiting to resolve; stack[0] is the

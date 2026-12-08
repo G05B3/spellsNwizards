@@ -428,6 +428,24 @@ static void parse_ability(
         return;
     }
 
+    /*
+        Any other on-hit status: {"type": "Inflict",
+        "status": "regeneration", "value": 2} (Elf Druid,
+        Flinch, ...).
+    */
+    if (!strcasecmp(type->valuestring, "Inflict"))
+    {
+        cJSON *status = cJSON_GetObjectItem(ability, "status");
+        StatusEffect parsed;
+
+        if (cJSON_IsNumber(value) && cJSON_IsString(status) &&
+            parse_status_type(status->valuestring, &parsed))
+        {
+            card->inflicts[parsed] = value->valueint;
+        }
+        return;
+    }
+
     /*-----------------------------------------------------
         String abilities
     -----------------------------------------------------*/
@@ -675,6 +693,16 @@ bool find_race(
 }
 
 
+static const char *json_string(
+    cJSON *json,
+    const char *field)
+{
+    cJSON *item = cJSON_GetObjectItem(json, field);
+
+    return cJSON_IsString(item) ? item->valuestring : NULL;
+}
+
+
 static void init_effect(
     Effect *effect)
 {
@@ -689,6 +717,67 @@ static void init_effect(
     effect->exclude_race = ANY_RACE;
     effect->atk_filter = ATTACK_NONE;
     effect->convert_to = STATUS_COUNT;
+    effect->vs_race = ANY_RACE;
+    effect->card_type = CARD_NONE;
+    effect->min_status = STATUS_COUNT;
+    effect->spawn_status = STATUS_COUNT;
+    effect->per.race = ANY_RACE;
+    effect->per.status = STATUS_COUNT;
+    effect->condition.race = ANY_RACE;
+    effect->condition.status = STATUS_COUNT;
+    effect->condition.min = -1000000;
+    effect->condition.max = 1000000;
+}
+
+
+/*
+    "per" / "if": {"count": "creatures", "side": "ally",
+    "race": "dragon", "other": true, "status": "burn",
+    "spend": true, "min": 4, "max": 3}
+*/
+static void parse_measure(
+    cJSON *json,
+    Measure *measure)
+{
+    static const char *const KINDS[MEASURE_COUNT] = {
+        "", "creatures", "counters", "enemy_cards", "own_atk",
+        "mana", "trigger_amount", "own_counters", "killed_by"
+    };
+    const char *text;
+    cJSON *item;
+
+    if (!cJSON_IsObject(json))
+        return;
+
+    if ((text = json_string(json, "count")) != NULL)
+    {
+        for (int k = 1; k < MEASURE_COUNT; k++)
+        {
+            if (!strcasecmp(text, KINDS[k]))
+                measure->kind = k;
+        }
+    }
+
+    if ((text = json_string(json, "side")) != NULL)
+    {
+        if (!strcasecmp(text, "ally"))        measure->side = SIDE_ALLY;
+        else if (!strcasecmp(text, "enemy"))  measure->side = SIDE_ENEMY;
+    }
+
+    if ((text = json_string(json, "race")) != NULL)
+        find_race(text, &measure->race);
+
+    if ((text = json_string(json, "status")) != NULL)
+        parse_status_type(text, &measure->status);
+
+    measure->other = cJSON_IsTrue(cJSON_GetObjectItem(json, "other"));
+    measure->spend = cJSON_IsTrue(cJSON_GetObjectItem(json, "spend"));
+
+    if (cJSON_IsNumber(item = cJSON_GetObjectItem(json, "min")))
+        measure->min = item->valueint;
+
+    if (cJSON_IsNumber(item = cJSON_GetObjectItem(json, "max")))
+        measure->max = item->valueint;
 }
 
 
@@ -759,16 +848,6 @@ static void parse_keyword_effects(
         if (effect->race != ANY_RACE)
             effect->max_cost = card->cost - 1;
     }
-}
-
-
-static const char *json_string(
-    cJSON *json,
-    const char *field)
-{
-    cJSON *item = cJSON_GetObjectItem(json, field);
-
-    return cJSON_IsString(item) ? item->valuestring : NULL;
 }
 
 
@@ -843,6 +922,7 @@ static void parse_effects(
             else if (!strcasecmp(text, "random")) effect->target = EFFECT_TARGET_RANDOM;
             else if (!strcasecmp(text, "player")) effect->target = EFFECT_TARGET_PLAYER;
             else if (!strcasecmp(text, "subject")) effect->target = EFFECT_TARGET_SUBJECT;
+            else if (!strcasecmp(text, "killer")) effect->target = EFFECT_TARGET_KILLER;
         }
 
         if ((text = json_string(item, "side")) != NULL)
@@ -888,6 +968,50 @@ static void parse_effects(
         parse_int_field(item, "hp", &effect->hp);
         parse_int_field(item, "max_cost", &effect->max_cost);
         parse_int_field(item, "value", &effect->ability_value);
+
+        /*
+            Phase 9 parameters.
+        */
+        parse_measure(cJSON_GetObjectItem(item, "per"), &effect->per);
+        parse_measure(cJSON_GetObjectItem(item, "if"), &effect->condition);
+
+        effect->same_target = cJSON_IsTrue(cJSON_GetObjectItem(item, "same_target"));
+        effect->linked = cJSON_IsTrue(cJSON_GetObjectItem(item, "linked"));
+        effect->watch_self = cJSON_IsTrue(cJSON_GetObjectItem(item, "watch_self"));
+        effect->drain = cJSON_IsTrue(cJSON_GetObjectItem(item, "drain"));
+        effect->keep_permanent = cJSON_IsTrue(cJSON_GetObjectItem(item, "keep_permanent"));
+        effect->refund = cJSON_IsTrue(cJSON_GetObjectItem(item, "refund"));
+        effect->annihilate = cJSON_IsTrue(cJSON_GetObjectItem(item, "annihilate"));
+        effect->artifacts = cJSON_IsTrue(cJSON_GetObjectItem(item, "artifacts"));
+        effect->unique = cJSON_IsTrue(cJSON_GetObjectItem(item, "unique"));
+
+        if ((text = json_string(item, "vs_race")) != NULL)
+            find_race(text, &effect->vs_race);
+
+        parse_int_field(item, "vs_amount", &effect->vs_amount);
+
+        if ((text = json_string(item, "card_type")) != NULL)
+        {
+            CardType type;
+
+            if (parse_card_type(text, &type))
+                effect->card_type = type;
+        }
+
+        if ((text = json_string(item, "min_status")) != NULL)
+            parse_status_type(text, &effect->min_status);
+
+        parse_int_field(item, "status_min", &effect->status_min);
+
+        if ((text = json_string(item, "spawn_status")) != NULL)
+            parse_status_type(text, &effect->spawn_status);
+
+        parse_int_field(item, "status_amount", &effect->status_amount);
+
+        if ((text = json_string(item, "spawn_ability")) != NULL)
+            snprintf(effect->spawn_ability, sizeof(effect->spawn_ability), "%s", text);
+
+        parse_int_field(item, "spawn_ability_value", &effect->spawn_ability_value);
     }
 }
 
@@ -1692,6 +1816,11 @@ const char *effect_trigger_name(
     case TRIGGER_ANY_DEATH:  return "any_death";
     case TRIGGER_ACTIVATED:  return "activated";
     case TRIGGER_PASSIVE:    return "passive";
+    case TRIGGER_CREATURE_ENTERS: return "creature_enters";
+    case TRIGGER_ON_KILL:         return "on_kill";
+    case TRIGGER_ATK_GAINED:      return "atk_gained";
+    case TRIGGER_HP_GAINED:       return "hp_gained";
+    case TRIGGER_STATUS_GAINED:   return "status_gained";
     default:                 return "";
     }
 }

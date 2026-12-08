@@ -48,7 +48,7 @@ static Card *find_card(
 }
 
 
-static int get_copy_limit(
+int deck_copy_limit(
     const Card *card)
 {
     switch (card->card_type)
@@ -200,7 +200,7 @@ int validate_deck(
 
                 if (card->id == i)
                 {
-                    int limit = get_copy_limit(card);
+                    int limit = deck_copy_limit(card);
 
                     if (counts[i] > limit)
                         return 0;
@@ -239,6 +239,7 @@ int load_deck(
         return 0;
 
     memset(deck, 0, sizeof(Deck));
+    snprintf(deck->file, sizeof(deck->file), "%s", filename);
 
     text = read_file(filename);
 
@@ -411,7 +412,7 @@ int load_deck(
         }
 
         limit =
-            get_copy_limit(card);
+            deck_copy_limit(card);
 
         if (limit <= 0)
         {
@@ -895,6 +896,55 @@ int deck_selector_titled(
 /*=========================================================
     Free
 =========================================================*/
+
+int save_deck(
+    const Deck *deck,
+    int card_count,
+    const char *filename)
+{
+    cJSON *root;
+    cJSON *list;
+    char *text;
+    FILE *file;
+    int ok;
+
+    if (deck == NULL || filename == NULL)
+        return 0;
+
+    root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "name", deck->name);
+    cJSON_AddStringToObject(root, "front_card",
+                            deck->front_card != NULL ? deck->front_card->name : "");
+
+    list = cJSON_AddArrayToObject(root, "cards");
+
+    for (int i = 0; i < card_count && i < DECK_SIZE; i++)
+    {
+        if (deck->cards[i] != NULL)
+            cJSON_AddItemToArray(list, cJSON_CreateString(deck->cards[i]->name));
+    }
+
+    text = cJSON_Print(root);
+    cJSON_Delete(root);
+
+    if (text == NULL)
+        return 0;
+
+    file = fopen(filename, "w");
+
+    if (file == NULL)
+    {
+        free(text);
+        return 0;
+    }
+
+    ok = fputs(text, file) >= 0 && fputc('\n', file) != EOF;
+    ok = fclose(file) == 0 && ok;
+    free(text);
+
+    return ok;
+}
+
 
 void free_decks(
     DeckDatabase *db)

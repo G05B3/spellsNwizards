@@ -77,6 +77,81 @@ static void draw_slot(
 }
 
 
+/*
+    The attacker's outline in ATTACK_HIGHLIGHT_COLOR and the
+    target's (a creature's outline, or the player's line in
+    the info box) in TARGET_HIGHLIGHT_COLOR; on = false puts
+    them back.
+*/
+static void draw_info(GameState *game);
+
+#define ATTACK_HIGHLIGHT_COLOR ORANGE
+#define TARGET_HIGHLIGHT_COLOR RED
+
+static void highlight_attack(
+    GameState *game,
+    const GameEvent *event,
+    bool on)
+{
+    int side = event->source.side;
+    int slot = event->source.slot;
+
+    if (side >= 0 && side < PLAYER_COUNT && slot >= 0 && slot < BOARD_SLOTS &&
+        game->board.cards[side][slot].active)
+    {
+        if (on)
+            draw_outline(board_slots[side][slot].x, board_slots[side][slot].y,
+                         ATTACK_HIGHLIGHT_COLOR);
+        else
+            draw_slot(game, side, slot);
+    }
+
+    if (event->card == NULL)
+    {
+        int player = event->player;
+
+        if (player < 0 || player >= PLAYER_COUNT)
+            return;
+
+        if (on)
+        {
+            char line[PLAYER_INFO_WIDTH + 1];
+
+            format_player_info(line, sizeof(line), game->players[player].name,
+                               game->players[player].hp, game->players[player].mana);
+            draw_text(player_info_slots[player].x, player_info_slots[player].y,
+                      TARGET_HIGHLIGHT_COLOR, "%s", line);
+            reset_color();
+        }
+        else
+        {
+            draw_info(game);
+        }
+    }
+    else
+    {
+        int target_side = event->target.side;
+        int target_slot = event->target.slot;
+
+        if (target_side < 0 || target_side >= PLAYER_COUNT ||
+            target_slot < 0 || target_slot >= BOARD_SLOTS ||
+            !game->board.cards[target_side][target_slot].active)
+        {
+            return;
+        }
+
+        if (on)
+            draw_outline(board_slots[target_side][target_slot].x,
+                         board_slots[target_side][target_slot].y,
+                         TARGET_HIGHLIGHT_COLOR);
+        else
+            draw_slot(game, target_side, target_slot);
+    }
+
+    fflush(stdout);
+}
+
+
 static void draw_hand_slot(
     GameState *game,
     int player,
@@ -241,6 +316,14 @@ static void on_event(
             The board outline takes the environment's colour.
         */
         render_full(game);
+
+        /*
+            The environment's theme (assets/audio/<card
+            name>), or the battle theme if it has none.
+        */
+        if (event->card == NULL || !play_music(event->card->name))
+            play_music(MUSIC_BATTLE);
+
         log_line("The environment is now %s", name, NULL, 0);
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;
@@ -293,7 +376,14 @@ static void on_event(
             log_line("%s attacks %s", source, name, 0);
         }
 
-        pause_ms(RENDER_EVENT_DELAY_MS);
+        /*
+            Highlight the attacker and its target (outline /
+            player line) while the attack is announced, for
+            both players.
+        */
+        highlight_attack(game, event, true);
+        pause_ms(RENDER_ATTACK_DELAY_MS);
+        highlight_attack(game, event, false);
         break;
 
     case EV_DAMAGED:
@@ -470,8 +560,16 @@ static void on_event(
         break;
 
     case EV_GAME_OVER:
+        if (event->player == renderer_state.viewer)
+            play_music(MUSIC_VICTORY);
+        else
+            play_music(NULL);
+
         if (event->player < 0)
             write_event("GAME OVER - It's a draw! (press any key)");
+        else if (event->amount == 1)
+            log_line("GAME OVER - %s ascends to godhood with 100+ HP and wins! (press any key)",
+                     player_name(game, event->player), NULL, 0);
         else
             log_line("GAME OVER - %s wins! (press any key)",
                      player_name(game, event->player), NULL, 0);

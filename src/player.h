@@ -12,6 +12,12 @@
 #define MAX_HAND_SIZE  HAND_SLOTS
 
 #define PLAYER_STARTING_HP    20
+
+/*
+    A player with this much HP at the end of their own turn
+    ascends to godhood and wins (ends stalemates).
+*/
+#define GOD_HP                100
 #define PLAYER_STARTING_MANA   1
 #define OPENING_HAND_SIZE      5
 

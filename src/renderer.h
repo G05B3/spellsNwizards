@@ -19,6 +19,7 @@
     deaths, casts), in milliseconds.
 */
 #define RENDER_EVENT_DELAY_MS 700
+#define RENDER_ATTACK_DELAY_MS 1100   // attacker / target highlighted
 
 void renderer_attach(
     GameState *game,

@@ -1,4 +1,5 @@
 #include "turn.h"
+#include "player.h"
 #include "status.h"
 #include "effects.h"
 #include "modifiers.h"
@@ -108,12 +109,6 @@ void begin_turn(
     }
 
     /*
-        Turn-start effects (Call Kin, environments...).
-    */
-    queue_turn_start_effects(game, player);
-    resolve_pending_effects(game);
-
-    /*
         The player's creatures can attack again: Multiple
         Attacks X = X attacks per round, on their own turn.
 
@@ -159,6 +154,14 @@ void begin_turn(
 
     draw_cards(game, player, 1);
 
+    /*
+        "Each turn" effects (Call Kin, environments,
+        Pyromancer, Leviathan Egg...) come after the draw
+        step.
+    */
+    queue_turn_start_effects(game, player);
+    resolve_pending_effects(game);
+
     check_game_over(game);
 }
 
@@ -180,6 +183,23 @@ void end_turn(
     check_deaths(game);
     resolve_pending_effects(game);
     check_game_over(game);
+
+    /*
+        GOD_HP or more at the end of your own turn: you win.
+    */
+    if (!game->game_over && game->players[game->current_player].hp >= GOD_HP)
+    {
+        GameEvent event;
+
+        game->game_over = true;
+        game->winner = game->current_player;
+
+        event = make_event(EV_GAME_OVER);
+        event.player = game->winner;
+        event.amount = 1;               /* godhood */
+
+        emit_event(game, &event);
+    }
 
     game->current_player = 1 - game->current_player;
     game->phase = PHASE_NONE;

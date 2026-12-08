@@ -75,6 +75,7 @@ Modules:
 - **`events.c/h`**, **`rules.c/h`**, **`controller.h`** + **`human_controller.c`** / **`ai_controller.c`**, **`renderer.c/h`** – see above.
 - **`selection.c/h`** – generic WASD/arrow-key/mouse cursor over `SelectionOption`s (keys from `platform.h`); returns index, `SELECT_CANCEL` (Esc), or `SELECT_PASS` (P). Only `human_controller.c` should use it during a game.
 - **`platform.h`** (implemented in `access.c`), **`session.c/h`** (title menu loop → deck selection → game → back to the title; shared by both programs), **`src/gui/`** (window) – see "Terminal or window" below.
+- **`deck_editor.c/h`** – the in-game deck builder (title menu → "Deck builder"): pick a deck or a new one, set copies per card (limits from `deck_copy_limit`), front card, name; saves with `save_deck` to the deck's own file or `decks/<slug>.json`, only at exactly 40 cards, then reloads the deck database.
 - **`menu.c/h`** – full-screen UI outside a game: `title_menu`, `show_rules` (paged text from `assets/rules.txt`, which is meant to be edited by hand: keep it in sync when rules change) and `card_browser` (reuses `inspect_card` by moving `inspection_slot`). Keyboard + mouse.
 
 **AI (`ai_controller.c`)**: environment / artifact casts are judged by playing the simulation forward to the start of the AI's next turn (`score_next_turn`), since they work over time. For each legal move it plays the move on a copy of the GameState (`listener_count = 0`, so nothing is drawn), scores the copy with `ai_evaluate()`, and takes the best move above `AI_MIN_GAIN`. When a new mechanic lands, make `creature_value` / `side_value` score its results (status counters, artifacts...). Otherwise the AI will ignore it. Never call UI code from the AI. Simulations nest (a simulated cast asks the AI for an effect target, which it picks by simulating each target): always pair `begin_simulation()` with `end_simulation()`. Inside a simulation both players are AI-controlled, so the human is never prompted.
@@ -85,9 +86,11 @@ Modules:
 
 **Casting stack** (`rules.c`: `cast_card` → `push_cast` → `run_responses` → `resolve_stack`; `GameState.stack`, `MAX_STACK_DEPTH` 3): every cast goes through it, including in tests and AI simulations. Spell targets are chosen at cast time (`choose_cast_targets` in `effects.c`, stored per effect in the `StackEntry`, copied into `PendingEffect.preset` on resolution and re-checked by uid). Controllers without `choose_response` (NULL) never respond; the AI only responds outside simulations.
 
+Music (window only): `play_music(track)` in `platform.h` (NULL hook in the terminal) loads `assets/audio/<track>.ogg` or `.oga`, or the track's slug, so an environment's theme is found by its card name (`dragons_den.oga`); without one the battle theme plays. Title.ogg (title), Battle1.ogg (game), CheckCards.ogg (card browser, rules, deck builder), victory.oga (the human wins). raylib decodes **Ogg Vorbis only, not Opus**. `--mute` disables music.
+
 Card art: ASCII in the terminal; in the window, PNGs from `art/` replace it card by card. Prefer adding PNGs over new ASCII art.
 
-Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it.
+Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/*.json` (`{"name", "front_card", "cards": [card names]}`). Decks reference cards **by name**, so renaming a card breaks decks that use it. Copy limits are on: 3 per creature / spell, 1 per artifact / environment (`deck.h`); a deck breaking them is ignored at load.
 
 ## Design decisions (settled with the author)
 
@@ -104,6 +107,7 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 
 - **Drawing**: with a full hand you don't draw; with an empty deck you can't draw.
 - **Losing**: at HP ≤ 0. You also lose at any moment you are decked out with no cards in hand and none on your side of the board.
+- **Godhood**: a player with **100+ HP at the end of their own turn wins** (`GOD_HP`, checked in `end_turn`; ends heal stalemates).
 
 **Combat**: the attacker picks a target, deals its ATK, and the defender counter-attacks with its ATK. Creatures with Guardian must be targeted before other creatures of that player. A player can be attacked directly only when they control no creatures (no counter-attack).
 
@@ -132,9 +136,10 @@ Data files: `src/card_info.json` (card database, `{"cards": [...]}`) and `decks/
 - On-hit statuses (`Card.inflicts[]`) are inflicted by attacks *and* counter-attacks whose hit isn't prevented (immunity, invincibility, parry), even with 0 ATK. Healers inflict on the creature they heal. Freeze is applied before Burn.
 
 **Effects** (Phase 5; `effects.h`):
-- Triggers: **on cast** (a spell resolves), **on enter** (a creature enters, cast *or* summoned), **on death** (destroyed; annihilation doesn't trigger it), **each turn** (start of the controller's turn).
+- Triggers: **on cast** (a spell resolves), **on enter** (a creature enters, cast *or* summoned), **on death** (destroyed; annihilation doesn't trigger it), **each turn** (controller's turn, **after the draw step**), **on kill**, **any death**, and the "whenever" triggers `creature_enters`, `atk_gained`, `hp_gained`, `status_gained` (queued by `queue_event_watchers`, called from `emit_event` before the listeners, so they also run in AI simulations). A whenever-effect never sets off another of the same trigger (`GameState.resolving_trigger`), so two Remoras can't loop.
+- Parameters any effect may use: `per` (scale by a board count: creatures, status counters, enemy cards, own ATK, mana with `spend`, the amount gained), `if` (count within `min`..`max`), `same_target` / `linked` (reuse the previous effect's target: Fireball, Curse Transfer; `GameState.last_target*`), `drain`, `vs_race`/`vs_amount`, `max_cost`/`min_status` filters. Effect ID table: ROADMAP.md Phases 5, 6, 7 and 9.
 - Triggered effects wait until the current action is finished, then resolve in order. An effect on "itself" does nothing if the card has left the board. An effect with no legal target does nothing; a spell whose effect needs a target can't be cast without one.
-- Targets are picked when the effect resolves (Phase 7 may move spell targets to cast time). A paid-for target choice can't be cancelled.
+- Spell on_cast targets are picked at cast time; triggered effects pick theirs when they resolve. A paid-for target choice can't be cancelled.
 - Discard effects discard **random** cards. Effect HP boosts are **gain HP** (max HP rises).
 - Kills by a creature's effect count as its kills (Berserk, Mana Harvest).
 - **Army**: on enter, fill your side with one specific creature (Commander → Soldiers). Exception: King's Army summons random Humans costing less than the King. A race given instead of a name always means "random of that race, costing less than the caller".

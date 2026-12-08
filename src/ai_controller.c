@@ -47,6 +47,13 @@
 */
 #define AI_AGGRESSION           1.2
 
+/*
+    Stall breaker: after this many rounds in which no player
+    took damage and no creature left the board, the AI takes
+    its best attack even if it is a losing trade.
+*/
+#define AI_STALL_ROUNDS         6
+
 #define AI_HAND_WEIGHT          0.8
 #define AI_ARTIFACT_WEIGHT      1.0
 
@@ -491,7 +498,8 @@ static int ai_choose_attack(
     Target *target)
 {
     double base = ai_evaluate(game, player);
-    double best_gain = AI_MIN_GAIN;
+    bool stalled = game->round - game->last_progress_round >= AI_STALL_ROUNDS;
+    double best_gain = stalled ? -1e9 : AI_MIN_GAIN;
     int found = 0;
 
     (void)self;

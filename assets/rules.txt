@@ -6,6 +6,8 @@ You start with 20 HP, 1 mana and 5 cards in hand. Bring your opponent to 0 HP to
 
 You also lose if, at any moment, your deck is empty, your hand is empty and you have no cards on your side of the board.
 
+If you have 100 HP or more at the end of one of your turns, you ascend to godhood and win.
+
 # Your turn
 
 Player one goes first. Each turn has these steps:
@@ -20,6 +22,8 @@ A round is one turn of each player. At the start of your turn, your creatures ca
 There is no mana cap, and mana can't go below 0. There is no HP cap for players either.
 
 Creatures can attack on the turn they are cast.
+
+"Each turn" card effects happen right after your draw step.
 
 # Card types
 
@@ -93,3 +97,5 @@ Statuses are counters on a creature. Inflicting a status it already has adds cou
 - Inspection mode: press I, move to any card on the board, press Enter to see its details, and I or Esc to go back. In the window, right click any card to inspect it.
 
 The card browser in the title menu shows every card with its full rules text.
+
+Deck builder (title menu): pick a deck or a new one, then W / S to move through the cards, D or + to add a copy, A or - to remove one, T to filter, F to make the card the deck's front card, N to rename, Enter to save (a deck needs exactly 40 cards) and Esc to go back. With the mouse: click [-] and [+], scroll with the wheel.

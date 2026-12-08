@@ -391,21 +391,56 @@ static bool find_attack_limit(
 }
 
 
+/*
+    Deep Sea Kingdom: matching creatures get +X Multiple
+    Attacks.
+*/
+static bool find_attack_bonus(
+    const Effect *effect,
+    int owner,
+    void *context)
+{
+    AbilityQuery *query = context;
+
+    if (!strcasecmp(effect->ability, "Multiple Attacks") &&
+        creature_matches(effect, owner, query->instance))
+    {
+        query->total += effect->ability_value;
+    }
+
+    return true;
+}
+
+
 int effective_attacks(
     const GameState *game,
     const CardInstance *instance)
 {
     AbilityQuery query = { instance, "", STATUS_COUNT, 0, false };
+    AbilityQuery bonus = { instance, "", STATUS_COUNT, 0, false };
+    int attacks;
 
     if (instance == NULL)
         return 0;
 
+    attacks = instance->multiple_attacks;
+
+    /*
+        Creatures that never attack (Multiple Attacks 0)
+        don't get extra attacks.
+    */
+    if (attacks > 0)
+    {
+        for_each_passive(game, EFFECT_ABILITY_BONUS, find_attack_bonus, &bonus);
+        attacks += bonus.total;
+    }
+
     for_each_passive(game, EFFECT_ATTACK_LIMIT, find_attack_limit, &query);
 
-    if (query.found && query.total < instance->multiple_attacks)
+    if (query.found && query.total < attacks)
         return query.total;
 
-    return instance->multiple_attacks;
+    return attacks;
 }
 
 

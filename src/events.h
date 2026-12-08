@@ -80,7 +80,7 @@ typedef enum
     /*---- Turns ----*/
     EV_TURN_START,          // player, amount = round
     EV_PHASE_START,         // player, amount = GamePhase
-    EV_GAME_OVER,           // player = winner (-1 = draw)
+    EV_GAME_OVER,           // player = winner (-1 = draw), amount = 1: won by reaching GOD_HP
 
     EV_TYPE_COUNT
 } EventType;

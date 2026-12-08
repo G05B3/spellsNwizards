@@ -228,6 +228,8 @@ int title_menu(
         {
             int logo_y;
 
+            play_music(MUSIC_TITLE);
+
             get_terminal_size();
             clear_screen();
 
@@ -753,6 +755,8 @@ void show_rules(void)
     if (rows < 5)
         rows = 5;
 
+    play_music(MUSIC_BROWSER);
+
     if (!load_rules(width))
     {
         clear_screen();
@@ -894,6 +898,8 @@ void card_browser(
 
     if (db == NULL || db->card_count == 0)
         return;
+
+    play_music(MUSIC_BROWSER);
 
     while (1)
     {

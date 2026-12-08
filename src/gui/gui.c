@@ -850,7 +850,7 @@ static void poll_input(void)
         { KEY_UP, INPUT_UP }, { KEY_DOWN, INPUT_DOWN },
         { KEY_LEFT, INPUT_LEFT }, { KEY_RIGHT, INPUT_RIGHT },
         { KEY_ENTER, '\n' }, { KEY_KP_ENTER, '\n' },
-        { KEY_ESCAPE, 27 },
+        { KEY_ESCAPE, 27 }, { KEY_BACKSPACE, INPUT_BACKSPACE },
     };
     int x, y;
     int c;
@@ -881,6 +881,15 @@ static void poll_input(void)
 
         if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
             push_key(INPUT_MOUSE_RIGHT);
+
+        {
+            float wheel = GetMouseWheelMove();
+
+            if (wheel > 0.0f)
+                push_key(INPUT_SCROLL_UP);
+            else if (wheel < 0.0f)
+                push_key(INPUT_SCROLL_DOWN);
+        }
     }
 }
 
@@ -890,6 +899,163 @@ static void poll_input(void)
 =========================================================*/
 
 static bool window_open = false;
+
+/*=========================================================
+    Music
+=========================================================*/
+
+static bool audio_ready = false;
+static bool music_muted = false;
+static bool music_playing = false;
+static Music music;
+static char music_file[256] = "";
+static unsigned char *music_data = NULL;
+
+
+static void stop_music(void)
+{
+    if (!music_playing)
+        return;
+
+    StopMusicStream(music);
+    UnloadMusicStream(music);
+
+    if (music_data != NULL)
+    {
+        UnloadFileData(music_data);
+        music_data = NULL;
+    }
+
+    music_playing = false;
+    music_file[0] = '\0';
+}
+
+
+/*
+    Is this an Ogg Opus file? (raylib only decodes Vorbis.)
+*/
+static bool is_opus(
+    const char *path)
+{
+    char header[64] = { 0 };
+    FILE *file = fopen(path, "rb");
+    size_t n;
+
+    if (file == NULL)
+        return false;
+
+    n = fread(header, 1, sizeof(header), file);
+    fclose(file);
+
+    for (size_t i = 0; i + 8 <= n; i++)
+    {
+        if (!memcmp(header + i, "OpusHead", 8))
+            return true;
+    }
+
+    return false;
+}
+
+
+/*
+    The file for a track: <track>.ogg / .oga, then the
+    track's slug (as for card art).
+*/
+static bool find_music_file(
+    const char *track,
+    char *path,
+    size_t size)
+{
+    static const char *const extensions[] = { ".ogg", ".oga" };
+    char slug[128];
+
+    art_file_name(track, slug, sizeof(slug));
+
+    for (int name = 0; name < 2; name++)
+    {
+        for (int e = 0; e < 2; e++)
+        {
+            snprintf(path, size, "%s/%s%s", MUSIC_DIRECTORY,
+                     name == 0 ? track : slug, extensions[e]);
+
+            if (FileExists(path))
+                return true;
+        }
+    }
+
+    return false;
+}
+
+
+static bool gui_play_music(
+    const char *track)
+{
+    char path[512];
+    Music next;
+
+    if (!audio_ready || music_muted)
+        return false;
+
+    if (track == NULL)
+    {
+        stop_music();
+        return true;
+    }
+
+    if (music_playing && !strcmp(track, music_file))
+        return true;
+
+    if (!find_music_file(track, path, sizeof(path)))
+        return false;
+
+    if (is_opus(path))
+    {
+        fprintf(stderr, "music: %s is Ogg Opus; raylib only plays Ogg Vorbis (re-export it as Vorbis)\n", path);
+        return false;
+    }
+
+    /*
+        Loaded from memory as ".ogg" so .oga files work too
+        (raylib picks the decoder by extension).
+    */
+    {
+        int size = 0;
+        unsigned char *data = LoadFileData(path, &size);
+
+        if (data == NULL)
+            return false;
+
+        next = LoadMusicStreamFromMemory(".ogg", data, size);
+
+        if (!IsMusicValid(next))
+        {
+            UnloadFileData(data);
+            return false;
+        }
+
+        stop_music();
+        music = next;
+        music_data = data;
+    }
+
+    music.looping = true;
+    PlayMusicStream(music);
+    music_playing = true;
+    snprintf(music_file, sizeof(music_file), "%s", track);
+
+    return true;
+}
+
+
+void gui_set_muted(
+    bool muted)
+{
+    music_muted = muted;
+
+    if (muted)
+        stop_music();
+}
+
 
 /*
     Draw one frame and collect input. Called while the game
@@ -907,6 +1073,9 @@ static void pump(void)
 
     if (IsWindowResized())
         layout();
+
+    if (music_playing)
+        UpdateMusicStream(music);
 
     BeginDrawing();
     ClearBackground(BACKGROUND);
@@ -1044,6 +1213,10 @@ bool gui_open(void)
     platform.flush_input = gui_flush_input;
     platform.get_size = gui_get_size;
     platform.graphical = true;
+    platform.play_music = gui_play_music;
+
+    InitAudioDevice();
+    audio_ready = IsAudioDeviceReady();
 
     set_platform(&platform);
     atexit(restore_terminal);
@@ -1058,6 +1231,14 @@ void gui_close(void)
         return;
 
     set_platform(NULL);
+
+    stop_music();
+
+    if (audio_ready)
+    {
+        CloseAudioDevice();
+        audio_ready = false;
+    }
 
     if (terminal_stdout != NULL)
     {

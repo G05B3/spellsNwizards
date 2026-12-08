@@ -114,7 +114,7 @@ typedef enum
     the author.
 =========================================================*/
 
-#define MAX_CARD_EFFECTS 6
+#define MAX_CARD_EFFECTS 8
 #define EFFECT_ALL       (-1)    // amount: all / until full
 #define ANY_RACE         (-1)
 #define NO_COST_LIMIT    (-1)
@@ -151,6 +151,23 @@ typedef enum
     EFFECT_COUNTER = 18,          // on cast: nullify the card this spell responds to
     EFFECT_SPELL_LOCK = 19,       // passive: spells (of `side`'s players) can't be cast
     EFFECT_SPELL_REFLECT = 20,    // passive: enemy spells targeting `side` (you / your creatures) hit their caster instead (damage only)
+
+    /*
+        Phase 9 (the ideas-file cards).
+    */
+    EFFECT_CLEANSE = 21,          // remove status S (STATUS_COUNT: all; keep_permanent: not Decay / Blight)
+    EFFECT_MULTIPLY_STATUS = 22,  // status S counters x amount (Plague Bearer: double)
+    EFFECT_HEAL = 23,             // heal X (capped at max HP)
+    EFFECT_RETURN_TO_HAND = 24,   // back to the owner's hand (refund: owner gains its cost as mana)
+    EFFECT_TRANSFORM = 25,        // annihilate, then spawn `card` in the same slot (no card: a fresh copy)
+    EFFECT_DESTROY = 26,          // destroy (annihilate: always removed); artifacts: targets artifacts
+    EFFECT_TRANSFER_STATUS = 27,  // linked: move all counters from the previous effect's target to this one
+    EFFECT_NECROMANCE = 28,       // summon `card` with the last fallen creature's stats and abilities
+    EFFECT_SEARCH_DECK = 29,      // put `card` (or a card of `card_type`) from the deck into the hand, shuffle
+    EFFECT_ADD_USAGE = 30,        // the side's artifact gets +X Usage
+    EFFECT_ADD_TO_HAND = 31,      // put `card` into the hand (unique: only if not already there)
+    EFFECT_SACRIFICE_FOR_ATK = 32,// destroy own creatures named `card` without their stored mana; the target gets +ATK = that mana
+    EFFECT_TRIDENT = 33,          // linked: the previous target deals its ATK (x2 if `card`) if it's of race R
     EFFECT_ID_COUNT
 } EffectId;
 
@@ -164,6 +181,19 @@ typedef enum
     TRIGGER_ANY_DEATH,      // any creature is destroyed (environments / artifacts; "subject" = the dead creature)
     TRIGGER_ACTIVATED,      // artifact ability: pay `mana`, once per turn
     TRIGGER_PASSIVE,        // always on while the card is on the board (see modifiers.h)
+
+    /*
+        "Whenever ..." (Phase 9): on board creatures,
+        artifacts and the environment. The effect's side /
+        race / other / watch_self describe the creature the
+        trigger is about (the subject); a whenever-effect
+        never sets off another one of the same trigger.
+    */
+    TRIGGER_CREATURE_ENTERS,// a creature enters the board
+    TRIGGER_ON_KILL,        // this creature kills a creature (subject = the victim)
+    TRIGGER_ATK_GAINED,     // a creature gains ATK (trigger amount = the gain)
+    TRIGGER_HP_GAINED,      // a creature is healed or gains HP (trigger amount)
+    TRIGGER_STATUS_GAINED,  // a creature gets counters of `status` (trigger amount)
     TRIGGER_COUNT
 } EffectTrigger;
 
@@ -174,8 +204,40 @@ typedef enum
     EFFECT_TARGET_ALL,      // every matching creature
     EFFECT_TARGET_RANDOM,   // one random matching creature
     EFFECT_TARGET_PLAYER,   // a player (side: ally = controller, enemy = opponent)
-    EFFECT_TARGET_SUBJECT   // the creature that caused the trigger (any_death: in its slot / its owner)
+    EFFECT_TARGET_SUBJECT,  // the creature that caused the trigger (any_death: in its slot / its owner)
+    EFFECT_TARGET_KILLER    // on_death: the creature that killed it, if it is still alive
 } EffectTargetKind;
+
+/*
+    A number measured on the board when an effect resolves,
+    for `per` (the effect's numbers are multiplied by it)
+    and `if` (the effect only happens if min <= it <= max).
+*/
+typedef enum
+{
+    MEASURE_NONE = 0,
+    MEASURE_CREATURES,      // creatures matching side / race / other (relative to the card)
+    MEASURE_COUNTERS,       // counters of `status` on all creatures
+    MEASURE_ENEMY_CARDS,    // the opponent's creatures and artifact
+    MEASURE_OWN_ATK,        // the card's ATK (dead creatures: their last ATK)
+    MEASURE_MANA,           // the controller's mana (spend: then lose it all)
+    MEASURE_TRIGGER_AMOUNT, // how much was gained (whenever-triggers)
+    MEASURE_OWN_COUNTERS,   // the card's own counters, except Decay and Blight
+    MEASURE_KILLED_BY,      // 1 if the card died to `status` damage
+    MEASURE_COUNT
+} MeasureKind;
+
+typedef struct
+{
+    MeasureKind kind;
+    int side;               // SideFilter
+    int race;               // ANY_RACE or a RaceType
+    bool other;
+    StatusEffect status;
+    bool spend;             // MEASURE_MANA: the mana is spent
+    int min;                // `if` only
+    int max;
+} Measure;
 
 typedef enum
 {
@@ -216,6 +278,30 @@ typedef struct
     bool or_player;             // chosen enemy creature, or the enemy player if they have none
     bool players;               // chosen target may also be a player (Lightning Bolt)
     int mana;                   // activated: mana to pay
+
+    /*
+        Phase 9 parameters.
+    */
+    Measure per;                // numbers (amount / atk / hp) are multiplied by this
+    Measure condition;          // the effect only happens if this is within min..max
+    bool same_target;           // chosen: the previous effect's target
+    bool linked;                // the previous effect's target is the other half (transfer, trident)
+    bool watch_self;            // whenever-triggers: only about this card itself
+    bool drain;                 // damage: the controller gains the damage dealt as HP
+    int vs_race;                // damage: amount is vs_amount against this race
+    int vs_amount;
+    bool keep_permanent;        // cleanse: keep Decay and Blight
+    bool refund;                // return to hand: the owner gains its cost as mana
+    bool annihilate;            // destroy: annihilate instead
+    bool artifacts;             // targets artifacts instead of creatures
+    bool unique;                // add to hand: only if not already in hand
+    int card_type;              // search deck: a random card of this type (CARD_NONE: by name)
+    StatusEffect min_status;    // target filter: at least status_min counters of this status
+    int status_min;
+    StatusEffect spawn_status;  // summon: the new creature gets status_amount counters of this
+    int status_amount;
+    char spawn_ability[24];     // summon: set this ability to spawn_ability_value
+    int spawn_ability_value;
 } Effect;
 
 

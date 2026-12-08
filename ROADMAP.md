@@ -30,7 +30,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` todo
 - [x] Vampirism heals `min(ATK, target HP before the hit)`.
 - [x] `initial_state.c`: both decks are shuffled. It is still a temporary harness (same deck for both, no win check); Phase 2 replaces its loop.
 - [x] Starting values: 20 HP, 1 mana, 5-card opening hand (`player.h`).
-- [ ] Copy limit 3 for creatures/spells: left off on purpose until there are enough cards (`decks/test.json` uses 10×).
+- [x] Copy limit 3 for creatures/spells (turned on in Phase 9; `decks/test.json` rebuilt to fit).
 - [x] `STATUS_DECAY` in `StatusEffect` (parsed as `"decay"`).
 - [x] Races `SPIRIT`, `MANA_CREATURE`, `ROCK`. Imps are Demons (question 6).
 - [x] `max_hp` on `CardInstance` (needed for Heal vs Gain HP).
@@ -83,13 +83,9 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] **Inspection mode** (after Phase 7): press **I** during any selection to get a second cursor over every card (both sides, artifacts, environment, stack, your hand). Enter inspects; I / Esc returns to the selection you were in, where you were (`selection.c` `InspectionMode`, filled by `human_controller.c`).
 - [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; predict the opponent's responses to its own casts.
 
-## Card coverage (as of Phase 5)
+## Card coverage (as of Phase 9)
 
-`src/card_info.json` has **35 cards** (25 creatures, 7 spells, 3 environments, 0 artifacts). The ideas file has ~128.
-
-- **Fully working (32)**: every creature and spell. Phase 5 added Army / Call Kin (Commander, King, Goblin Chieftain), the on-enter / on-death effects (King, Dragonslayer, Skeleton, Skeleton Mage, Armored Dragon, Bone Dragon, Wise Dragon) and all 7 spells.
-- **Phase 6**: all 3 environments work; 6 new environments and 3 artifacts were added (placeholder art). The database now has **44 cards**.
-- **Not in the database yet:** the other ~90 cards of the ideas file, including every artifact. Added in Phase 9 by race theme.
+`src/card_info.json` has **128 cards**: every card of the ideas file, plus Counter, Void Staff and Reflecting Shield (Phase 7). All of them work as written (interpretations listed in Phase 9 and the open questions). 47 have ASCII art; the 81 added in Phase 9 (and a few earlier ones) show "Unknown Art" until they get a picture.
 
 ## Phase 4 — Status system ✅
 
@@ -115,7 +111,7 @@ Done in `status.c/h` (+ hooks in `rules.c`, `turn.c`, renderer, AI). Rules are i
 - [x] Counters on the card face ("Po2", "Fr1"... between the cost and ATK boxes) and in inspection; log messages.
 - [x] AI values statuses (`status_value`); attacks into Parry / Invincible are simulated with the real rules, so it avoids them.
 - [x] 14 status tests.
-- [ ] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...): the effect system exists now; they need new effect IDs (remove / transfer counters), added with the cards in Phase 9.
+- [x] Cards that only *remove* or *apply* statuses (Antidote, Purify, Nullify, Void Zone, Curse Transfer, Frostbite, Plague...): done in Phase 9.
 
 ## Phase 5 — Effects & triggers ✅
 
@@ -140,8 +136,7 @@ Done in `effects.c/h` (definitions in `cards.h`). Rules summary in CLAUDE.md "Ga
 - [x] AI: picks targets by nested simulation, casts spells, values cards in hand.
 - [x] Effect rules text in inspection, the event log and the target prompt.
 - [x] 11 effect tests; AI-vs-AI games report effects resolved.
-- [ ] More triggers, added with the cards that need them (Phase 9): `after_draw_step`, `on_kill`, `on_ally_enters` (race filter), `on_any_death`, `on_self_gain_hp`, `on_ally_gain_atk`, `on_ally_status`. They can hook into `emit_event` and push onto the same queue.
-- [ ] More effect IDs, from the card list (confirm each with the author): add / remove / transfer counters, heal, return to hand, transform, copy / respawn, annihilate, mana gain / loss, search the deck, generate a card, sacrifice, counter a spell, conditional variants.
+- [x] More triggers and effect IDs: done in Phase 9 (see there).
 
 ## Phase 6 — Environments & artifacts ✅
 
@@ -225,20 +220,45 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 
 ## Phase 9 — Content, decks & shell
 
-- [ ] Port the ideas-file cards by race theme. Each theme is playable once its phase lands:
-  - Humans / Goblins (P2–P5);
-  - Undead (decay, blight: P4–P5);
-  - Spirits & Mana Creatures (P5);
-  - Demons (statuses on enter: P4–P5);
-  - Elves (regeneration: P4–P5);
-  - Dragons (P5–P6);
-  - Sea Creatures (return-to-hand, ATK triggers: P5–P7);
-  - Mythical (Minotaur, Ancient Hydra).
-- [ ] Pre-built decks: Sea Kingdom (listed in the ideas file) plus one per theme; fix `test.json`.
+- [x] **All 81 remaining ideas-file cards** ported (Humans, Goblins, Undead, Spirits, Mana Creatures, Demons, Elves, Dragons, Sea Creatures, Mythical, spells, Deep Sea Kingdom, Mana Furnace).
+- [x] **New effect IDs 21–33** (`cards.h`), all parameterised except three truly unique cards:
+
+  | # | Effect | Used by |
+  |---|---|---|
+  | 21 | Remove status S (or all; `keep_permanent`) | Purify, Antidote, Nullify, Void Zone |
+  | 22 | Multiply status counters | Plague Bearer |
+  | 23 | Heal X | Heal Force |
+  | 24 | Return to owner's hand (`refund`: owner gains its cost) | Tidecaller, Tidal Wave, Undertow |
+  | 25 | Transform into `card` (none: a fresh copy) | Minimize, Rebirth, Leviathan Egg |
+  | 26 | Destroy / annihilate (`artifacts`: targets artifacts) | Disenchant, Grand Wizard |
+  | 27 | Transfer counters (two targets, `linked`) | Curse Transfer |
+  | 28 | Necromance (unique) | Necromance |
+  | 29 | Search the deck by name or card type | Swamp King, Blacksmith |
+  | 30 | +X Usage to your artifact | Blacksmith |
+  | 31 | Add a card to your hand (`unique`) | Pyromancer, Cryomancer, Electromancer |
+  | 32 | Sacrifice creatures named X for ATK (unique) | Harvester Crab |
+  | 33 | Trident strike (unique, `linked`) | Sea King's Trident |
+
+- [x] **New parameters** on any effect: `per` (multiply by a count measured on the board: creatures, status counters, enemy cards, its own ATK, your mana (`spend`), the amount gained), `if` (only when such a count is within `min`..`max`, or "it died to Decay", "it has counters"), `same_target` (Fireball, Azroth), `linked` (two-target spells), `drain`, `vs_race`/`vs_amount` (Dragonsbane), `max_cost` and `min_status` target filters (Tidal Wave, Plague), summon extras (`spawn_status`, `spawn_ability`: Ancient Hydra), and the `Inflict` ability for any on-hit status (Elf Druid: Regeneration).
+- [x] **New triggers**: `creature_enters`, `atk_gained`, `hp_gained`, `status_gained` (all queued from one hook in `emit_event`, so they work in AI simulations too), `on_kill`, `any_death` on creatures, target `killer` (Zombie). A whenever-effect never sets off another one of the same trigger (two Remoras would buff each other forever).
+- [x] "Each turn" effects now come **after the draw step**, as the ideas file says.
+- [x] Deep Sea Kingdom: Sea creatures +1 Multiple Attacks (not those with 0), the others at most 1 attack, Burn does nothing.
+- [x] **7 new decks**, all within the 3 / 1 copy limits: Sea Kingdom (from the ideas file), Undead Horde, Demon Pact, Elven Grove, Arcane Menagerie (Spirits + Mana Creatures), Dragon Nest, Mythic Arena. `test.json` left as it is (your test deck).
+- [x] 18 new rule tests (635 checks with the AI-vs-AI games over all 13 decks). 1,690 AI-vs-AI games under AddressSanitizer: no memory errors, no illegal actions; 7 hit the 200-round cap (question 27).
+- [x] **Music** (window): the old game's tracks, copied with the author's permission from `../ASCII_Card_Game` into `assets/audio/` (WAV, ~36 MB): Title.wav on the title screen and rules, Battle1.wav in games, CheckCards.wav in the card browser, as in the old game. `./spellsnwizards --mute` turns it off; the terminal has no music.
+- [x] AI attacks are highlighted: the attacker's outline turns orange and its target (creature outline or player line) red while the attack is announced.
 - [ ] Unique picture art (PNG in `art/`, see Phase 8) for every card, including those sharing `image_id`s (all dragons use 3, goblins 4, …).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
 - [x] Card browser with full rules text (done in Phase 8).
-- [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio.
+- [ ] Optional: per-environment music. The ideas file names Loop Hero tracks as mood references; a public build would need original or licensed audio. (The author allowed copying the old project's audio files; done, see above.)
+- [x] Music as OGG (the author converted it), plus environment themes (the music switches from Battle1 to the environment's theme when one enters; `assets/audio/<card name slug>`) and a victory theme. Rules and the deck builder use CheckCards.
+- [x] All themes are Ogg Vorbis now (the author re-exported the Opus ones); every file in `assets/audio/` decodes.
+- [ ] Themes still missing: Snow Storm, Scorched Lands.
+- [x] Copy limits on (3 creature / spell, 1 artifact / environment).
+- [x] **In-game deck builder** (`deck_editor.c`, title menu): copies per card with [-]/[+], filters, front card, rename, save at 40 cards; keyboard and mouse (wheel scrolls).
+- [x] **Godhood**: 100+ HP at the end of your own turn wins (question 27).
+- [x] Dragon Egg never hatches into another Dragon Egg (a random summon never picks the summoning card).
+- [x] AI stall breaker: after 6 rounds without player damage or a creature leaving the board, the AI takes its best attack even at a loss. AI-vs-AI: 1688/1690 games finish; the last 2 are AI weaknesses (it holds creatures with 100+ mana instead of casting them).
 - [ ] Balance pass.
 
 ## Later
@@ -278,3 +298,15 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 24. *(answered: effect ID organisation is up to Claude, as long as cards work as written and similar effects share parameterised code, not one hard-coded effect per card)*
 25. *(answered: yes; reflected damage is Void)*
 26. *(answered: yes for on_cast spell effects; triggered effects (on death, "whenever X enters"...) still pick their targets when they resolve)*
+27. *(answered: 100+ HP at the end of your own turn = you ascend to godhood and win)*
+28. *(answered: all confirmed, except Dragon Egg can't hatch into another egg (fixed))* Interpretations in Phase 9:
+    - **Tidal Wave**: "returned to target player" → every creature costing ≤ 3 (both sides) returns to its **owner's** hand.
+    - **Damage types** the ideas file doesn't give: Fireball, Fated Meteor, Dragonsbane, Wyvern's ambush, Darkling, Demonic Vex, Mana Burst, Draining Song, Electromancer → Magic. Sea King's Trident → the striker's attack type.
+    - **Mermaid** "every ally Sea creature gets +1/+1 when cast" → also when summoned (Kraken's Tentacles).
+    - **Deep Sea Kingdom** "on cast + whenever a creature is cast" → a continuous rule while it's on the board.
+    - **Elf Veteran** "gains life" → healed or gains HP.
+    - **Necromance** → the fallen creature's **printed** stats and abilities (not its final ones), and the Skeleton keeps Decay 1.
+    - **Dragon Egg** → a random Dragon of any cost (it can be another Egg).
+    - **Ancient Hydra** → the new hydra is a full Ancient Hydra (7/4 printed, with Multiple Attacks set to 1 and Poison 2); it can respawn again if it dies with counters.
+    - **Grand Wizard / Tidecaller / Harvester Crab** can't target themselves.
+    - **Bloodmoon Vampire** → +1 HP is gain HP (max HP rises).

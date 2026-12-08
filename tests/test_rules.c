@@ -1142,6 +1142,12 @@ static void test_status_cleansing(void)
 static int pick_side = 1;
 static int pick_slot = 1;
 
+/*
+    Optional queue of picks, used in order (two-target
+    spells); then (pick_side, pick_slot).
+*/
+static int queue_side[4], queue_slot[4], queue_len = 0, queue_pos = 0;
+
 static int pick_target(
     Controller *self,
     GameState *g,
@@ -1151,6 +1157,20 @@ static int pick_target(
     const PendingEffect *effect)
 {
     (void)self; (void)g; (void)player; (void)effect;
+
+    if (queue_pos < queue_len)
+    {
+        int side = queue_side[queue_pos];
+        int slot = queue_slot[queue_pos];
+
+        queue_pos++;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (options[i].side == side && options[i].slot == slot)
+                return i;
+        }
+    }
 
     for (int i = 0; i < count; i++)
     {
@@ -1171,6 +1191,7 @@ static void use_picker(
     picker.choose_target = pick_target;
     pick_side = side;
     pick_slot = slot;
+    queue_len = queue_pos = 0;
     game.controllers[0] = &picker;
     game.controllers[1] = &picker;
 }
@@ -1960,6 +1981,410 @@ static void test_ai_activates_artifact(void)
     Main
 =========================================================*/
 
+
+/*=========================================================
+    Phase 9: the ideas-file cards
+=========================================================*/
+
+static void queue_picks(
+    int s1, int p1,
+    int s2, int p2)
+{
+    queue_side[0] = s1; queue_slot[0] = p1;
+    queue_side[1] = s2; queue_slot[1] = p2;
+    queue_len = 2;
+    queue_pos = 0;
+}
+
+static void test_fireball_same_target(void)
+{
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    put(1, 2, "Big Goblin");
+    use_picker(1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Fireball")) == ACTION_OK);
+    CHECK(at(1, 1)->hp == 12 - 7);
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == 3);
+    CHECK(at(1, 2)->current_status[STATUS_BURN] == 0);
+}
+
+static void test_azroth_three_statuses(void)
+{
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    use_picker(1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Azroth")) == ACTION_OK);
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == 3);
+    CHECK(at(1, 1)->current_status[STATUS_POISON] == 2);
+    CHECK(at(1, 1)->current_status[STATUS_FLINCH] == 1);
+}
+
+static void test_zombie_blights_killer(void)
+{
+    reset("Warrior");
+    put(0, 1, "Blue Mage");          /* magic: zombies are immune to physical */
+    put(1, 1, "Zombie");
+    at(1, 1)->hp = 1;
+    at(1, 1)->atk = 0;
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(!at(1, 1)->active);
+    CHECK(at(0, 1)->current_status[STATUS_BLIGHT] == 1);
+    CHECK(at(0, 1)->atk == 1);
+}
+
+static void test_whenever_enters(void)
+{
+    reset("Warrior");
+    put(0, 1, "Elf Monk");
+
+    spawn_creature(&game, 0, card("Elf Warrior"));
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->current_status[STATUS_REGENERATION] == 1);
+
+    /* Not for enemies or non-elves. */
+    spawn_creature(&game, 1, card("Elf Warrior"));
+    spawn_creature(&game, 0, card("Warrior"));
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->current_status[STATUS_REGENERATION] == 1);
+}
+
+static void test_remoras_dont_loop(void)
+{
+    reset("Warrior");
+    put(0, 1, "Remora");
+    put(0, 2, "Remora");
+    use_picker(0, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Paladin's Sword")) == ACTION_OK);
+    CHECK(at(0, 1)->atk == 3);
+    CHECK(at(0, 2)->atk == 1);       /* +1 once, no ping-pong */
+}
+
+static void test_dragon_king(void)
+{
+    reset("Warrior");
+    put(0, 1, "Flaming Dragon");
+    put(1, 1, "Ancient Dragon");
+    use_picker(1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Dragon King")) == ACTION_OK);
+    CHECK(at(0, 1)->atk == 4 + 3);   /* 3 dragons on the board */
+    CHECK(at(0, 2)->atk == 4 + 3);
+    CHECK(at(1, 1)->atk == card("Ancient Dragon")->atk);
+
+    spawn_creature(&game, 0, card("Dragon Egg"));
+    resolve_pending_effects(&game);
+    CHECK(at(0, 3)->atk == 2);       /* whenever an ally dragon enters: +2 ATK */
+}
+
+static void test_return_effects(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Big Goblin");
+    use_picker(0, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Tidecaller")) == ACTION_OK);
+    CHECK(!at(0, 1)->active);
+    CHECK(game.players[0].hand[0] == card("Warrior"));
+
+    use_picker(1, 1);
+    game.players[1].mana = 0;
+    CHECK(cast_card(&game, 0, give(0, "Undertow")) == ACTION_OK);
+    CHECK(!at(1, 1)->active);
+    CHECK(hand_count(1) == 1);
+    CHECK(game.players[1].mana == card("Big Goblin")->cost);
+
+    /* Tidal Wave: cost <= 3 only, both sides. */
+    reset("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Big Goblin");
+    put(1, 2, "Soldier");
+    CHECK(cast_card(&game, 0, give(0, "Tidal Wave")) == ACTION_OK);
+    CHECK(!at(0, 1)->active);
+    CHECK(at(1, 1)->active);
+    CHECK(!at(1, 2)->active);
+}
+
+static void test_transform_and_destroy(void)
+{
+    reset("Warrior");
+    put(1, 1, "Big Goblin");
+    put(1, 0, "Ballista");
+    use_picker(1, 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Minimize")) == ACTION_OK);
+    CHECK(at(1, 1)->card == card("Minion"));
+
+    use_picker(1, 0);
+    CHECK(cast_card(&game, 0, give(0, "Disenchant")) == ACTION_OK);
+    CHECK(!at(1, 0)->active);
+
+    /* Rebirth: a fresh copy. */
+    put(1, 2, "Warrior");
+    at(1, 2)->hp = 1;
+    at(1, 2)->current_status[STATUS_POISON] = 2;
+    use_picker(1, 2);
+    CHECK(cast_card(&game, 0, give(0, "Rebirth")) == ACTION_OK);
+    CHECK(at(1, 2)->hp == 3);
+    CHECK(at(1, 2)->current_status[STATUS_POISON] == 0);
+
+    /* Grand Wizard annihilates, even through Invincibility. */
+    at(1, 2)->current_status[STATUS_INVINCIBILITY] = 2;
+    CHECK(cast_card(&game, 0, give(0, "Grand Wizard")) == ACTION_OK);
+    CHECK(!at(1, 2)->active);
+}
+
+static void test_curse_transfer(void)
+{
+    reset("Warrior");
+    put(1, 1, "Warrior");
+    put(1, 2, "Big Goblin");
+    at(1, 1)->current_status[STATUS_POISON] = 2;
+    at(1, 1)->current_status[STATUS_BURN] = 1;
+    use_picker(1, 1);
+    queue_picks(1, 1, 1, 2);
+
+    CHECK(cast_card(&game, 0, give(0, "Curse Transfer")) == ACTION_OK);
+    CHECK(at(1, 1)->current_status[STATUS_POISON] == 0);
+    CHECK(at(1, 2)->current_status[STATUS_POISON] == 2);
+    CHECK(at(1, 2)->current_status[STATUS_BURN] == 1);
+}
+
+static void test_conditions_and_eggs(void)
+{
+    reset("Warrior");
+    put(0, 1, "Leviathan Egg");
+
+    queue_turn_start_effects(&game, 0);
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->card == card("Leviathan Egg"));     /* 0 ATK */
+
+    at(0, 1)->atk = 5;
+    queue_turn_start_effects(&game, 0);
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->card == card("Leviathan"));
+
+    /* Dragon Egg: only a death by Decay hatches it. */
+    reset("Warrior");
+    put(0, 1, "Dragon Egg");
+    {
+        DamageInfo info = make_damage(&game, ATTACK_NONE, DAMAGE_STATUS, ref(-1, NO_SLOT));
+
+        info.status = STATUS_DECAY;
+        deal_damage(&game, ref(0, 1), 10, &info);
+    }
+    resolve_pending_effects(&game);
+    CHECK(count_creatures(&game, 0) == 1);
+    CHECK(at(0, 1)->active && at(0, 1)->card->race[RACE_DRAGON]);
+
+    reset("Warrior");
+    put(0, 1, "Dragon Egg");
+    put(1, 1, "Blue Mage");
+    at(1, 1)->atk = 10;
+    CHECK(attack(&game, ref(1, 1), creature_target(0, 1)) == ACTION_OK);
+    CHECK(count_creatures(&game, 0) == 0);
+}
+
+static void test_mana_burst_and_drain(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 6;
+    use_picker(1, NO_SLOT);
+
+    CHECK(cast_card(&game, 0, give(0, "Mana Burst")) == ACTION_OK);
+    CHECK(game.players[0].mana == 0);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 5);
+
+    reset("Warrior");
+    put(1, 1, "Warrior");
+    use_picker(1, 1);
+    CHECK(cast_card(&game, 0, give(0, "Draining Song")) == ACTION_OK);
+    CHECK(!at(1, 1)->active);
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP + 3);   /* only what was dealt */
+}
+
+static void test_plague(void)
+{
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    put(1, 2, "Leviathan");
+    at(1, 1)->current_status[STATUS_BLIGHT] = 1;
+
+    CHECK(cast_card(&game, 0, give(0, "Plague")) == ACTION_OK);
+    CHECK(!at(1, 1)->active);        /* 1 + 1 + 1 = 3: destroyed */
+    CHECK(at(1, 2)->current_status[STATUS_BLIGHT] == 1);
+}
+
+static void test_hydra_respawns(void)
+{
+    reset("Warrior");
+    put(0, 1, "Ancient Hydra");
+    at(0, 1)->current_status[STATUS_BURN] = 1;
+    CHECK(destroy_card(&game, ref(0, 1)) == 1);
+    resolve_pending_effects(&game);
+
+    CHECK(count_creatures(&game, 0) == 1);
+    CHECK(at(0, 1)->card == card("Ancient Hydra"));
+    CHECK(at(0, 1)->multiple_attacks == 1);
+    CHECK(at(0, 1)->current_status[STATUS_POISON] == 2);
+
+    /* Without (non-permanent) counters: no new hydra. */
+    at(0, 1)->current_status[STATUS_POISON] = 0;
+    CHECK(destroy_card(&game, ref(0, 1)) == 1);
+    resolve_pending_effects(&game);
+    CHECK(count_creatures(&game, 0) == 0);
+}
+
+static void test_scaling_effects(void)
+{
+    /* Elf Veteran: +ATK per HP gained. */
+    reset("Warrior");
+    put(0, 1, "Elf Veteran");
+    at(0, 1)->hp = 1;
+    heal_creature(&game, ref(0, 1), 5);
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->atk == 2 + 1);   /* healed 1 (max HP 2) */
+
+    /* Flame Bearer: +1/+1 per Burn counter, Regeneration at 4+. */
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    at(1, 1)->current_status[STATUS_BURN] = 4;
+    CHECK(cast_card(&game, 0, give(0, "Flame Bearer")) == ACTION_OK);
+    CHECK(at(0, 1)->atk == 1 + 4);
+    CHECK(at(0, 1)->current_status[STATUS_REGENERATION] == 3);
+
+    /* Harvester Crab: the rocks' stored mana becomes ATK. */
+    reset("Warrior");
+    put(0, 1, "Deep Sea Rock");
+    put(0, 2, "Deep Sea Rock");
+    put(0, 3, "Shoal Fish");
+    at(0, 1)->stored_mana = 2;
+    at(0, 2)->stored_mana = 1;
+    game.players[0].mana = 3;
+    use_picker(0, 3);
+    CHECK(cast_card(&game, 0, give(0, "Harvester Crab")) == ACTION_OK);
+    CHECK(!at(0, 1)->active && !at(0, 2)->active);
+    CHECK(at(0, 3)->atk == 1 + 3);
+    CHECK(game.players[0].mana == 0);  /* the rocks' mana isn't paid out */
+
+    /* Sea King's Trident: Sea King deals twice its ATK. */
+    reset("Warrior");
+    put(0, 1, "Sea King");
+    queue_picks(0, 1, 1, NO_SLOT);
+    use_picker(0, 1);
+    queue_picks(0, 1, 1, NO_SLOT);
+    CHECK(cast_card(&game, 0, give(0, "Sea King's Trident")) == ACTION_OK);
+    CHECK(at(0, 1)->atk == 6);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 12);
+}
+
+static void test_deep_sea_kingdom(void)
+{
+    reset("Warrior");
+    put(0, 1, "Kraken");
+    put(0, 2, "Commander");
+    put(0, 3, "Leviathan Egg");
+    init_card_instance(&game.board.environment, card("Deep Sea Kingdom"), 0);
+
+    CHECK(effective_attacks(&game, at(0, 1)) == 4);
+    CHECK(effective_attacks(&game, at(0, 2)) == 1);
+    CHECK(effective_attacks(&game, at(0, 3)) == 0);
+
+    put(0, 4, "Warrior");
+    CHECK(apply_status(&game, ref(0, 4), STATUS_BURN, 2, ref(-1, NO_SLOT)) == 0);
+}
+
+static void test_necromance(void)
+{
+    reset("Warrior");
+    put(1, 1, "Big Goblin");
+    CHECK(destroy_card(&game, ref(1, 1)) == 1);
+
+    CHECK(cast_card(&game, 0, give(0, "Necromance")) == ACTION_OK);
+    CHECK(at(0, 1)->card == card("Skeleton"));
+    CHECK(at(0, 1)->atk == card("Big Goblin")->atk);
+    CHECK(at(0, 1)->max_hp == card("Big Goblin")->hp);
+    CHECK(at(0, 1)->current_status[STATUS_DECAY] == 1);
+}
+
+static void test_hand_and_deck_effects(void)
+{
+    reset("Warrior");
+    put(0, 1, "Pyromancer");
+
+    queue_turn_start_effects(&game, 0);
+    resolve_pending_effects(&game);
+    queue_turn_start_effects(&game, 0);
+    resolve_pending_effects(&game);
+    CHECK(hand_count(0) == 1);       /* one Embers, not two */
+
+    reset("Warrior");
+    game.players[0].deck.cards[17] = card("Ballista");
+    CHECK(cast_card(&game, 0, give(0, "Blacksmith")) == ACTION_OK);
+    CHECK(game.players[0].hand[0] == card("Ballista"));
+
+    /* Blacksmith's death: +2 Usage. */
+    put(0, 0, "Ballista");
+    {
+        int usage = at(0, 0)->usage;
+
+        CHECK(destroy_card(&game, ref(0, 1)) == 1);
+        resolve_pending_effects(&game);
+        CHECK(at(0, 0)->usage == usage + 2);
+    }
+}
+
+static void test_bloodmoon_and_minotaur(void)
+{
+    reset("Warrior");
+    put(0, 1, "Bloodmoon Vampire");
+    put(0, 2, "Minotaur");
+    put(1, 1, "Warrior");
+    put(1, 2, "Warrior");
+
+    CHECK(attack(&game, ref(0, 2), creature_target(1, 1)) == ACTION_OK);
+    CHECK(!at(1, 1)->active);
+    CHECK(at(0, 2)->current_status[STATUS_PARRY] == 1);      /* on kill */
+    CHECK(at(0, 1)->max_hp == 2 + 1);                        /* a creature died */
+}
+
+
+
+static void test_godhood(void)
+{
+    reset("Warrior");
+    game.current_player = 0;
+    game.players[0].hp = GOD_HP - 1;
+    game.players[1].hp = GOD_HP + 50;     /* only checked on its own turn */
+    end_turn(&game);
+    CHECK(!game.game_over);
+
+    game.players[1].hp = GOD_HP;
+    end_turn(&game);
+    CHECK(game.game_over && game.winner == 1);
+}
+
+static void test_dragon_egg_never_an_egg(void)
+{
+    for (int i = 0; i < 30; i++)
+    {
+        DamageInfo info;
+
+        reset("Warrior");
+        put(0, 1, "Dragon Egg");
+        info = make_damage(&game, ATTACK_NONE, DAMAGE_STATUS, ref(-1, NO_SLOT));
+        info.status = STATUS_DECAY;
+        deal_damage(&game, ref(0, 1), 10, &info);
+        resolve_pending_effects(&game);
+        CHECK(at(0, 1)->active && at(0, 1)->card != card("Dragon Egg"));
+    }
+}
+
+
 int main(void)
 {
     if (!load_cards(&db, "src/card_info.json"))
@@ -2051,6 +2476,26 @@ int main(void)
     run("stack: void staff", test_void_staff);
     run("stack: reflecting shield", test_reflecting_shield);
     run("ai: counters a threat", test_ai_counters_a_threat);
+    run("phase 9: fireball hits the same target twice", test_fireball_same_target);
+    run("phase 9: azroth's three statuses", test_azroth_three_statuses);
+    run("phase 9: zombie blights its killer", test_zombie_blights_killer);
+    run("phase 9: whenever a creature enters", test_whenever_enters);
+    run("phase 9: remoras don't loop", test_remoras_dont_loop);
+    run("phase 9: dragon king", test_dragon_king);
+    run("phase 9: return to hand", test_return_effects);
+    run("phase 9: transform / destroy / annihilate", test_transform_and_destroy);
+    run("phase 9: curse transfer", test_curse_transfer);
+    run("phase 9: conditions and eggs", test_conditions_and_eggs);
+    run("phase 9: mana burst and draining song", test_mana_burst_and_drain);
+    run("phase 9: plague", test_plague);
+    run("phase 9: hydra respawns", test_hydra_respawns);
+    run("phase 9: scaling effects", test_scaling_effects);
+    run("phase 9: deep sea kingdom", test_deep_sea_kingdom);
+    run("phase 9: necromance", test_necromance);
+    run("phase 9: hand and deck effects", test_hand_and_deck_effects);
+    run("phase 9: bloodmoon vampire and minotaur", test_bloodmoon_and_minotaur);
+    run("phase 9: godhood at 100 HP", test_godhood);
+    run("phase 9: dragon egg never hatches an egg", test_dragon_egg_never_an_egg);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

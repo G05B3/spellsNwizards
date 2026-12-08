@@ -138,4 +138,15 @@ void describe_effect(
     char *out,
     size_t size);
 
+/*
+    "Whenever ..." triggers (creature_enters, atk_gained,
+    hp_gained, status_gained): called by emit_event for
+    every event, before the listeners, so it also works in
+    AI simulations. Queues the matching effects of every
+    card on the board.
+*/
+void queue_event_watchers(
+    GameState *game,
+    const GameEvent *event);
+
 #endif

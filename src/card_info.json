@@ -752,5 +752,1692 @@
 					"trigger":	"passive",
 					"side":	"ally"
 				}]
+		}, {
+			"name":	"Pyromancer",
+			"image_id":	-1,
+			"color_palette":	["red", "orange"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["human"],
+			"abilities":	[{
+					"type":	"Flammable",
+					"value":	4
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"status":	"burn",
+					"amount":	5
+				}, {
+					"id":	31,
+					"trigger":	"turn_start",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Embers",
+					"unique":	true
+				}]
+		}, {
+			"name":	"Cryomancer",
+			"image_id":	-1,
+			"color_palette":	["light_cyan", "blue"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["human"],
+			"abilities":	[{
+					"type":	"Cold Touch",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"status":	"freeze",
+					"amount":	2
+				}, {
+					"id":	31,
+					"trigger":	"turn_start",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Frostbite",
+					"unique":	true
+				}]
+		}, {
+			"name":	"Electromancer",
+			"image_id":	-1,
+			"color_palette":	["yellow", "light_blue"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	2,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["human"],
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"amount":	4,
+					"damage_type":	"magic",
+					"players":	true
+				}, {
+					"id":	31,
+					"trigger":	"turn_start",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Lightning Bolt",
+					"unique":	true
+				}]
+		}, {
+			"name":	"Royal Guard",
+			"image_id":	-1,
+			"color_palette":	["gray", "yellow"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	4,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["human"],
+			"abilities":	[{
+					"type":	"Multiple Attacks",
+					"value":	0
+				}, {
+					"type":	"Guardian"
+				}]
+		}, {
+			"name":	"Shield Bearer",
+			"image_id":	-1,
+			"color_palette":	["light_brown", "gray"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	5,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["human"],
+			"abilities":	[{
+					"type":	"Guardian"
+				}, {
+					"type":	"Multiple Attacks",
+					"value":	0
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"parry",
+					"amount":	2
+				}]
+		}, {
+			"name":	"Grand Wizard",
+			"image_id":	-1,
+			"color_palette":	["purple", "white"],
+			"card_type":	"creature",
+			"atk":	6,
+			"hp":	3,
+			"cost":	6,
+			"atk_type":	"Void",
+			"race":	["human"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Magic"]
+				}],
+			"effects":	[{
+					"id":	26,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"other":	true,
+					"annihilate":	true
+				}]
+		}, {
+			"name":	"Frostbite",
+			"image_id":	-1,
+			"color_palette":	["light_cyan", "white"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"status":	"freeze",
+					"amount":	2
+				}]
+		}, {
+			"name":	"Swamp King",
+			"image_id":	-1,
+			"color_palette":	["dark_green", "olive"],
+			"card_type":	"creature",
+			"atk":	4,
+			"hp":	7,
+			"cost":	6,
+			"atk_type":	"Physical",
+			"race":	["goblin"],
+			"abilities":	[{
+					"type":	"Poison Tip",
+					"value":	2
+				}, {
+					"type":	"Call Kin",
+					"value":	"Goblin"
+				}],
+			"effects":	[{
+					"id":	29,
+					"trigger":	"on_enter",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Swamp"
+				}]
+		}, {
+			"name":	"Zombie",
+			"image_id":	-1,
+			"color_palette":	["green", "gray"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	6,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["undead"],
+			"abilities":	[{
+					"type":	"Poison Tip",
+					"value":	2
+				}, {
+					"type":	"Attack Immunity",
+					"value":	["Physical"]
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	2
+				}, {
+					"id":	4,
+					"trigger":	"on_death",
+					"target":	"killer",
+					"status":	"blight",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Blighted Skeleton",
+			"image_id":	-1,
+			"color_palette":	["purple", "gray"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	4,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["undead"],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	1
+				}, {
+					"id":	4,
+					"trigger":	"on_death",
+					"target":	"chosen",
+					"status":	"blight",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Lich",
+			"image_id":	-1,
+			"color_palette":	["purple", "light_cyan"],
+			"card_type":	"creature",
+			"atk":	5,
+			"hp":	6,
+			"cost":	8,
+			"atk_type":	"Magic",
+			"race":	["undead"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Physical"]
+				}, {
+					"type":	"Army",
+					"value":	"Undead"
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Bloodmoon Vampire",
+			"image_id":	-1,
+			"color_palette":	["red", "dark_gray"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	2,
+			"cost":	5,
+			"atk_type":	"Physical",
+			"race":	["undead"],
+			"abilities":	[{
+					"type":	"Vampirism"
+				}],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"any_death",
+					"target":	"self",
+					"atk":	0,
+					"hp":	1
+				}]
+		}, {
+			"name":	"Necromance",
+			"image_id":	-1,
+			"color_palette":	["green", "dark_gray"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	28,
+					"trigger":	"on_cast",
+					"card":	"Skeleton"
+				}]
+		}, {
+			"name":	"Purify",
+			"image_id":	-1,
+			"color_palette":	["white", "yellow"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	21,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"status":	"blight"
+				}]
+		}, {
+			"name":	"Plague",
+			"image_id":	-1,
+			"color_palette":	["purple", "olive"],
+			"card_type":	"spell",
+			"cost":	5,
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"status":	"blight",
+					"amount":	1
+				}, {
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"status":	"blight",
+					"amount":	1,
+					"min_status":	"blight",
+					"status_min":	2
+				}]
+		}, {
+			"name":	"Magic Spirit",
+			"image_id":	-1,
+			"color_palette":	["cyan", "white"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	1,
+			"cost":	2,
+			"atk_type":	"Magic",
+			"race":	["spirit"],
+			"abilities":	[{
+					"type":	"First Strike"
+				}, {
+					"type":	"Mana Harvest"
+				}]
+		}, {
+			"name":	"Fire Elemental",
+			"image_id":	-1,
+			"color_palette":	["orange", "red"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	1,
+			"cost":	2,
+			"atk_type":	"Magic",
+			"race":	["spirit"],
+			"abilities":	[{
+					"type":	"First Strike"
+				}, {
+					"type":	"Mana Harvest"
+				}, {
+					"type":	"Flammable",
+					"value":	3
+				}]
+		}, {
+			"name":	"Ice Elemental",
+			"image_id":	-1,
+			"color_palette":	["light_cyan", "blue"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	1,
+			"cost":	2,
+			"atk_type":	"Magic",
+			"race":	["spirit"],
+			"abilities":	[{
+					"type":	"First Strike"
+				}, {
+					"type":	"Mana Harvest"
+				}, {
+					"type":	"Cold Touch",
+					"value":	1
+				}]
+		}, {
+			"name":	"Magic Pumpkin",
+			"image_id":	-1,
+			"color_palette":	["orange", "green"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	5,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["spirit"],
+			"abilities":	[{
+					"type":	"Mana Generation",
+					"value":	1
+				}]
+		}, {
+			"name":	"Healing Spirit",
+			"image_id":	-1,
+			"color_palette":	["light_green", "white"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	1,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["spirit"],
+			"abilities":	[{
+					"type":	"Healer"
+				}]
+		}, {
+			"name":	"Book of Wisdom",
+			"image_id":	-1,
+			"color_palette":	["light_brown", "cyan"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	5,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	-1
+				}]
+		}, {
+			"name":	"Batgoyle",
+			"image_id":	-1,
+			"color_palette":	["gray", "purple"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Vampirism"
+				}, {
+					"type":	"Mana Harvest"
+				}, {
+					"type":	"Multiple Attacks",
+					"value":	2
+				}]
+		}, {
+			"name":	"Slime",
+			"image_id":	-1,
+			"color_palette":	["lime", "green"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	1,
+			"atk_type":	"Physical",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Mana Harvest"
+				}]
+		}, {
+			"name":	"Mana Coiler",
+			"image_id":	-1,
+			"color_palette":	["cyan", "purple"],
+			"card_type":	"creature",
+			"atk":	4,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Poison Tip",
+					"value":	1
+				}, {
+					"type":	"Mana Harvest"
+				}, {
+					"type":	"Mana Generation",
+					"value":	1
+				}]
+		}, {
+			"name":	"Arachna",
+			"image_id":	-1,
+			"color_palette":	["dark_gray", "red"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	4,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Mana Harvest"
+				}, {
+					"type":	"Poison Tip",
+					"value":	3
+				}]
+		}, {
+			"name":	"Cursed Statue",
+			"image_id":	-1,
+			"color_palette":	["gray", "purple"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	10,
+			"cost":	6,
+			"atk_type":	"Magic",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Physical"]
+				}, {
+					"type":	"Mana Harvest"
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"other":	true,
+					"race":	"mana creature",
+					"status":	"regeneration",
+					"amount":	2
+				}, {
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"enemy",
+					"status":	"burn",
+					"amount":	2,
+					"if":	{
+						"count":	"creatures",
+						"side":	"ally",
+						"other":	true,
+						"race":	"mana creature",
+						"max":	0
+					}
+				}]
+		}, {
+			"name":	"Ancient Treant",
+			"image_id":	-1,
+			"color_palette":	["brown", "green"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	6,
+			"cost":	5,
+			"atk_type":	"Physical",
+			"race":	["mana creature"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"status":	"regeneration",
+					"amount":	1
+				}, {
+					"id":	2,
+					"trigger":	"status_gained",
+					"target":	"subject",
+					"side":	"ally",
+					"status":	"regeneration",
+					"atk":	0,
+					"hp":	1
+				}]
+		}, {
+			"name":	"Darkling",
+			"image_id":	-1,
+			"color_palette":	["purple", "dark_gray"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Magic"]
+				}, {
+					"type":	"Poison Tip",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"enemy",
+					"amount":	1,
+					"damage_type":	"magic"
+				}]
+		}, {
+			"name":	"Toxic Vex",
+			"image_id":	-1,
+			"color_palette":	["lime", "purple"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	2,
+			"cost":	6,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Magic"]
+				}, {
+					"type":	"Poison Tip",
+					"value":	2
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"enemy",
+					"status":	"poison",
+					"amount":	2
+				}]
+		}, {
+			"name":	"Hoomus",
+			"image_id":	-1,
+			"color_palette":	["brown", "purple"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	5,
+			"cost":	5,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Physical"]
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"enemy",
+					"status":	"decay",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Azroth",
+			"image_id":	-1,
+			"color_palette":	["red", "purple"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Attack Immunity",
+					"value":	["Physical"]
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"status":	"burn",
+					"amount":	3
+				}, {
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"same_target":	true,
+					"status":	"poison",
+					"amount":	2
+				}, {
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"same_target":	true,
+					"status":	"flinch",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Blight Imp",
+			"image_id":	-1,
+			"color_palette":	["purple", "orange"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Flammable",
+					"value":	2
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"status":	"blight",
+					"amount":	1
+				}, {
+					"id":	4,
+					"trigger":	"on_death",
+					"target":	"all",
+					"side":	"enemy",
+					"status":	"burn",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Flame Bearer",
+			"image_id":	-1,
+			"color_palette":	["orange", "red"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Flammable",
+					"value":	3
+				}],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"atk":	1,
+					"hp":	1,
+					"per":	{
+						"count":	"counters",
+						"status":	"burn"
+					}
+				}, {
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"regeneration",
+					"amount":	3,
+					"if":	{
+						"count":	"counters",
+						"status":	"burn",
+						"min":	4
+					}
+				}]
+		}, {
+			"name":	"Demonic Vex",
+			"image_id":	-1,
+			"color_palette":	["red", "dark_gray"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	5,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Berserk",
+					"value":	2
+				}],
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_death",
+					"target":	"chosen",
+					"amount":	1,
+					"damage_type":	"magic",
+					"per":	{
+						"count":	"own_atk"
+					}
+				}]
+		}, {
+			"name":	"Minion",
+			"image_id":	-1,
+			"color_palette":	["purple", "gray"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	1,
+			"atk_type":	"Physical",
+			"race":	["demon"]
+		}, {
+			"name":	"Plague Bearer",
+			"image_id":	-1,
+			"color_palette":	["lime", "dark_gray"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Poison Tip",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"atk":	1,
+					"hp":	1,
+					"per":	{
+						"count":	"counters",
+						"status":	"poison"
+					}
+				}, {
+					"id":	22,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"status":	"poison",
+					"amount":	2,
+					"if":	{
+						"count":	"counters",
+						"status":	"poison",
+						"max":	3
+					}
+				}]
+		}, {
+			"name":	"Blacksmith",
+			"image_id":	-1,
+			"color_palette":	["orange", "gray"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["demon"],
+			"effects":	[{
+					"id":	29,
+					"trigger":	"on_enter",
+					"target":	"player",
+					"side":	"ally",
+					"card_type":	"artifact"
+				}, {
+					"id":	30,
+					"trigger":	"on_death",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	2
+				}]
+		}, {
+			"name":	"Amalgamation",
+			"image_id":	-1,
+			"color_palette":	["purple", "green"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	6,
+			"cost":	4,
+			"atk_type":	"Physical",
+			"race":	["demon"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison", "Blight"]
+				}, {
+					"type":	"Blight Touch",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	1
+				}, {
+					"id":	7,
+					"trigger":	"on_death",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Darkling",
+					"amount":	2
+				}]
+		}, {
+			"name":	"Nullify",
+			"image_id":	-1,
+			"color_palette":	["white", "gray"],
+			"card_type":	"spell",
+			"cost":	4,
+			"effects":	[{
+					"id":	21,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"keep_permanent":	true
+				}]
+		}, {
+			"name":	"Void Zone",
+			"image_id":	-1,
+			"color_palette":	["purple", "black"],
+			"card_type":	"spell",
+			"cost":	7,
+			"effects":	[{
+					"id":	21,
+					"trigger":	"on_cast",
+					"target":	"all"
+				}]
+		}, {
+			"name":	"Minimize",
+			"image_id":	-1,
+			"color_palette":	["pink", "purple"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	25,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"side":	"enemy",
+					"card":	"Minion"
+				}]
+		}, {
+			"name":	"Elf Mage",
+			"image_id":	-1,
+			"color_palette":	["green", "cyan"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	4,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"regeneration",
+					"amount":	3
+				}]
+		}, {
+			"name":	"Elf Monk",
+			"image_id":	-1,
+			"color_palette":	["green", "orange"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}, {
+					"type":	"Berserk",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"creature_enters",
+					"target":	"self",
+					"side":	"ally",
+					"other":	true,
+					"race":	"elf",
+					"status":	"regeneration",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Elf Druid",
+			"image_id":	-1,
+			"color_palette":	["green", "light_green"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	3,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}, {
+					"type":	"Healer"
+				}, {
+					"type":	"Inflict",
+					"value":	2,
+					"status":	"regeneration"
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"status":	"regeneration",
+					"amount":	3
+				}]
+		}, {
+			"name":	"Orym, the Keen Eye",
+			"image_id":	-1,
+			"color_palette":	["dark_green", "yellow"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	3,
+			"cost":	4,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}, {
+					"type":	"First Strike"
+				}, {
+					"type":	"Multiple Attacks",
+					"value":	3
+				}]
+		}, {
+			"name":	"Elf Warrior",
+			"image_id":	-1,
+			"color_palette":	["green", "brown"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	1,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}]
+		}, {
+			"name":	"Elf General",
+			"image_id":	-1,
+			"color_palette":	["dark_green", "gray"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	4,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}, {
+					"type":	"Call Kin",
+					"value":	"Elf Warrior"
+				}]
+		}, {
+			"name":	"Elf Veteran",
+			"image_id":	-1,
+			"color_palette":	["green", "red"],
+			"card_type":	"creature",
+			"atk":	2,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["elf"],
+			"abilities":	[{
+					"type":	"Status Immunity",
+					"value":	["Poison"]
+				}],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"hp_gained",
+					"target":	"self",
+					"watch_self":	true,
+					"atk":	1,
+					"hp":	0,
+					"per":	{
+						"count":	"trigger_amount"
+					}
+				}]
+		}, {
+			"name":	"Antidote",
+			"image_id":	-1,
+			"color_palette":	["light_green", "white"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	21,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"side":	"ally",
+					"status":	"poison"
+				}]
+		}, {
+			"name":	"Dragon King",
+			"image_id":	-1,
+			"color_palette":	["yellow", "red"],
+			"card_type":	"creature",
+			"atk":	4,
+			"hp":	7,
+			"cost":	7,
+			"atk_type":	"Magic",
+			"race":	["dragon"],
+			"abilities":	[{
+					"type":	"Berserk",
+					"value":	2
+				}, {
+					"type":	"Flammable",
+					"value":	3
+				}, {
+					"type":	"Status Immunity",
+					"value":	["Burn"]
+				}],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"race":	"dragon",
+					"atk":	1,
+					"hp":	1,
+					"per":	{
+						"count":	"creatures",
+						"race":	"dragon"
+					}
+				}, {
+					"id":	2,
+					"trigger":	"creature_enters",
+					"target":	"subject",
+					"side":	"ally",
+					"other":	true,
+					"race":	"dragon",
+					"atk":	2,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Dragon Egg",
+			"image_id":	-1,
+			"color_palette":	["light_brown", "red"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	4,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["dragon"],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"self",
+					"status":	"decay",
+					"amount":	1
+				}, {
+					"id":	7,
+					"trigger":	"on_death",
+					"target":	"player",
+					"side":	"ally",
+					"race":	"dragon",
+					"amount":	1,
+					"if":	{
+						"count":	"killed_by",
+						"status":	"decay",
+						"min":	1
+					}
+				}]
+		}, {
+			"name":	"Wyvern",
+			"image_id":	-1,
+			"color_palette":	["olive", "brown"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	6,
+			"cost":	6,
+			"atk_type":	"Magic",
+			"race":	["dragon"],
+			"abilities":	[{
+					"type":	"First Strike"
+				}, {
+					"type":	"Berserk",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"enemy",
+					"players":	true,
+					"amount":	2,
+					"damage_type":	"magic",
+					"per":	{
+						"count":	"own_atk"
+					}
+				}]
+		}, {
+			"name":	"Heal Force",
+			"image_id":	-1,
+			"color_palette":	["light_green", "yellow"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	23,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"side":	"ally",
+					"amount":	1,
+					"per":	{
+						"count":	"enemy_cards"
+					}
+				}]
+		}, {
+			"name":	"Kraken's Tentacle",
+			"image_id":	-1,
+			"color_palette":	["purple", "pink"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	3,
+					"trigger":	"on_enter",
+					"side":	"ally",
+					"race":	"sea creature",
+					"atk":	1,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Kraken",
+			"image_id":	-1,
+			"color_palette":	["purple", "blue"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	6,
+			"cost":	6,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"abilities":	[{
+					"type":	"Multiple Attacks",
+					"value":	3
+				}, {
+					"type":	"Army",
+					"value":	"Kraken's Tentacle"
+				}]
+		}, {
+			"name":	"Mermaid",
+			"image_id":	-1,
+			"color_palette":	["cyan", "pink"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"other":	true,
+					"race":	"sea creature",
+					"atk":	1,
+					"hp":	1
+				}, {
+					"id":	2,
+					"trigger":	"creature_enters",
+					"target":	"subject",
+					"side":	"ally",
+					"other":	true,
+					"race":	"sea creature",
+					"atk":	1,
+					"hp":	1
+				}]
+		}, {
+			"name":	"Deep Sea Rock",
+			"image_id":	-1,
+			"color_palette":	["blue", "gray"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	1,
+			"cost":	1,
+			"atk_type":	"None",
+			"race":	["rock"],
+			"abilities":	[{
+					"type":	"Mana Generation",
+					"value":	1
+				}, {
+					"type":	"Multiple Attacks",
+					"value":	0
+				}]
+		}, {
+			"name":	"Collector Crab",
+			"image_id":	-1,
+			"color_palette":	["orange", "blue"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"abilities":	[{
+					"type":	"Call Kin",
+					"value":	"Deep Sea Rock"
+				}, {
+					"type":	"Guardian"
+				}]
+		}, {
+			"name":	"Harvester Crab",
+			"image_id":	-1,
+			"color_palette":	["red", "blue"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	32,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"ally",
+					"other":	true,
+					"card":	"Deep Sea Rock"
+				}]
+		}, {
+			"name":	"Tidecaller",
+			"image_id":	-1,
+			"color_palette":	["blue", "white"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	3,
+			"cost":	3,
+			"atk_type":	"Magic",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	24,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"ally",
+					"other":	true
+				}]
+		}, {
+			"name":	"Leviathan",
+			"image_id":	-1,
+			"color_palette":	["blue", "dark_gray"],
+			"card_type":	"creature",
+			"atk":	6,
+			"hp":	12,
+			"cost":	8,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	3,
+					"trigger":	"on_enter",
+					"side":	"ally",
+					"race":	"sea creature",
+					"atk":	2,
+					"hp":	0
+				}, {
+					"id":	4,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"enemy",
+					"status":	"flinch",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Leviathan Egg",
+			"image_id":	-1,
+			"color_palette":	["light_blue", "blue"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	5,
+			"cost":	3,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"abilities":	[{
+					"type":	"Multiple Attacks",
+					"value":	0
+				}],
+			"effects":	[{
+					"id":	25,
+					"trigger":	"turn_start",
+					"target":	"self",
+					"card":	"Leviathan",
+					"if":	{
+						"count":	"own_atk",
+						"min":	5
+					}
+				}]
+		}, {
+			"name":	"Shoal Fish",
+			"image_id":	-1,
+			"color_palette":	["light_blue", "yellow"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	1,
+			"cost":	1,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"ally",
+					"race":	"sea creature",
+					"atk":	1,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Remora",
+			"image_id":	-1,
+			"color_palette":	["gray", "blue"],
+			"card_type":	"creature",
+			"atk":	0,
+			"hp":	3,
+			"cost":	2,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"atk_gained",
+					"target":	"self",
+					"side":	"ally",
+					"other":	true,
+					"race":	"sea creature",
+					"atk":	1,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Sea King",
+			"image_id":	-1,
+			"color_palette":	["yellow", "blue"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	5,
+			"cost":	5,
+			"atk_type":	"Physical",
+			"race":	["sea creature"],
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"all",
+					"side":	"ally",
+					"other":	true,
+					"race":	"sea creature",
+					"atk":	0,
+					"hp":	1
+				}, {
+					"id":	2,
+					"trigger":	"on_enter",
+					"target":	"chosen",
+					"side":	"ally",
+					"race":	"sea creature",
+					"atk":	3,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Draining Song",
+			"image_id":	-1,
+			"color_palette":	["pink", "cyan"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"amount":	4,
+					"damage_type":	"magic",
+					"drain":	true
+				}]
+		}, {
+			"name":	"Sea King's Trident",
+			"image_id":	-1,
+			"color_palette":	["yellow", "cyan"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"side":	"ally",
+					"atk":	3,
+					"hp":	0
+				}, {
+					"id":	33,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"side":	"enemy",
+					"players":	true,
+					"linked":	true,
+					"card":	"Sea King",
+					"vs_race":	"sea creature"
+				}]
+		}, {
+			"name":	"Tidal Wave",
+			"image_id":	-1,
+			"color_palette":	["blue", "white"],
+			"card_type":	"spell",
+			"cost":	4,
+			"effects":	[{
+					"id":	24,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"max_cost":	3
+				}]
+		}, {
+			"name":	"Undertow",
+			"image_id":	-1,
+			"color_palette":	["blue", "dark_gray"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	24,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"refund":	true
+				}]
+		}, {
+			"name":	"Deep Sea Kingdom",
+			"image_id":	-1,
+			"color_palette":	["blue", "cyan"],
+			"card_type":	"environment",
+			"cost":	3,
+			"effects":	[{
+					"id":	15,
+					"trigger":	"passive",
+					"race":	"sea creature",
+					"ability":	"Multiple Attacks",
+					"value":	1
+				}, {
+					"id":	14,
+					"trigger":	"passive",
+					"exclude_race":	"sea creature",
+					"amount":	1
+				}, {
+					"id":	13,
+					"trigger":	"passive",
+					"status":	"burn",
+					"nullify":	true
+				}]
+		}, {
+			"name":	"Fireball",
+			"image_id":	-1,
+			"color_palette":	["orange", "red"],
+			"card_type":	"spell",
+			"cost":	3,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"amount":	7,
+					"damage_type":	"magic"
+				}, {
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"same_target":	true,
+					"status":	"burn",
+					"amount":	3
+				}]
+		}, {
+			"name":	"Fated Meteor",
+			"image_id":	-1,
+			"color_palette":	["red", "orange"],
+			"card_type":	"spell",
+			"cost":	8,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"amount":	10,
+					"damage_type":	"magic"
+				}, {
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"status":	"burn",
+					"amount":	5
+				}]
+		}, {
+			"name":	"Mana Burst",
+			"image_id":	-1,
+			"color_palette":	["cyan", "magenta"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"side":	"enemy",
+					"players":	true,
+					"amount":	1,
+					"damage_type":	"magic",
+					"per":	{
+						"count":	"mana",
+						"spend":	true
+					}
+				}]
+		}, {
+			"name":	"Paladin's Sword",
+			"image_id":	-1,
+			"color_palette":	["yellow", "white"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	2,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"atk":	3,
+					"hp":	0
+				}]
+		}, {
+			"name":	"Dragonsbane",
+			"image_id":	-1,
+			"color_palette":	["red", "gray"],
+			"card_type":	"spell",
+			"cost":	2,
+			"effects":	[{
+					"id":	9,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"amount":	3,
+					"damage_type":	"magic",
+					"vs_race":	"dragon",
+					"vs_amount":	10
+				}]
+		}, {
+			"name":	"Disenchant",
+			"image_id":	-1,
+			"color_palette":	["light_green", "purple"],
+			"card_type":	"spell",
+			"cost":	2,
+			"effects":	[{
+					"id":	26,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"artifacts":	true
+				}]
+		}, {
+			"name":	"Curse Transfer",
+			"image_id":	-1,
+			"color_palette":	["purple", "magenta"],
+			"card_type":	"spell",
+			"cost":	6,
+			"effects":	[{
+					"id":	27,
+					"trigger":	"on_cast",
+					"target":	"chosen"
+				}, {
+					"id":	27,
+					"trigger":	"on_cast",
+					"target":	"chosen",
+					"linked":	true
+				}]
+		}, {
+			"name":	"Rebirth",
+			"image_id":	-1,
+			"color_palette":	["light_green", "yellow"],
+			"card_type":	"spell",
+			"cost":	4,
+			"effects":	[{
+					"id":	25,
+					"trigger":	"on_cast",
+					"target":	"chosen"
+				}]
+		}, {
+			"name":	"Mana Furnace",
+			"image_id":	-1,
+			"color_palette":	["orange", "cyan"],
+			"card_type":	"artifact",
+			"cost":	1,
+			"usage":	6,
+			"usage_type":	"turns",
+			"effects":	[{
+					"id":	7,
+					"trigger":	"activated",
+					"mana":	2,
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Magic Spirit",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Minotaur",
+			"image_id":	-1,
+			"color_palette":	["brown", "red"],
+			"card_type":	"creature",
+			"atk":	3,
+			"hp":	6,
+			"cost":	5,
+			"atk_type":	"Physical",
+			"race":	["mythical creature"],
+			"abilities":	[{
+					"type":	"Berserk",
+					"value":	1
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_kill",
+					"target":	"self",
+					"status":	"parry",
+					"amount":	1
+				}]
+		}, {
+			"name":	"Ancient Hydra",
+			"image_id":	-1,
+			"color_palette":	["dark_green", "lime"],
+			"card_type":	"creature",
+			"atk":	4,
+			"hp":	7,
+			"cost":	8,
+			"atk_type":	"Physical",
+			"race":	["mythical creature"],
+			"abilities":	[{
+					"type":	"Multiple Attacks",
+					"value":	7
+				}],
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_kill",
+					"target":	"self",
+					"status":	"regeneration",
+					"amount":	1
+				}, {
+					"id":	7,
+					"trigger":	"on_death",
+					"target":	"player",
+					"side":	"ally",
+					"card":	"Ancient Hydra",
+					"amount":	1,
+					"spawn_status":	"poison",
+					"status_amount":	2,
+					"spawn_ability":	"Multiple Attacks",
+					"spawn_ability_value":	1,
+					"if":	{
+						"count":	"own_counters",
+						"min":	1
+					}
+				}]
 		}]
 }

@@ -33,6 +33,9 @@
 #define INPUT_MOUSE_MOVE  1010   // the mouse moved to another cell
 #define INPUT_MOUSE_CLICK 1011   // left click
 #define INPUT_MOUSE_RIGHT 1012   // right click
+#define INPUT_SCROLL_UP   1013   // mouse wheel (window only)
+#define INPUT_SCROLL_DOWN 1014
+#define INPUT_BACKSPACE   127
 
 /*
     Cell under the mouse for the INPUT_MOUSE_* keys, in the
@@ -54,6 +57,12 @@ typedef struct
         art.
     */
     bool graphical;
+
+    /*
+        Loop a music track (NULL: stop); false if it has no
+        playable file. NULL hook: no music (the terminal).
+    */
+    bool (*play_music)(const char *track);
 } Platform;
 
 /*
@@ -71,6 +80,26 @@ int read_key(void);
 
 void sleep_ms(
     int ms);
+
+/*
+    Background music (window only). A track is a file in
+    MUSIC_DIRECTORY: "<track>.ogg" or ".oga", or the track
+    name in lowercase with "_" for spaces and punctuation
+    dropped ("Dragon's Den" -> dragons_den.ogg), so an
+    environment's theme is found by its card name. Ogg
+    Vorbis only (raylib can't decode Opus). Playing the
+    track that is already playing does nothing. Returns
+    false if the track has no playable file (the current
+    music then keeps playing).
+*/
+#define MUSIC_DIRECTORY "assets/audio"
+#define MUSIC_TITLE     "Title"
+#define MUSIC_BATTLE    "Battle1"
+#define MUSIC_BROWSER   "CheckCards"
+#define MUSIC_VICTORY   "victory"
+
+bool play_music(
+    const char *track);
 
 /*
     A card's picture area: `columns` x `rows` cells at (x, y)

@@ -9,8 +9,8 @@
 
 #define DECK_SIZE              40
 
-#define MAX_CREATURE_COPIES     10 // CHANGE TO 3
-#define MAX_SPELL_COPIES        10 // CHANGE TO 3
+#define MAX_CREATURE_COPIES     3
+#define MAX_SPELL_COPIES        3
 #define MAX_ARTIFACT_COPIES     1
 #define MAX_ENVIRONMENT_COPIES  1
 
@@ -41,6 +41,11 @@ typedef struct
         representing multiple copies.
     */
     Card *cards[DECK_SIZE];
+
+    /*
+        The file it was loaded from ("" for a new deck).
+    */
+    char file[256];
 
 } Deck;
 
@@ -94,6 +99,22 @@ int load_deck(
 */
 int validate_deck(
     const Deck *deck);
+
+
+/*
+    Copies of a card allowed in a deck (by card type).
+*/
+int deck_copy_limit(
+    const Card *card);
+
+/*
+    Write a deck as JSON ({"name", "front_card", "cards"}).
+    Returns 1 on success.
+*/
+int save_deck(
+    const Deck *deck,
+    int card_count,
+    const char *filename);
 
 
 /*=========================================================
