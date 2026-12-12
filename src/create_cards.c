@@ -257,7 +257,11 @@ static int valid_color(const char *s)
             "light_brown",
 
             "dark_green",
-            "dark_red"
+            "dark_red",
+            "blood_red",
+            "crimson",
+            "dark_orange",
+            "rust"
         };
             
 

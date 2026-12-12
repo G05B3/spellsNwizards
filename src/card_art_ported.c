@@ -102,7 +102,9 @@ void draw_magic_spirit(
 
     draw_line(x + 7, y + 4, p[0], ".-.");
     draw_line(x + 5, y + 5, p[0], ".'   `.");
-    draw3(x + 5, y + 6, p[0], ":", p[1], "g g   ", p[0], ":");
+    /* Healing Spirit: the same spirit with Y eyes. */
+    draw3(x + 5, y + 6, p[0], ":", p[1],
+          !strcmp(card->name, "Healing Spirit") ? "Y Y   " : "g g   ", p[0], ":");
     draw_line(x + 5, y + 7, p[0], ":      `.");
     draw_line(x + 4, y + 8, p[0], ":         ``.");
     draw_line(x + 3, y + 9, p[0], ":             `.");

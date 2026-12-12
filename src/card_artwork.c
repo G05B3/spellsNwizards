@@ -1,6 +1,7 @@
 #include "platform.h"
 #include "card_artwork.h"
 #include "card_art_ported.h"
+#include "card_art_extra.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +23,12 @@
         Lightning Bolt - Dave Bird
         Electromancer (and its Pyromancer / Cryomancer
             reskins) - Dave Bird, Ts97, l42
+
+    Chosen by the author (ascii_art_proposal.txt):
+
+        Blood Moon, Frostbite, Shoal Fish, Scorched Lands,
+            Azroth, Mermaid, Remora - Joan G. Stark
+        Dragon Egg, Leviathan Egg - Hayley Jane Wakenshaw (hjw)
 =========================================================*/
 
 typedef struct
@@ -50,6 +57,16 @@ static const ArtCredit ART_CREDITS[] = {
     { "Electromancer",   "Dave Bird, Ts97, l42" },
     { "Pyromancer",      "Dave Bird, Ts97, l42 (recoloured)" },
     { "Cryomancer",      "Dave Bird, Ts97, l42 (recoloured)" },
+    { "Blood Moon",      "Joan G. Stark" },
+    { "Frostbite",       "Joan G. Stark" },
+    { "Shoal Fish",      "Joan G. Stark" },
+    { "Scorched Lands",  "Joan G. Stark (trimmed)" },
+    { "Azroth",          "Joan G. Stark (trimmed)" },
+    { "Mermaid",         "Joan G. Stark (cropped)" },
+    { "Remora",          "Joan G. Stark (cropped, bubbles added)" },
+    { "Dragon Egg",      "Hayley Jane Wakenshaw (cracks added)" },
+    { "Leviathan Egg",   "Hayley Jane Wakenshaw (cracks added)" },
+    { "Healing Spirit",  "Joan G. Stark (recoloured)" },
 };
 
 
@@ -1133,7 +1150,7 @@ void draw_image(
         draw_lich(x, y, card);
         break;
 
-    // Magic Spirit
+    // Magic Spirit, Healing Spirit
     case 30:
         draw_magic_spirit(x, y, card);
         break;
@@ -1168,7 +1185,7 @@ void draw_image(
         draw_cursed_statue(x, y, card);
         break;
 
-    // Darkling
+    // Darkling, Blight Imp
     case 37:
         draw_darkling(x, y, card);
         break;
@@ -1251,6 +1268,69 @@ void draw_image(
     // Electromancer, Pyromancer, Cryomancer
     case 53:
         draw_mancer(x, y, card);
+        break;
+
+    /*
+        Chosen and designed by the author (card_art_extra.c).
+    */
+    // Blood Moon
+    case 54:
+        draw_blood_moon(x, y, card);
+        break;
+
+    // Fireball
+    case 55:
+        draw_fireball(x, y, card);
+        break;
+
+    // Sea King's Trident
+    case 56:
+        draw_trident(x, y, card);
+        break;
+
+    // Frostbite
+    case 57:
+        draw_frostbite(x, y, card);
+        break;
+
+    // Shoal Fish
+    case 58:
+        draw_shoal_fish(x, y, card);
+        break;
+
+    // Dragon Egg, Leviathan Egg
+    case 59:
+        draw_egg(x, y, card);
+        break;
+
+    // Antidote, Purify
+    case 60:
+        draw_vial(x, y, card);
+        break;
+
+    // Underworld Wasteland
+    case 61:
+        draw_wasteland(x, y, card);
+        break;
+
+    // Scorched Lands
+    case 62:
+        draw_scorched_lands(x, y, card);
+        break;
+
+    // Azroth
+    case 63:
+        draw_azroth(x, y, card);
+        break;
+
+    // Mermaid
+    case 64:
+        draw_mermaid(x, y, card);
+        break;
+
+    // Remora
+    case 65:
+        draw_remora(x, y, card);
         break;
 
     default:

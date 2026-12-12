@@ -570,8 +570,8 @@
 				}]
 		}, {
 			"name":	"Blood Moon",
-			"image_id":	-1,
-			"color_palette":	["red", "dark_gray"],
+			"image_id":	54,
+			"color_palette":	["crimson", "dark_gray", "red", "crimson", "rust"],
 			"card_type":	"environment",
 			"cost":	3,
 			"effects":	[{
@@ -598,8 +598,8 @@
 				}]
 		}, {
 			"name":	"Underworld Wasteland",
-			"image_id":	-1,
-			"color_palette":	["dark_gray", "red"],
+			"image_id":	61,
+			"color_palette":	["dark_gray", "red", "gray", "purple", "orange", "olive", "brown"],
 			"card_type":	"environment",
 			"cost":	4,
 			"effects":	[{
@@ -635,8 +635,8 @@
 				}]
 		}, {
 			"name":	"Scorched Lands",
-			"image_id":	-1,
-			"color_palette":	["red", "orange"],
+			"image_id":	62,
+			"color_palette":	["red", "orange", "yellow", "olive"],
 			"card_type":	"environment",
 			"cost":	4,
 			"effects":	[{
@@ -895,7 +895,7 @@
 				}]
 		}, {
 			"name":	"Frostbite",
-			"image_id":	-1,
+			"image_id":	57,
 			"color_palette":	["light_cyan", "white"],
 			"card_type":	"spell",
 			"cost":	1,
@@ -1040,8 +1040,8 @@
 				}]
 		}, {
 			"name":	"Purify",
-			"image_id":	-1,
-			"color_palette":	["white", "yellow"],
+			"image_id":	60,
+			"color_palette":	["yellow", "white"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -1138,8 +1138,8 @@
 				}]
 		}, {
 			"name":	"Healing Spirit",
-			"image_id":	-1,
-			"color_palette":	["light_green", "white"],
+			"image_id":	30,
+			"color_palette":	["yellow", "cyan"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	1,
@@ -1372,8 +1372,8 @@
 				}]
 		}, {
 			"name":	"Azroth",
-			"image_id":	-1,
-			"color_palette":	["red", "purple"],
+			"image_id":	63,
+			"color_palette":	["red", "purple", "yellow"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -1407,8 +1407,8 @@
 				}]
 		}, {
 			"name":	"Blight Imp",
-			"image_id":	-1,
-			"color_palette":	["purple", "orange"],
+			"image_id":	37,
+			"color_palette":	["olive", "purple", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1782,8 +1782,8 @@
 				}]
 		}, {
 			"name":	"Antidote",
-			"image_id":	-1,
-			"color_palette":	["light_green", "white"],
+			"image_id":	60,
+			"color_palette":	["lime", "white"],
 			"card_type":	"spell",
 			"cost":	1,
 			"effects":	[{
@@ -1837,7 +1837,7 @@
 				}]
 		}, {
 			"name":	"Dragon Egg",
-			"image_id":	-1,
+			"image_id":	59,
 			"color_palette":	["light_brown", "red"],
 			"card_type":	"creature",
 			"atk":	0,
@@ -1945,8 +1945,8 @@
 				}]
 		}, {
 			"name":	"Mermaid",
-			"image_id":	-1,
-			"color_palette":	["cyan", "pink"],
+			"image_id":	64,
+			"color_palette":	["light_yellow", "pink", "cyan", "gray", "blue"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -2067,7 +2067,7 @@
 				}]
 		}, {
 			"name":	"Leviathan Egg",
-			"image_id":	-1,
+			"image_id":	59,
 			"color_palette":	["light_blue", "blue"],
 			"card_type":	"creature",
 			"atk":	0,
@@ -2091,7 +2091,7 @@
 				}]
 		}, {
 			"name":	"Shoal Fish",
-			"image_id":	-1,
+			"image_id":	58,
 			"color_palette":	["light_blue", "yellow"],
 			"card_type":	"creature",
 			"atk":	1,
@@ -2110,8 +2110,8 @@
 				}]
 		}, {
 			"name":	"Remora",
-			"image_id":	-1,
-			"color_palette":	["gray", "blue"],
+			"image_id":	65,
+			"color_palette":	["gray", "white", "light_cyan"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	3,
@@ -2172,7 +2172,7 @@
 				}]
 		}, {
 			"name":	"Sea King's Trident",
-			"image_id":	-1,
+			"image_id":	56,
 			"color_palette":	["yellow", "cyan"],
 			"card_type":	"spell",
 			"cost":	3,
@@ -2242,8 +2242,8 @@
 				}]
 		}, {
 			"name":	"Fireball",
-			"image_id":	-1,
-			"color_palette":	["orange", "red"],
+			"image_id":	55,
+			"color_palette":	["orange", "red", "yellow"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
