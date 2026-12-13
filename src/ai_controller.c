@@ -55,6 +55,19 @@
 #define AI_STALL_ROUNDS         6
 
 #define AI_HAND_WEIGHT          0.8
+
+/*
+    Mana is worth AI_MANA_WEIGHT a point only up to this
+    much: more than any card costs is never spent, so a big
+    bank shouldn't stop the AI from casting.
+*/
+#define AI_MANA_VALUE_CAP      10
+
+/*
+    An on-death effect (a hatching egg, a summon) is worth
+    something even while its creature is dying.
+*/
+#define AI_DEATH_EFFECT_WEIGHT  1.5
 #define AI_ARTIFACT_WEIGHT      1.0
 
 /*
@@ -160,6 +173,15 @@ static double creature_value(
 
     value += status_value(instance);
 
+    if (instance->card != NULL)
+    {
+        for (int i = 0; i < instance->card->effect_count; i++)
+        {
+            if (instance->card->effects[i].trigger == TRIGGER_ON_DEATH)
+                value += AI_DEATH_EFFECT_WEIGHT;
+        }
+    }
+
     /*
         A creature is never worth less than nothing.
     */
@@ -175,7 +197,7 @@ static double side_value(
     const Player *p = &game->players[side];
 
     value += AI_PLAYER_HP_WEIGHT * p->hp;
-    value += AI_MANA_WEIGHT * p->mana;
+    value += AI_MANA_WEIGHT * (p->mana < AI_MANA_VALUE_CAP ? p->mana : AI_MANA_VALUE_CAP);
 
     for (int i = 0; i < MAX_HAND_SIZE; i++)
     {

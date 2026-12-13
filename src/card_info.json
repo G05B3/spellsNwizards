@@ -669,9 +669,9 @@
 					"amount":	5
 				}]
 		}, {
-			"name":	"Necromancer's Staff",
-			"image_id":	-1,
-			"color_palette":	["purple", "gray"],
+			"name":	"Necromancer's Scythe",
+			"image_id":	68,
+			"color_palette":	["gray", "brown", "purple"],
 			"card_type":	"artifact",
 			"cost":	6,
 			"usage":	6,
@@ -1009,8 +1009,8 @@
 				}]
 		}, {
 			"name":	"Bloodmoon Vampire",
-			"image_id":	-1,
-			"color_palette":	["red", "dark_gray"],
+			"image_id":	24,
+			"color_palette":	["blood_red", "yellow", "white"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	2,
@@ -1029,8 +1029,8 @@
 				}]
 		}, {
 			"name":	"Necromance",
-			"image_id":	-1,
-			"color_palette":	["green", "dark_gray"],
+			"image_id":	67,
+			"color_palette":	["dark_gray", "gray", "purple"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -1043,7 +1043,7 @@
 			"image_id":	60,
 			"color_palette":	["yellow", "white"],
 			"card_type":	"spell",
-			"cost":	3,
+			"cost":	2,
 			"effects":	[{
 					"id":	21,
 					"trigger":	"on_cast",
@@ -1373,7 +1373,7 @@
 		}, {
 			"name":	"Azroth",
 			"image_id":	63,
-			"color_palette":	["red", "purple", "yellow"],
+			"color_palette":	["red", "purple", "yellow", "gray", "purple", "dark_orange"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	2,
@@ -1974,8 +1974,8 @@
 				}]
 		}, {
 			"name":	"Deep Sea Rock",
-			"image_id":	-1,
-			"color_palette":	["blue", "gray"],
+			"image_id":	69,
+			"color_palette":	["blue", "gray", "green", "dark_gray", "light_cyan", "light_brown"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	1,
@@ -2438,6 +2438,20 @@
 						"count":	"own_counters",
 						"min":	1
 					}
+				}]
+		}, {
+			"name":	"Scare",
+			"image_id":	66,
+			"color_palette":	["gray", "red", "white"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	4,
+					"trigger":	"on_cast",
+					"target":	"all",
+					"side":	"enemy",
+					"status":	"flinch",
+					"amount":	1
 				}]
 		}]
 }

@@ -1,5 +1,5 @@
 {
-	"name":	"My_test_deck",
-	"front_card":	"Goblin",
-	"cards":	["Goblin", "Goblin", "Goblin", "Spear Goblin", "Warrior", "White Mage", "Arachna", "Batgoyle", "Blacksmith", "Blacksmith", "Blacksmith", "Azroth", "Azroth", "Azroth", "Cryomancer", "Cryomancer", "Cryomancer", "Antidote", "Antidote", "Embers", "Embers", "Frostbite", "Frostbite", "Lightning Bolt", "Lightning Bolt", "Counter", "Counter", "Counter", "Plague", "Plague", "Plague", "Blood Moon", "Cursed Grove", "Deep Sea Kingdom", "Dragon's Den", "Graveyard", "Swamp", "Scorched Lands", "Underworld Wasteland", "Spirit Haven"]
+	"name":	"Dragon Hatcher",
+	"front_card":	"Dragon Egg",
+	"cards":	["Dragon Egg", "Dragon Egg", "Dragon Egg", "Fire Elemental", "Fire Elemental", "Fire Elemental", "Ice Elemental", "Ice Elemental", "Ice Elemental", "Magic Spirit", "Magic Spirit", "Magic Spirit", "Magic Pumpkin", "Magic Pumpkin", "Magic Pumpkin", "Azroth", "Cryomancer", "Electromancer", "Pyromancer", "Antidote", "Antidote", "Embers", "Frostbite", "Lightning Bolt", "Scare", "Scare", "Scare", "Counter", "Counter", "Counter", "Disenchant", "Plague", "Plague", "Plague", "Cursed Grove", "Graveyard", "Swamp", "Scorched Lands", "Underworld Wasteland", "Spirit Haven"]
 }

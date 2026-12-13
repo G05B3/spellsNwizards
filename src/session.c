@@ -16,6 +16,7 @@
 #include "session.h"
 #include "menu.h"
 #include "deck_editor.h"
+#include "settings.h"
 
 /*
     The game: deck selection, then human vs AI until
@@ -71,7 +72,7 @@ static bool play_one_game(
         Players: human (bottom) vs AI (top).
     -----------------------------------------------------*/
 
-    init_game_state_with_players(&game, "Coninhas", "AI");
+    init_game_state_with_players(&game, player_name(), "AI");
 
     game.card_db = cards;
     game.controllers[PLAYER_ONE] = &human;
@@ -112,11 +113,13 @@ int run_game_session(void)
     static CardDatabase cards;
     static DeckDatabase decks;
 
-    static const char *const items[] = {
+    char name_item[PLAYER_NAME_LIMIT + 8];
+    const char *items[] = {
         "Play vs AI",
         "Deck builder",
         "Card browser",
         "Rules",
+        name_item,
         "Quit"
     };
 
@@ -186,9 +189,13 @@ int run_game_session(void)
 
     while (1)
     {
-        int choice = title_menu(
+        int choice;
+
+        snprintf(name_item, sizeof(name_item), "Name: %s", player_name());
+
+        choice = title_menu(
             "a card game of spells, wizards and worse",
-            items, 5);
+            items, 6);
 
         if (choice == 0)
             play_one_game(&cards, &decks);
@@ -198,6 +205,8 @@ int run_game_session(void)
             card_browser(&cards);
         else if (choice == 3)
             show_rules();
+        else if (choice == 4)
+            edit_player_name();
         else
             break;
     }

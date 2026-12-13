@@ -42,4 +42,10 @@ void show_rules(void);
 void card_browser(
     const CardDatabase *db);
 
+/*
+    Change the player's name (settings.h): a text field,
+    Enter saves, Esc cancels.
+*/
+void edit_player_name(void);
+
 #endif

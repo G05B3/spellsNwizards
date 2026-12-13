@@ -27,7 +27,7 @@
     Chosen by the author (ascii_art_proposal.txt):
 
         Blood Moon, Frostbite, Shoal Fish, Scorched Lands,
-            Azroth, Mermaid, Remora - Joan G. Stark
+            Azroth, Mermaid, Remora, Scare - Joan G. Stark
         Dragon Egg, Leviathan Egg - Hayley Jane Wakenshaw (hjw)
 =========================================================*/
 
@@ -42,6 +42,7 @@ static const ArtCredit ART_CREDITS[] = {
     { "Minotaur",        "Shanaka Dias" },
     { "Wyvern",          "Shanaka Dias" },
     { "Vampire",         "Joan G. Stark" },
+    { "Bloodmoon Vampire", "Joan G. Stark (recoloured)" },
     { "Vampiric Rite",   "Joan G. Stark" },
     { "Magic Spirit",    "Joan G. Stark" },
     { "Fire Elemental",  "Joan G. Stark" },
@@ -63,6 +64,7 @@ static const ArtCredit ART_CREDITS[] = {
     { "Scorched Lands",  "Joan G. Stark (trimmed)" },
     { "Azroth",          "Joan G. Stark (trimmed)" },
     { "Mermaid",         "Joan G. Stark (cropped)" },
+    { "Scare",           "Joan G. Stark (trimmed)" },
     { "Remora",          "Joan G. Stark (cropped, bubbles added)" },
     { "Dragon Egg",      "Hayley Jane Wakenshaw (cracks added)" },
     { "Leviathan Egg",   "Hayley Jane Wakenshaw (cracks added)" },
@@ -1120,6 +1122,7 @@ void draw_image(
         draw_mist(x, y, card);
         break;
 
+    // Vampire, Bloodmoon Vampire
     case 24:
         draw_vampire(x, y, card);
         break;
@@ -1331,6 +1334,26 @@ void draw_image(
     // Remora
     case 65:
         draw_remora(x, y, card);
+        break;
+
+    // Scare
+    case 66:
+        draw_gargoyle(x, y, card);
+        break;
+
+    // Necromance
+    case 67:
+        draw_reaper(x, y, card);
+        break;
+
+    // Necromancer's Scythe
+    case 68:
+        draw_scythe(x, y, card);
+        break;
+
+    // Deep Sea Rock
+    case 69:
+        draw_sea_rock(x, y, card);
         break;
 
     default:

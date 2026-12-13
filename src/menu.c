@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "board_state.h"
 #include "card_artwork.h"
+#include "settings.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1034,4 +1035,65 @@ void card_browser(
     }
 
     inspection_slot = saved_slot;
+}
+
+
+/*
+    "Your name" screen: type, Backspace, Enter saves, Esc
+    keeps the old name. An empty name means the default.
+*/
+void edit_player_name(void)
+{
+    char text[PLAYER_NAME_LIMIT + 1];
+    int length;
+    bool redraw = true;
+
+    snprintf(text, sizeof(text), "%s", player_name());
+    length = (int)strlen(text);
+
+    while (1)
+    {
+        int key;
+
+        if (redraw)
+        {
+            char line[PLAYER_NAME_LIMIT + 2];
+            int y;
+
+            get_terminal_size();
+            clear_screen();
+            y = terminal_height / 2 - 3;
+
+            centered(y, YELLOW, "Your name");
+            snprintf(line, sizeof(line), "%s_", text);
+            draw_text(terminal_width / 2 - PLAYER_NAME_LIMIT / 2 + 1, y + 2, WHITE, "%-*s",
+                      PLAYER_NAME_LIMIT + 1, line);
+            centered(y + 4, DARK_GRAY, "Up to 16 letters. Empty: \"" DEFAULT_PLAYER_NAME "\"");
+            centered(y + 6, DARK_GRAY, "Enter: save    Backspace: erase    Esc: cancel");
+            reset_color();
+            hide_cursor();
+            fflush(stdout);
+        }
+
+        key = read_key();
+        redraw = true;
+
+        if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK)
+            redraw = false;
+        else if (key == '\n' || key == '\r')
+        {
+            set_player_name(text);
+            return;
+        }
+        else if (key == 27 || key == INPUT_MOUSE_RIGHT)
+            return;
+        else if ((key == INPUT_BACKSPACE || key == 8) && length > 0)
+            text[--length] = '\0';
+        else if (key >= 32 && key < 127 && length < PLAYER_NAME_LIMIT &&
+                 !(length == 0 && key == ' '))
+        {
+            text[length++] = (char)key;
+            text[length] = '\0';
+        }
+    }
 }

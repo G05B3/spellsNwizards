@@ -1009,6 +1009,28 @@ static void test_invincibility(void)
     CHECK(annihilate_card(&game, ref(0, 1)) == 1);
 }
 
+/* Scare: Flinch 1 on every enemy creature, none on the caster's. */
+static void test_scare(void)
+{
+    reset_game("Warrior");
+    put(0, 1, "Warrior");
+    put(1, 1, "Warrior");
+    put(1, 2, "Warrior");
+
+    begin_turn(&game);
+    game.players[0].mana = 1;
+    game.players[0].hand[0] = card("Scare");
+    CHECK(cast_card(&game, 0, 0) == ACTION_OK);
+    CHECK(st(0, 1, STATUS_FLINCH) == 0);
+    CHECK(st(1, 1, STATUS_FLINCH) == 1 && st(1, 2, STATUS_FLINCH) == 1);
+
+    next_turn();                             /* P2's turn: its creatures can't attack */
+    CHECK(can_attack(&game, ref(1, 1)) == ACTION_CANNOT_ATTACK);
+
+    next_turn();                             /* end of P2's turn: flinch is over */
+    CHECK(st(1, 1, STATUS_FLINCH) == 0);
+}
+
 static void test_invincible_status_damage(void)
 {
     reset_game("Warrior");
@@ -1947,7 +1969,7 @@ static void test_artifact_staff_turn_usage(void)
     reset_game("Warrior");
     begin_turn(&game);
     game.players[0].mana = 10;
-    cast(0, "Necromancer's Staff");
+    cast(0, "Necromancer's Scythe");
     put(0, 1, "Skeleton");
     apply_status(&game, ref(0, 1), STATUS_DECAY, 1, NOBODY);   /* allowed? immune */
     CHECK(at(0, 1)->current_status[STATUS_DECAY] == 0);
@@ -2501,6 +2523,7 @@ int main(void)
     run("phase 9: bloodmoon vampire and minotaur", test_bloodmoon_and_minotaur);
     run("phase 9: godhood at 100 HP", test_godhood);
     run("phase 9: dragon egg never hatches an egg", test_dragon_egg_never_an_egg);
+    run("phase 9: scare", test_scare);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

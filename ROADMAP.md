@@ -154,13 +154,13 @@ New effect IDs (passive), **to confirm**:
 | 13 | Status rule: +X per tick / nullified / converted (Freeze X → Blight X + Freeze 1) | Scorched Lands, Snow Storm |
 | 14 | Attack limit X per turn | Snow Storm |
 | 15 | Ability bonus (Berserk +X for those with it; on-hit ability for those without it) | Dragon's Den, Swamp |
-| 16 | Status immunity for matching creatures | Necromancer's Staff |
+| 16 | Status immunity for matching creatures | Necromancer's Scythe (was Staff) |
 | 17 | X+ counters of status S destroy a creature | Swamp |
 
 Existing IDs extended: 7 summon with target `subject` (in the dead creature's slot; Graveyard), 9 damage to a player (`player` / `subject` = its owner; Blood Moon, Ballista's `or_player`).
 
 - [x] Environments: Cursed Grove, Snow Storm, Graveyard (existing) + **new cards** Blood Moon, Spirit Haven, Underworld Wasteland, Dragon's Den, Scorched Lands, Swamp.
-- [x] Artifacts: **new cards** Ballista, Paladin's Shield (activated, Usage in activations), Necromancer's Staff (passive, Usage in turns).
+- [x] Artifacts: **new cards** Ballista, Paladin's Shield (activated, Usage in activations), Necromancer's Scythe (passive, Usage in turns).
 - [x] Usage counters, activation (once per turn, pay mana), destroyed at 0. `CHOICE_ACTIVATE` in the main phase (human: select your artifact; AI: simulated as a move).
 - [x] Board outline in the environment's colour; Usage on the card ("U5") and in inspection.
 - [x] AI: environment / artifact casts judged at the start of its next turn.
@@ -249,7 +249,8 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] AI attacks are highlighted: the attacker's outline turns orange and its target (creature outline or player line) red while the attack is announced.
 - [x] **Art ported from the original game** (`card_art_ported.c`): 23 cards with the same name, plus Dragon King (Dragon Lord), Mana Coiler (Mana Snake), Arachna (Mana Spider), Plague (Poison Gas), both crabs (GigaCrab; Collector Crab green with yellow eyes), and Pyromancer / Cryomancer as Electromancer reskins (red robe + embers, cyan robe + snow). Artists credited in `card_artwork.c` and in the card browser. Drawn one row lower than in the old game.
 - [x] **Reskins**: Blighted Skeleton (Skeleton, darker, purple glowing `#` eye and purple cracks), Royal Guard (Knight in dark gray with a yellow plume), Demonic Vex (Toxic Vex in dark red with yellow eyes; new colour `dark_red`), Reflecting Shield (Paladin's Shield without stars, blue and red).
-- [x] **The author's art proposals** (`card_art_extra.c`): Blood Moon, Fireball, Sea King's Trident, Frostbite, Shoal Fish, Dragon Egg + Leviathan Egg (one egg, two palettes, cracks added), Antidote + Purify (one vial), Underworld Wasteland, plus reskins Blight Imp (Darkling) and Healing Spirit (Magic Spirit, Y eyes). Trimmed to fit: Scorched Lands, Azroth, Mermaid (cropped), Remora (tail cut, bubbles added). Later the same day: Fireball / eggs / vials moved down, Blood Moon recoloured (new colours blood_red, crimson, dark_orange).
+- [x] **The author's art proposals** (`card_art_extra.c`): Blood Moon, Fireball, Sea King's Trident, Frostbite, Shoal Fish, Dragon Egg + Leviathan Egg (one egg, two palettes, cracks added), Antidote + Purify (one vial), Underworld Wasteland, plus reskins Blight Imp (Darkling) and Healing Spirit (Magic Spirit, Y eyes). Trimmed to fit: Scorched Lands, Azroth, Mermaid (cropped), Remora (tail cut, bubbles added), Bloodmoon Vampire (Vampire reskin). Later the same day: Fireball / eggs / vials moved down, Blood Moon recoloured (new colours blood_red, crimson, dark_orange).
+- [x] **Scare** (new card by the author, not in the ideas file): 1-mana spell, Flinch 1 on every enemy creature (effect 4, `side: enemy`). Art: jgs gargoyle, trimmed to 19×10.
 - [ ] Picture art (PNG in `art/`, see Phase 8) for the cards still showing "Unknown Art" (environments, artifacts, most new spells and creatures).
 - [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
 - [x] Card browser with full rules text (done in Phase 8).
@@ -262,12 +263,21 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] **Godhood**: 100+ HP at the end of your own turn wins (question 27).
 - [x] Dragon Egg never hatches into another Dragon Egg (a random summon never picks the summoning card).
 - [x] AI stall breaker: after 6 rounds without player damage or a creature leaving the board, the AI takes its best attack even at a loss. AI-vs-AI: 1688/1690 games finish; the last 2 are AI weaknesses (it holds creatures with 100+ mana instead of casting them).
+- [x] **Player name** on the title menu ("Name: …"), saved in `settings.json` (default "Player").
+- [x] Art for Necromance (reaper), Necromancer's Scythe (the scythe, shortened, without the hand) and Deep Sea Rock (the author's draft).
+- [x] AI: banked mana counts only up to 10 (`AI_MANA_VALUE_CAP`), and on-death effects add value (`AI_DEATH_EFFECT_WEIGHT`), so it no longer holds creatures with 100+ mana or refuses decaying eggs. AI-vs-AI over 14 decks: 195/196 games finish (was 192), 17.2 rounds on average (was 19.6).
 - [ ] Balance pass.
+- [ ] **Lore**: a "Lore" page in the title menu (paged text from a hand-edited file, like the rules), written by the author. Later, flavor text on some cards as the lore grows (the cards' `description` field was meant for it).
 
 ## Later
 
 - [ ] Networked opponent (another controller, socket-backed).
 - [ ] Smarter AI (lookahead).
+
+### Maybe (undecided)
+
+- [ ] **Responses to attacks** (to give Main 2 a purpose and add combat interaction). If added: declaring an attack puts it on the stack; the defender, then the attacker, may respond with spells (depth 3); the attack resolves last and only if still legal (attacker alive and able to attack, target still there). To settle first: does a failed attack use up the attack? Can Counter cancel attacks or only cards? Do direct attacks on players and each of Multiple Attacks open a window? Main worry: pace (a "respond?" prompt on every attack). Ideas against that: ask only when the player has a castable spell (already the rule for casts), an "always pass" setting, or limit it to spells with a "Reaction" keyword.
+- [ ] **Or remove Main 2** entirely, if it stays pointless.
 
 ---
 

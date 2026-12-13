@@ -557,7 +557,7 @@ Abilities: Berserk 2
 Effect: When Demonic Vex dies it deals its Atk as damage to target creature
 Race: Demon
 -------------------------------------------------- 60
-Necromancer's Staff
+Necromancer's Scythe
 Type: Artifact
 Mana: 6
 Usage: 6 turns

@@ -68,4 +68,24 @@ void draw_remora(
     int y,
     const Card *card);
 
+void draw_gargoyle(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_reaper(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_scythe(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_sea_rock(
+    int x,
+    int y,
+    const Card *card);
+
 #endif
