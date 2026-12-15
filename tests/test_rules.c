@@ -2381,6 +2381,70 @@ static void test_bloodmoon_and_minotaur(void)
 
 
 
+/* Brainstorm: discard the hand, then draw that many. */
+static void test_brainstorm(void)
+{
+    reset("Warrior");
+    give(0, "Goblin");
+    give(0, "Goblin");
+    give(0, "Goblin");
+    game.players[0].deck_position = 0;
+
+    cast(0, "Brainstorm");
+    CHECK(hand_count(0) == 3);
+    CHECK(game.players[0].deck_position == 3);
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+        CHECK(game.players[0].hand[i] == NULL ||
+              strcmp(game.players[0].hand[i]->name, "Warrior") == 0);
+}
+
+/* Thought Reaper: 1 magic damage to the enemy per card you discard. */
+static void test_thought_reaper(void)
+{
+    reset("Warrior");
+    put(0, 1, "Thought Reaper");
+    give(0, "Goblin");
+    give(0, "Goblin");
+    give(1, "Goblin");
+
+    cast(0, "Brainstorm");                   /* discards 2: 2 damage */
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP);
+
+    discard_card(&game, 1, 0);               /* the enemy's discard: nothing */
+    resolve_pending_effects(&game);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+}
+
+/* Realm of Oblivion: no draw step with 2+ cards; other draws hurt. */
+static void test_realm_of_oblivion(void)
+{
+    int before;
+
+    reset_game("Warrior");
+    begin_turn(&game);
+    game.players[0].mana = 3;
+    cast(0, "Realm of Oblivion");
+    CHECK(game.board.environment.active);
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)  /* P2 keeps 1 card */
+        if (i > 0)
+            game.players[1].hand[i] = NULL;
+
+    next_turn();                             /* P2: 1 card, draws, no damage */
+    CHECK(hand_count(1) == 2);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP);
+
+    before = hand_count(0);
+    CHECK(before >= 2);
+    next_turn();                             /* P1: 2+ cards, no draw */
+    CHECK(hand_count(0) == before);
+
+    draw_cards(&game, 0, 1);                 /* a draw outside the draw step */
+    resolve_pending_effects(&game);
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP - 1);
+}
+
 static void test_godhood(void)
 {
     reset("Warrior");
@@ -2524,6 +2588,9 @@ int main(void)
     run("phase 9: godhood at 100 HP", test_godhood);
     run("phase 9: dragon egg never hatches an egg", test_dragon_egg_never_an_egg);
     run("phase 9: scare", test_scare);
+    run("phase 9: brainstorm", test_brainstorm);
+    run("phase 9: thought reaper", test_thought_reaper);
+    run("phase 9: realm of oblivion", test_realm_of_oblivion);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

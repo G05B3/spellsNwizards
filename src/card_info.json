@@ -582,8 +582,8 @@
 				}]
 		}, {
 			"name":	"Spirit Haven",
-			"image_id":	-1,
-			"color_palette":	["light_cyan", "white"],
+			"image_id":	85,
+			"color_palette":	["light_cyan", "white", "crimson", "light_green"],
 			"card_type":	"environment",
 			"cost":	6,
 			"effects":	[{
@@ -618,8 +618,8 @@
 				}]
 		}, {
 			"name":	"Dragon's Den",
-			"image_id":	-1,
-			"color_palette":	["orange", "brown"],
+			"image_id":	84,
+			"color_palette":	["orange", "brown", "yellow", "red", "dark_gray"],
 			"card_type":	"environment",
 			"cost":	3,
 			"effects":	[{
@@ -652,8 +652,8 @@
 				}]
 		}, {
 			"name":	"Swamp",
-			"image_id":	-1,
-			"color_palette":	["purple", "olive"],
+			"image_id":	83,
+			"color_palette":	["purple", "olive", "brown", "dark_green", "light_purple"],
 			"card_type":	"environment",
 			"cost":	3,
 			"effects":	[{
@@ -684,8 +684,8 @@
 				}]
 		}, {
 			"name":	"Ballista",
-			"image_id":	-1,
-			"color_palette":	["brown", "gray"],
+			"image_id":	87,
+			"color_palette":	["brown", "gray", "white"],
 			"card_type":	"artifact",
 			"cost":	1,
 			"usage":	8,
@@ -718,8 +718,8 @@
 				}]
 		}, {
 			"name":	"Counter",
-			"image_id":	-1,
-			"color_palette":	["magenta", "white"],
+			"image_id":	82,
+			"color_palette":	["red"],
 			"card_type":	"spell",
 			"cost":	2,
 			"effects":	[{
@@ -728,8 +728,8 @@
 				}]
 		}, {
 			"name":	"Void Staff",
-			"image_id":	-1,
-			"color_palette":	["purple", "dark_gray"],
+			"image_id":	86,
+			"color_palette":	["purple", "dark_purple", "light_purple", "light_purple", "gray"],
 			"card_type":	"artifact",
 			"cost":	3,
 			"usage":	3,
@@ -851,8 +851,8 @@
 				}]
 		}, {
 			"name":	"Shield Bearer",
-			"image_id":	-1,
-			"color_palette":	["light_brown", "gray"],
+			"image_id":	9,
+			"color_palette":	["light_brown", "white"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	5,
@@ -908,8 +908,8 @@
 				}]
 		}, {
 			"name":	"Swamp King",
-			"image_id":	-1,
-			"color_palette":	["dark_green", "olive"],
+			"image_id":	73,
+			"color_palette":	["dark_green", "yellow", "white", "olive", "purple", "light_green"],
 			"card_type":	"creature",
 			"atk":	4,
 			"hp":	7,
@@ -1182,8 +1182,8 @@
 				}]
 		}, {
 			"name":	"Slime",
-			"image_id":	-1,
-			"color_palette":	["lime", "green"],
+			"image_id":	75,
+			"color_palette":	["lime", "green", "white", "dark_green"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1595,8 +1595,8 @@
 				}]
 		}, {
 			"name":	"Nullify",
-			"image_id":	-1,
-			"color_palette":	["white", "gray"],
+			"image_id":	81,
+			"color_palette":	["white", "gray", "dark_gray"],
 			"card_type":	"spell",
 			"cost":	4,
 			"effects":	[{
@@ -1607,8 +1607,8 @@
 				}]
 		}, {
 			"name":	"Void Zone",
-			"image_id":	-1,
-			"color_palette":	["purple", "black"],
+			"image_id":	79,
+			"color_palette":	["dark_purple", "purple", "light_purple", "gray"],
 			"card_type":	"spell",
 			"cost":	7,
 			"effects":	[{
@@ -1618,7 +1618,7 @@
 				}]
 		}, {
 			"name":	"Minimize",
-			"image_id":	-1,
+			"image_id":	77,
 			"color_palette":	["pink", "purple"],
 			"card_type":	"spell",
 			"cost":	3,
@@ -1707,8 +1707,8 @@
 				}]
 		}, {
 			"name":	"Orym, the Keen Eye",
-			"image_id":	-1,
-			"color_palette":	["dark_green", "yellow"],
+			"image_id":	72,
+			"color_palette":	["yellow", "light_yellow", "dark_orange", "lime", "light_blue", "white"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	3,
@@ -2158,7 +2158,7 @@
 				}]
 		}, {
 			"name":	"Draining Song",
-			"image_id":	-1,
+			"image_id":	78,
 			"color_palette":	["pink", "cyan"],
 			"card_type":	"spell",
 			"cost":	3,
@@ -2195,7 +2195,7 @@
 				}]
 		}, {
 			"name":	"Tidal Wave",
-			"image_id":	-1,
+			"image_id":	76,
 			"color_palette":	["blue", "white"],
 			"card_type":	"spell",
 			"cost":	4,
@@ -2262,8 +2262,8 @@
 				}]
 		}, {
 			"name":	"Fated Meteor",
-			"image_id":	-1,
-			"color_palette":	["red", "orange"],
+			"image_id":	89,
+			"color_palette":	["red", "orange", "yellow", "rust"],
 			"card_type":	"spell",
 			"cost":	8,
 			"effects":	[{
@@ -2281,8 +2281,8 @@
 				}]
 		}, {
 			"name":	"Mana Burst",
-			"image_id":	-1,
-			"color_palette":	["cyan", "magenta"],
+			"image_id":	55,
+			"color_palette":	["light_blue", "blue", "purple"],
 			"card_type":	"spell",
 			"cost":	1,
 			"effects":	[{
@@ -2367,8 +2367,8 @@
 				}]
 		}, {
 			"name":	"Mana Furnace",
-			"image_id":	-1,
-			"color_palette":	["orange", "cyan"],
+			"image_id":	88,
+			"color_palette":	["rust", "cyan", "light_cyan", "dark_gray"],
 			"card_type":	"artifact",
 			"cost":	1,
 			"usage":	6,
@@ -2452,6 +2452,64 @@
 					"side":	"enemy",
 					"status":	"flinch",
 					"amount":	1
+				}]
+		}, {
+			"name":	"Brainstorm",
+			"image_id":	70,
+			"color_palette":	["yellow", "white", "gray"],
+			"card_type":	"spell",
+			"cost":	1,
+			"effects":	[{
+					"id":	6,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	-1
+				}, {
+					"id":	5,
+					"trigger":	"on_cast",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	1,
+					"per":	{
+						"count":	"discarded"
+					}
+				}]
+		}, {
+			"name":	"Thought Reaper",
+			"image_id":	71,
+			"color_palette":	["dark_gray", "gray", "mint", "dark_purple", "light_purple"],
+			"card_type":	"creature",
+			"atk":	1,
+			"hp":	2,
+			"cost":	2,
+			"race":	["undead"],
+			"atk_type":	"Magic",
+			"effects":	[{
+					"id":	9,
+					"trigger":	"card_discarded",
+					"watch":	"ally",
+					"target":	"player",
+					"side":	"enemy",
+					"amount":	1,
+					"damage_type":	"magic"
+				}]
+		}, {
+			"name":	"Realm of Oblivion",
+			"image_id":	80,
+			"color_palette":	["dark_purple", "purple", "light_purple", "white", "dark_gray"],
+			"card_type":	"environment",
+			"cost":	3,
+			"effects":	[{
+					"id":	34,
+					"trigger":	"passive",
+					"amount":	2
+				}, {
+					"id":	9,
+					"trigger":	"card_drawn",
+					"target":	"subject",
+					"amount":	1,
+					"damage_type":	"magic"
 				}]
 		}]
 }

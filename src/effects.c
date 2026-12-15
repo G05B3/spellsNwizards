@@ -192,6 +192,9 @@ static int measure_value(
     case MEASURE_TRIGGER_AMOUNT:
         return pending->trigger_amount;
 
+    case MEASURE_DISCARDED:
+        return game->last_discarded;
+
     case MEASURE_OWN_COUNTERS:
         self = source_state(game, pending);
 
@@ -575,6 +578,62 @@ static int collect_watchers(
 }
 
 
+/*
+    "Whenever you discard a card" (Thought Reaper), "whenever
+    a player draws a card outside the draw step" (Realm of
+    Oblivion). `side` is relative to the watcher's owner;
+    the "subject" is the player who discarded / drew.
+*/
+static void queue_player_watchers(
+    GameState *game,
+    const GameEvent *event)
+{
+    CardInstance *watchers[1 + PLAYER_COUNT * BOARD_SLOTS];
+    SlotRef where[1 + PLAYER_COUNT * BOARD_SLOTS];
+    CardInstance subject;
+    EffectTrigger trigger;
+    int count;
+
+    if (event->type == EV_CARD_DRAWN)
+    {
+        if (game->in_draw_step)
+            return;
+        trigger = TRIGGER_CARD_DRAWN;
+    }
+    else
+        trigger = TRIGGER_CARD_DISCARDED;
+
+    if (game->resolving_trigger == trigger || event->player < 0 || event->player >= PLAYER_COUNT)
+        return;
+
+    memset(&subject, 0, sizeof(subject));
+    subject.owner = event->player;
+
+    count = collect_watchers(game, watchers, where);
+
+    for (int w = 0; w < count; w++)
+    {
+        const Card *card = watchers[w]->card;
+
+        for (int i = 0; i < card->effect_count; i++)
+        {
+            const Effect *effect = &card->effects[i];
+
+            if (effect->trigger != trigger)
+                continue;
+
+            if ((effect->watch_side == SIDE_ALLY && event->player != watchers[w]->owner) ||
+                (effect->watch_side == SIDE_ENEMY && event->player == watchers[w]->owner))
+            {
+                continue;
+            }
+
+            queue_whenever(game, watchers[w], where[w], i, no_slot(), &subject, 1);
+        }
+    }
+}
+
+
 void queue_event_watchers(
     GameState *game,
     const GameEvent *event)
@@ -588,6 +647,12 @@ void queue_event_watchers(
 
     if (game == NULL || event == NULL)
         return;
+
+    if (event->type == EV_CARD_DISCARDED || event->type == EV_CARD_DRAWN)
+    {
+        queue_player_watchers(game, event);
+        return;
+    }
 
     switch (event->type)
     {
@@ -875,6 +940,8 @@ static void discard_effect(
     int player,
     int amount)
 {
+    game->last_discarded = 0;
+
     for (int n = 0; amount == EFFECT_ALL || n < amount; n++)
     {
         int cards[MAX_HAND_SIZE];
@@ -889,7 +956,7 @@ static void discard_effect(
         if (count == 0)
             return;
 
-        discard_card(game, player, cards[rand() % count]);
+        game->last_discarded += discard_card(game, player, cards[rand() % count]);
     }
 }
 
@@ -1588,7 +1655,9 @@ void apply_effect(
         return;
 
     case EFFECT_DRAW:
-        draw_effect(game, effect_player(pending, effect), effect->amount);
+        draw_effect(game, effect_player(pending, effect),
+                    effect->amount == EFFECT_ALL ? EFFECT_ALL
+                                                 : effect->amount * effect_scale(game, pending, effect));
         return;
 
     case EFFECT_DISCARD:
@@ -2444,6 +2513,16 @@ static void whenever_label(
         snprintf(out, size, "Whenever %s gets %s", subject,
                  effect->status != STATUS_COUNT ? status_name(effect->status) : "a status");
         break;
+    case TRIGGER_CARD_DISCARDED:
+        snprintf(out, size, "Whenever %s a card",
+                 effect->watch_side == SIDE_ALLY ? "you discard" :
+                 effect->watch_side == SIDE_ENEMY ? "the enemy discards" : "a player discards");
+        break;
+    case TRIGGER_CARD_DRAWN:
+        snprintf(out, size, "Whenever %s a card (not in the draw step)",
+                 effect->watch_side == SIDE_ALLY ? "you draw" :
+                 effect->watch_side == SIDE_ENEMY ? "the enemy draws" : "a player draws");
+        break;
     case TRIGGER_ANY_DEATH:
         if (effect->side != SIDE_ANY || effect->race != ANY_RACE || effect->other)
         {
@@ -2498,6 +2577,9 @@ static void measure_text(
         break;
     case MEASURE_KILLED_BY:
         snprintf(out, size, "%s", status_name(measure->status));
+        break;
+    case MEASURE_DISCARDED:
+        snprintf(out, size, "card discarded");
         break;
     default:
         out[0] = '\0';
@@ -2682,7 +2764,7 @@ void describe_effect(
                  effect->amount,
                  effect->damage_type != ATTACK_NONE ? attack_type_name(effect->damage_type) : "",
                  effect->damage_type != ATTACK_NONE ? " " : "",
-                 effect->target == EFFECT_TARGET_SUBJECT ? "its owner" : targets,
+                 effect->target == EFFECT_TARGET_SUBJECT ? (effect->trigger == TRIGGER_CARD_DRAWN || effect->trigger == TRIGGER_CARD_DISCARDED ? "that player" : "its owner") : targets,
                  effect->or_player ? " (the enemy player if there is none)" : "");
         break;
 
@@ -2697,6 +2779,11 @@ void describe_effect(
     case EFFECT_MANA_INCOME:
         snprintf(what, sizeof(what), "%+d mana per turn%s", effect->amount,
                  effect->side == SIDE_ALLY ? " for you" : "");
+        break;
+
+    case EFFECT_DRAW_STEP_LIMIT:
+        snprintf(what, sizeof(what), "players with %d+ cards in hand don't draw in the draw step",
+                 effect->amount);
         break;
 
     case EFFECT_NULLIFY_ABILITY:

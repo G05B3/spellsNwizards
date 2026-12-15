@@ -216,7 +216,10 @@ static const ColorEntry color_table[] =
     {"blood_red",  BLOOD_RED,  124},
     {"crimson",    CRIMSON,    160},
     {"dark_orange", DARK_ORANGE, 166},
-    {"rust",       RUST,       130}
+    {"rust",       RUST,       130},
+    {"mint",       MINT,       121},
+    {"dark_purple", DARK_PURPLE, 54},
+    {"light_purple", LIGHT_PURPLE, 183}
 };
 
 

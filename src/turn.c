@@ -152,7 +152,12 @@ void begin_turn(
     if (game->turns_taken[player] > 1)
         change_mana(game, player, 1 + extra_mana_income(game, player));
 
-    draw_cards(game, player, 1);
+    if (!draw_step_skipped(game, player))
+    {
+        game->in_draw_step = true;
+        draw_cards(game, player, 1);
+        game->in_draw_step = false;
+    }
 
     /*
         "Each turn" effects (Call Kin, environments,

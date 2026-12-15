@@ -88,4 +88,94 @@ void draw_sea_rock(
     int y,
     const Card *card);
 
+void draw_bulb(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_thought_reaper(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_orym(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_slime(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_tidal_wave(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_minimize(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_draining_song(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_void_zone(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_oblivion_eye(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_broken_rune(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_counter_sign(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_swamp(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_dragons_den(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_spirit_haven(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_void_staff(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_ballista(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_mana_furnace(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_fated_meteor(
+    int x,
+    int y,
+    const Card *card);
+
 #endif

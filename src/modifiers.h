@@ -35,6 +35,14 @@ int extra_mana_income(
     int player);
 
 /*
+    Realm of Oblivion: `player` skips the draw step's draw
+    (they hold at least the effect's amount of cards).
+*/
+bool draw_step_skipped(
+    const GameState *game,
+    int player);
+
+/*
     Mana Generation / Mana Harvest, unless nullified.
 */
 int effective_mana_generation(

@@ -168,6 +168,7 @@ typedef enum
     EFFECT_ADD_TO_HAND = 31,      // put `card` into the hand (unique: only if not already there)
     EFFECT_SACRIFICE_FOR_ATK = 32,// destroy own creatures named `card` without their stored mana; the target gets +ATK = that mana
     EFFECT_TRIDENT = 33,          // linked: the previous target deals its ATK (x2 if `card`) if it's of race R
+    EFFECT_DRAW_STEP_LIMIT = 34,  // passive: in the draw step, players with X+ cards in hand don't draw (Realm of Oblivion)
     EFFECT_ID_COUNT
 } EffectId;
 
@@ -194,6 +195,8 @@ typedef enum
     TRIGGER_ATK_GAINED,     // a creature gains ATK (trigger amount = the gain)
     TRIGGER_HP_GAINED,      // a creature is healed or gains HP (trigger amount)
     TRIGGER_STATUS_GAINED,  // a creature gets counters of `status` (trigger amount)
+    TRIGGER_CARD_DISCARDED, // a player (side) discards a card; "subject" = that player
+    TRIGGER_CARD_DRAWN,     // a player (side) draws a card outside the draw step; "subject" = that player
     TRIGGER_COUNT
 } EffectTrigger;
 
@@ -224,6 +227,7 @@ typedef enum
     MEASURE_TRIGGER_AMOUNT, // how much was gained (whenever-triggers)
     MEASURE_OWN_COUNTERS,   // the card's own counters, except Decay and Blight
     MEASURE_KILLED_BY,      // 1 if the card died to `status` damage
+    MEASURE_DISCARDED,      // cards discarded by the card's previous effect (Brainstorm)
     MEASURE_COUNT
 } MeasureKind;
 
@@ -253,6 +257,7 @@ typedef struct
 
     EffectTargetKind target;
     SideFilter side;
+    SideFilter watch_side;  // card_discarded / card_drawn: whose ("watch": ally / enemy; default any)
     bool other;
     int race;               // ANY_RACE or a RaceType
 

@@ -227,6 +227,52 @@ int extra_mana_income(
 }
 
 
+typedef struct
+{
+    int player;
+    const GameState *game;
+    int total;
+} HandQuery;
+
+static bool find_draw_limit(
+    const Effect *effect,
+    int owner,
+    void *context)
+{
+    HandQuery *sum = context;
+    int in_hand = 0;
+
+    if (!side_matches(effect, owner, sum->player))
+        return true;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (sum->game->players[sum->player].hand[i] != NULL)
+            in_hand++;
+    }
+
+    if (in_hand >= effect->amount)
+    {
+        sum->total = 1;
+        return false;
+    }
+
+    return true;
+}
+
+
+bool draw_step_skipped(
+    const GameState *game,
+    int player)
+{
+    HandQuery sum = { player, game, 0 };
+
+    for_each_passive(game, EFFECT_DRAW_STEP_LIMIT, find_draw_limit, &sum);
+
+    return sum.total > 0;
+}
+
+
 /*=========================================================
     Abilities
 =========================================================*/

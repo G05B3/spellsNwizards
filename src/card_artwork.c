@@ -27,8 +27,10 @@
     Chosen by the author (ascii_art_proposal.txt):
 
         Blood Moon, Frostbite, Shoal Fish, Scorched Lands,
-            Azroth, Mermaid, Remora, Scare - Joan G. Stark
+            Azroth, Mermaid, Remora, Scare, Brainstorm - Joan G. Stark
+        Orym, the Keen Eye - SSt (asciiart.website/art/6672)
         Dragon Egg, Leviathan Egg - Hayley Jane Wakenshaw (hjw)
+        Fated Meteor - after Joan G. Stark's Blood Moon
 =========================================================*/
 
 typedef struct
@@ -65,10 +67,13 @@ static const ArtCredit ART_CREDITS[] = {
     { "Azroth",          "Joan G. Stark (trimmed)" },
     { "Mermaid",         "Joan G. Stark (cropped)" },
     { "Scare",           "Joan G. Stark (trimmed)" },
+    { "Brainstorm",      "Joan G. Stark" },
+    { "Orym, the Keen Eye", "SSt (asciiart.website, cropped)" },
     { "Remora",          "Joan G. Stark (cropped, bubbles added)" },
     { "Dragon Egg",      "Hayley Jane Wakenshaw (cracks added)" },
     { "Leviathan Egg",   "Hayley Jane Wakenshaw (cracks added)" },
     { "Healing Spirit",  "Joan G. Stark (recoloured)" },
+    { "Fated Meteor",    "after Joan G. Stark's Blood Moon" },
 };
 
 
@@ -1000,6 +1005,34 @@ void draw_graveyard(
     draw_line(x + 1, y + 11, p[2], "^^^^^^^^^^^^^^^^^^^^");
 }
 
+
+/*
+    Swamp King: the Goblin Chieftain among swamp bubbles.
+*/
+void draw_swamp_king(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_goblin_chief(x, y, card);
+    draw_line(x + 2, y + 3, p[5], "O");
+    draw_line(x + 17, y + 3, p[5], "o");
+    draw_line(x + 1, y + 4, p[5], ".");
+    draw_line(x + 4, y + 4, p[5], "o");
+    draw_line(x + 16, y + 4, p[5], ".");
+    draw_line(x + 19, y + 4, p[5], "O");
+    draw_line(x + 20, y + 5, p[5], ".");
+    draw_line(x + 20, y + 6, p[5], "o");
+    draw_line(x + 2, y + 9, p[5], "o");
+    draw_line(x + 19, y + 9, p[5], "o");
+    draw_line(x + 1, y + 10, p[5], "O");
+    draw_line(x + 18, y + 10, p[5], ".");
+    draw_line(x + 20, y + 11, p[5], "O");
+}
+
+
 /*=========================================================
     Dispatcher
 =========================================================*/
@@ -1053,7 +1086,7 @@ void draw_image(
         draw_commander(x, y, card);
         break;
 
-    // Knight, Royal Guard
+    // Knight, Royal Guard, Shield Bearer
     case 9:
         draw_knight(x, y, card);
         break;
@@ -1354,6 +1387,101 @@ void draw_image(
     // Deep Sea Rock
     case 69:
         draw_sea_rock(x, y, card);
+        break;
+
+    // Brainstorm
+    case 70:
+        draw_bulb(x, y, card);
+        break;
+
+    // Thought Reaper
+    case 71:
+        draw_thought_reaper(x, y, card);
+        break;
+
+    // Orym, the Keen Eye
+    case 72:
+        draw_orym(x, y, card);
+        break;
+
+    // Swamp King
+    case 73:
+        draw_swamp_king(x, y, card);
+        break;
+
+    // Slime
+    case 75:
+        draw_slime(x, y, card);
+        break;
+
+    // Tidal Wave
+    case 76:
+        draw_tidal_wave(x, y, card);
+        break;
+
+    // Minimize
+    case 77:
+        draw_minimize(x, y, card);
+        break;
+
+    // Draining Song
+    case 78:
+        draw_draining_song(x, y, card);
+        break;
+
+    // Void Zone
+    case 79:
+        draw_void_zone(x, y, card);
+        break;
+
+    // Realm of Oblivion
+    case 80:
+        draw_oblivion_eye(x, y, card);
+        break;
+
+    // Nullify
+    case 81:
+        draw_broken_rune(x, y, card);
+        break;
+
+    // Counter
+    case 82:
+        draw_counter_sign(x, y, card);
+        break;
+
+    // Swamp
+    case 83:
+        draw_swamp(x, y, card);
+        break;
+
+    // Dragon's Den
+    case 84:
+        draw_dragons_den(x, y, card);
+        break;
+
+    // Spirit Haven
+    case 85:
+        draw_spirit_haven(x, y, card);
+        break;
+
+    // Void Staff
+    case 86:
+        draw_void_staff(x, y, card);
+        break;
+
+    // Ballista
+    case 87:
+        draw_ballista(x, y, card);
+        break;
+
+    // Mana Furnace
+    case 88:
+        draw_mana_furnace(x, y, card);
+        break;
+
+    // Fated Meteor
+    case 89:
+        draw_fated_meteor(x, y, card);
         break;
 
     default:

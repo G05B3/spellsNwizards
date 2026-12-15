@@ -741,7 +741,8 @@ static void parse_measure(
 {
     static const char *const KINDS[MEASURE_COUNT] = {
         "", "creatures", "counters", "enemy_cards", "own_atk",
-        "mana", "trigger_amount", "own_counters", "killed_by"
+        "mana", "trigger_amount", "own_counters", "killed_by",
+        "discarded"
     };
     const char *text;
     cJSON *item;
@@ -930,6 +931,14 @@ static void parse_effects(
             if (!strcasecmp(text, "ally"))        effect->side = SIDE_ALLY;
             else if (!strcasecmp(text, "enemy"))  effect->side = SIDE_ENEMY;
             else                                  effect->side = SIDE_ANY;
+        }
+
+        effect->watch_side = SIDE_ANY;
+
+        if ((text = json_string(item, "watch")) != NULL)
+        {
+            if (!strcasecmp(text, "ally"))        effect->watch_side = SIDE_ALLY;
+            else if (!strcasecmp(text, "enemy"))  effect->watch_side = SIDE_ENEMY;
         }
 
         effect->other = cJSON_IsTrue(cJSON_GetObjectItem(item, "other"));
@@ -1821,6 +1830,8 @@ const char *effect_trigger_name(
     case TRIGGER_ATK_GAINED:      return "atk_gained";
     case TRIGGER_HP_GAINED:       return "hp_gained";
     case TRIGGER_STATUS_GAINED:   return "status_gained";
+    case TRIGGER_CARD_DISCARDED:  return "card_discarded";
+    case TRIGGER_CARD_DRAWN:      return "card_drawn";
     default:                 return "";
     }
 }

@@ -48,7 +48,10 @@ typedef enum
     BLOOD_RED  = 124,
     CRIMSON    = 160,
     DARK_ORANGE = 166,
-    RUST       = 130
+    RUST       = 130,
+    MINT       = 121,
+    DARK_PURPLE = 54,
+    LIGHT_PURPLE = 183
 
 } Color;
 

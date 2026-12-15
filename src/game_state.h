@@ -187,6 +187,14 @@ typedef struct GameState
         same_target / linked effects of the same card.
     */
     EffectTrigger resolving_trigger;
+
+    /*
+        Cards discarded by the last discard effect (Brainstorm:
+        "then draw that many"), and whether the draw step's
+        draw is happening (card_drawn triggers ignore it).
+    */
+    int last_discarded;
+    bool in_draw_step;
     int resolve_serial;
     Target last_target;
     int last_target_uid;

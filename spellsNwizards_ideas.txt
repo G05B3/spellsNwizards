@@ -1086,7 +1086,32 @@ Type: Spell
 Mana: 4
 On cast: Choose target creature. Annihilate it, then spawn a copy of it (as it originally entered the Battlefield)
 --------------------------------------------------
-
+Scare
+Type: Spell
+Mana: 1
+On cast: Inflict Flinch 1 on all creatures controlled by the opponent.
+--------------------------------------------------
+Brainstorm
+Type: Spell
+Mana: 1
+On cast: Discard your hand, then draw that many cards.
+Note to self: the mana cost is 1 for such imense card draw because you discard your hand in the process.
+-------------------------------------------------- 130
+Thought Reaper
+Type: Creature
+Mana: 2
+ATK: 1
+HP: 2
+AtkType: Magic
+While active: Whenever you discard a card, the opponent takes 1 magic damage.
+Race: Undead
+--------------------------------------------------
+Realm of Oblivion
+Type: Environment
+Mana: 3
+Each turn: Players with 2 or more cards in hand do not draw for turn. Whenever a player draws a card (outside their draw step), they take 1 (Magic) damage.
+OST: Loop Hero: Death Tendency
+--------------------------------------------------
 
 Decks
 
@@ -1110,3 +1135,23 @@ Sea Kingdom
 1x Disenchant
 1x Paladin's Sword
 1x Paladin's Shield 
+
+Reaper Cycling
+
+3x Thought Reaper
+3x Brainstorm
+3x Book of Wisdom
+3x Magic Pumpkin
+3x Shield Bearer
+3x Amnesia
+3x Mind Mist
+3x Nullify
+2x Scare
+3x Antidote
+3x Counter
+2x Undertow
+2x Disenchant
+1x Void Zone
+1x Paladin's Shield
+1x Reflecting Shield
+1x Realm of Oblivion
