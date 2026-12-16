@@ -770,17 +770,17 @@ void draw_minimize(
 {
     const Color *p = card->palette;
 
-    draw_line(x + 10, y + 3, p[0], "|");
-    draw_line(x + 10, y + 4, p[0], "|");
-    draw_line(x + 10, y + 5, p[0], "V");
+    draw_line(x + 11, y + 3, p[0], "|");
+    draw_line(x + 11, y + 4, p[0], "|");
+    draw_line(x + 11, y + 5, p[0], "V");
     draw_line(x + 4, y + 7, p[0], "---->");
     draw_line(x + 11, y + 7, p[1], "o");
     draw_line(x + 14, y + 7, p[0], "<----");
     draw_line(x + 10, y + 8, p[1], "/|\\");
     draw_line(x + 10, y + 9, p[1], "/");
     draw_line(x + 12, y + 9, p[1], "\\");
-    draw_line(x + 10, y + 11, p[0], "^");
-    draw_line(x + 10, y + 12, p[0], "|");
+    draw_line(x + 11, y + 11, p[0], "^");
+    draw_line(x + 11, y + 12, p[0], "|");
 }
 
 /*
@@ -795,18 +795,14 @@ void draw_draining_song(
 
     draw_line(x + 11, y + 3, p[0], "______");
     draw_line(x + 10, y + 4, p[0], "|______|");
-    draw_line(x + 20, y + 4, p[1], ".");
-    draw_line(x + 6, y + 5, p[1], ".");
     draw_line(x + 10, y + 5, p[0], "|");
     draw_line(x + 17, y + 5, p[0], "|");
     draw_line(x + 10, y + 6, p[0], "|");
     draw_line(x + 17, y + 6, p[0], "|");
-    draw_line(x + 20, y + 6, p[1], "~");
     draw_line(x + 7, y + 7, p[0], "___|");
     draw_line(x + 14, y + 7, p[0], "___|");
     draw_line(x + 6, y + 8, p[0], "(___)");
     draw_line(x + 13, y + 8, p[0], "(___)");
-    draw_line(x + 20, y + 8, p[1], ".");
     draw_line(x + 8, y + 9, p[0], "'");
     draw_line(x + 15, y + 9, p[0], ":");
     draw_line(x + 5, y + 10, p[0], ".");
@@ -832,35 +828,38 @@ void draw_void_zone(
 {
     const Color *p = card->palette;
 
-    draw_line(x + 13, y + 3, p[0], "_.--._");
-    draw_line(x + 3, y + 4, p[3], ".");
-    draw_line(x + 10, y + 4, p[0], ".-'");
-    draw_line(x + 19, y + 4, p[0], "`");
-    draw_line(x + 8, y + 5, p[0], ",'");
-    draw_line(x + 12, y + 5, p[1], "_.--.");
-    draw_line(x + 3, y + 6, p[3], ".");
-    draw_line(x + 7, y + 6, p[0], "/");
-    draw_line(x + 10, y + 6, p[1], ",'");
-    draw_line(x + 13, y + 6, p[2], "__");
-    draw_line(x + 16, y + 6, p[1], "`.");
-    draw_line(x + 6, y + 7, p[0], "|");
-    draw_line(x + 9, y + 7, p[1], "/");
-    draw_line(x + 12, y + 7, p[2], "(");
-    draw_line(x + 14, y + 7, p[3], "@");
-    draw_line(x + 15, y + 7, p[2], ")");
+    draw_line(x + 4, y + 3, p[0], "__.--~~~~~--.__");
+    draw_line(x + 2, y + 4, p[3], ".");
+    draw_line(x + 13, y + 4, p[3], "'");
+    draw_line(x + 19, y + 4, p[0], "`\\");
+    draw_line(x + 4, y + 5, p[1], "_.--~~~~--._");
+    draw_line(x + 20, y + 5, p[0], "|");
+    draw_line(x + 2, y + 6, p[0], "/'");
+    draw_line(x + 7, y + 6, p[2], "_.-~~-._");
+    draw_line(x + 16, y + 6, p[1], "`\\");
+    draw_line(x + 20, y + 6, p[0], "|");
+    draw_line(x + 1, y + 7, p[0], "|");
+    draw_line(x + 5, y + 7, p[1], "/'");
+    draw_line(x + 11, y + 7, p[3], "@");
+    draw_line(x + 15, y + 7, p[2], "\\");
     draw_line(x + 18, y + 7, p[1], "|");
-    draw_line(x + 3, y + 8, p[3], ".");
-    draw_line(x + 6, y + 8, p[0], "|");
-    draw_line(x + 10, y + 8, p[1], "`.");
-    draw_line(x + 14, y + 8, p[2], "`-'");
-    draw_line(x + 19, y + 8, p[1], "/");
-    draw_line(x + 7, y + 9, p[0], "`.");
-    draw_line(x + 12, y + 9, p[1], "`-.__.'");
-    draw_line(x + 3, y + 10, p[0], "`.");
-    draw_line(x + 9, y + 10, p[0], "`-.");
-    draw_line(x + 17, y + 10, p[0], "_.'");
-    draw_line(x + 5, y + 11, p[0], "`-..__`---'");
-    draw_line(x + 18, y + 11, p[3], ".");
+    draw_line(x + 20, y + 7, p[0], "|");
+    draw_line(x + 1, y + 8, p[0], "|");
+    draw_line(x + 4, y + 8, p[1], "|");
+    draw_line(x + 8, y + 8, p[2], "`-.___.'");
+    draw_line(x + 18, y + 8, p[1], "|");
+    draw_line(x + 20, y + 8, p[0], "|");
+    draw_line(x + 1, y + 9, p[0], "|");
+    draw_line(x + 4, y + 9, p[1], "\\");
+    draw_line(x + 17, y + 9, p[1], "/");
+    draw_line(x + 20, y + 9, p[0], "|");
+    draw_line(x + 1, y + 10, p[0], "|");
+    draw_line(x + 5, y + 10, p[1], "`-.______.-'");
+    draw_line(x + 19, y + 10, p[0], "/");
+    draw_line(x + 2, y + 11, p[0], "\\");
+    draw_line(x + 10, y + 11, p[3], ".");
+    draw_line(x + 16, y + 11, p[0], "_.-'");
+    draw_line(x + 3, y + 12, p[0], "`~~---------'");
 }
 
 /*
@@ -885,10 +884,9 @@ void draw_oblivion_eye(
     draw_line(x + 2, y + 7, p[0], "<");
     draw_line(x + 6, y + 7, p[2], "(");
     draw_line(x + 8, y + 7, p[2], "(");
-    draw_line(x + 10, y + 7, p[3], "(@)");
-    draw_line(x + 14, y + 7, p[2], ")");
-    draw_line(x + 16, y + 7, p[2], ")");
-    draw_line(x + 20, y + 7, p[1], ">");
+    draw_line(x + 11, y + 7, p[3], "(@)");
+    draw_line(x + 15, y + 7, p[2], ")");
+    draw_line(x + 17, y + 7, p[2], ")");
     draw_line(x + 3, y + 8, p[0], "`-._");
     draw_line(x + 9, y + 8, p[2], "`----'");
     draw_line(x + 17, y + 8, p[1], "_.-'");
@@ -1057,31 +1055,31 @@ void draw_dragons_den(
     draw_line(x + 5, y + 3, p[0], "_.-'^^^^`-._");
     draw_line(x + 3, y + 4, p[1], ".'");
     draw_line(x + 17, y + 4, p[1], "`.");
-    draw_line(x + 2, y + 5, p[0], "/");
+    draw_line(x + 2, y + 5, p[1], "/");
     draw_line(x + 6, y + 5, p[4], ".------.");
-    draw_line(x + 17, y + 5, p[1], "\\");
-    draw_line(x + 1, y + 6, p[0], "/");
+    draw_line(x + 19, y + 5, p[1], "\\");
+    draw_line(x + 1, y + 6, p[1], "/");
     draw_line(x + 5, y + 6, p[4], ".'");
     draw_line(x + 15, y + 6, p[4], "`.");
     draw_line(x + 20, y + 6, p[1], "\\");
-    draw_line(x + 1, y + 7, p[0], "|");
+    draw_line(x + 1, y + 7, p[1], "|");
     draw_line(x + 4, y + 7, p[4], "/");
     draw_line(x + 8, y + 7, p[3], "<>");
     draw_line(x + 12, y + 7, p[3], "<>");
     draw_line(x + 17, y + 7, p[4], "\\");
     draw_line(x + 20, y + 7, p[1], "|");
-    draw_line(x + 1, y + 8, p[0], "|");
+    draw_line(x + 1, y + 8, p[1], "|");
     draw_line(x + 4, y + 8, p[4], "|");
     draw_line(x + 17, y + 8, p[4], "|");
     draw_line(x + 20, y + 8, p[1], "|");
-    draw_line(x + 1, y + 9, p[0], "|");
+    draw_line(x + 1, y + 9, p[1], "|");
     draw_line(x + 4, y + 9, p[4], "|");
     draw_line(x + 8, y + 9, p[2], "_.o");
     draw_line(x + 11, y + 9, p[0], "$");
     draw_line(x + 12, y + 9, p[2], "o._");
     draw_line(x + 17, y + 9, p[4], "|");
     draw_line(x + 20, y + 9, p[1], "|");
-    draw_line(x + 1, y + 10, p[0], "|__|");
+    draw_line(x + 1, y + 10, p[1], "|__|");
     draw_line(x + 5, y + 10, p[2], "_.-o");
     draw_line(x + 9, y + 10, p[0], "$");
     draw_line(x + 10, y + 10, p[2], "o");
@@ -1135,9 +1133,8 @@ void draw_spirit_haven(
     draw_line(x + 7, y + 6, p[1], "'");
     draw_line(x + 11, y + 6, p[0], "~");
     draw_line(x + 19, y + 6, p[1], ".");
-    draw_line(x + 3, y + 7, p[0], "~");
-    draw_line(x + 4, y + 7, p[2], "_______________");
-    draw_line(x + 3, y + 8, p[0], "`--|-------|--'");
+    draw_line(x + 3, y + 7, p[2], "_______________");
+    draw_line(x + 3, y + 8, p[2], "`--|-------|--'");
     draw_line(x + 20, y + 8, p[0], ",");
     draw_line(x + 2, y + 9, p[1], ".");
     draw_line(x + 6, y + 9, p[2], "|");
@@ -1165,28 +1162,42 @@ void draw_void_staff(
 {
     const Color *p = card->palette;
 
+    draw_line(x + 1, y + 3, p[3], "'");
     draw_line(x + 4, y + 3, p[3], ".");
     draw_line(x + 9, y + 3, p[2], ".---.");
     draw_line(x + 18, y + 3, p[3], "'");
+    draw_line(x + 20, y + 3, p[3], ".");
+    draw_line(x + 3, y + 4, p[3], ".");
     draw_line(x + 6, y + 4, p[0], "\\");
     draw_line(x + 8, y + 4, p[2], "(");
     draw_line(x + 9, y + 4, p[1], "#####");
     draw_line(x + 14, y + 4, p[2], ")");
     draw_line(x + 16, y + 4, p[0], "/");
+    draw_line(x + 18, y + 4, p[3], "'");
     draw_line(x + 4, y + 5, p[3], "'");
     draw_line(x + 7, y + 5, p[0], "\\");
     draw_line(x + 9, y + 5, p[2], "`---'");
     draw_line(x + 15, y + 5, p[0], "/");
     draw_line(x + 18, y + 5, p[3], ".");
+    draw_line(x + 5, y + 6, p[3], "'");
     draw_line(x + 8, y + 6, p[0], "`.");
     draw_line(x + 10, y + 6, p[4], ")|(");
     draw_line(x + 13, y + 6, p[0], ".'");
+    draw_line(x + 16, y + 6, p[3], ".");
+    draw_line(x + 7, y + 7, p[3], ".");
     draw_line(x + 10, y + 7, p[4], "/|\\");
+    draw_line(x + 14, y + 7, p[3], "'");
+    draw_line(x + 5, y + 8, p[3], "'");
     draw_line(x + 11, y + 8, p[0], "|");
+    draw_line(x + 15, y + 8, p[3], ".");
+    draw_line(x + 8, y + 9, p[3], "'");
     draw_line(x + 11, y + 9, p[0], "|");
     draw_line(x + 11, y + 10, p[0], "|");
+    draw_line(x + 13, y + 10, p[3], ".");
+    draw_line(x + 7, y + 11, p[3], ".");
     draw_line(x + 11, y + 11, p[0], "|");
     draw_line(x + 11, y + 12, p[0], "|");
+    draw_line(x + 14, y + 12, p[3], "'");
 }
 
 /*
@@ -1236,29 +1247,29 @@ void draw_mana_furnace(
 {
     const Color *p = card->palette;
 
-    draw_line(x + 13, y + 3, p[3], "||");
+    draw_line(x + 14, y + 3, p[3], "||");
     draw_line(x + 17, y + 3, p[1], ".");
-    draw_line(x + 5, y + 4, p[3], "_________||___");
-    draw_line(x + 4, y + 5, p[0], "|__|__|__|__|__|");
+    draw_line(x + 5, y + 4, p[3], "_________||_____");
+    draw_line(x + 4, y + 5, p[0], "|__|__|__|__|__|_");
     draw_line(x + 4, y + 6, p[0], "|_|");
     draw_line(x + 9, y + 6, p[1], "(");
     draw_line(x + 11, y + 6, p[1], ")");
     draw_line(x + 13, y + 6, p[1], ")");
-    draw_line(x + 16, y + 6, p[0], "|_|");
+    draw_line(x + 16, y + 6, p[0], "|_|__");
     draw_line(x + 4, y + 7, p[0], "|__|");
     draw_line(x + 9, y + 7, p[1], "(");
     draw_line(x + 12, y + 7, p[1], ")");
     draw_line(x + 13, y + 7, p[2], ")(");
-    draw_line(x + 16, y + 7, p[0], "|__|");
+    draw_line(x + 16, y + 7, p[0], "|__|_");
     draw_line(x + 4, y + 8, p[0], "|_|_");
     draw_line(x + 8, y + 8, p[1], "(");
     draw_line(x + 10, y + 8, p[2], "())");
     draw_line(x + 13, y + 8, p[1], "(");
-    draw_line(x + 15, y + 8, p[0], "_|_|");
+    draw_line(x + 15, y + 8, p[0], "_|_|__");
     draw_line(x + 4, y + 9, p[0], "|__|");
     draw_line(x + 8, y + 9, p[3], "========");
-    draw_line(x + 16, y + 9, p[0], "|__|");
-    draw_line(x + 4, y + 10, p[0], "|_|__|__|__|__|_|");
+    draw_line(x + 16, y + 9, p[0], "|__|_");
+    draw_line(x + 4, y + 10, p[0], "|_|__|__|__|__|__");
     draw_line(x + 3, y + 11, p[3], "/================\\");
 }
 

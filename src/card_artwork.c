@@ -800,9 +800,18 @@ void draw_knight(
     draw_line(x + 1, y + 7, p[0], "       /.--.\\       ");
     draw_line(x + 1, y + 8, p[0], "       |====|       ");
     draw_line(x + 1, y + 9, p[0], "       |`::`|       ");
-    draw_line(x + 1, y + 10, p[0], "   .-;`\\..../`;_.-^-");
-    draw_line(x + 1, y + 11, p[0], "  /  |...::..|`   : ");
-    draw_line(x + 1, y + 12, p[0], " |   /'''::''|   .:.");
+    /* the shield (bottom right, with the torso edge it hangs on) has its own colour, p[2] */
+    draw_line(x + 1, y + 10, p[0], "   .-;`\\..../`;");
+    draw_line(x + 16, y + 10, p[2], "_.-^-");
+    draw_line(x + 1, y + 11, p[0], "  /  |...::..");
+    draw_line(x + 14, y + 11, p[2], "|`");
+    draw_line(x + 16, y + 11, p[0], "   ");
+    draw_line(x + 19, y + 11, p[2], ":");
+    draw_line(x + 20, y + 11, p[0], " ");
+    draw_line(x + 1, y + 12, p[0], " |   /'''::''");
+    draw_line(x + 14, y + 12, p[2], "|");
+    draw_line(x + 15, y + 12, p[0], "   ");
+    draw_line(x + 18, y + 12, p[2], ".:.");
 }
 
 /*=========================================================
@@ -1017,6 +1026,24 @@ void draw_swamp_king(
     const Color *p = card->palette;
 
     draw_goblin_chief(x, y, card);
+
+    /* the hat makes way for the King's crown (without its top ".+.", one wider) */
+    draw_line(x + 6, y + 3, p[0], "          ");
+    draw_line(x + 6, y + 4, p[0], "          ");
+    draw_line(x + 6, y + 5, p[0], "          ");
+    draw_line(x + 6, y + 3, p[3], "(^");
+    draw_line(x + 8, y + 3, p[6], "\\/");
+    draw_line(x + 10, y + 3, p[3], "^^");
+    draw_line(x + 12, y + 3, p[6], "\\/");
+    draw_line(x + 14, y + 3, p[3], "^)");
+    draw_line(x + 7, y + 4, p[3], "\\");
+    draw_line(x + 8, y + 4, p[7], "@");
+    draw_line(x + 9, y + 4, p[6], "*");
+    draw_line(x + 10, y + 4, p[8], "@@");
+    draw_line(x + 12, y + 4, p[6], "*");
+    draw_line(x + 13, y + 4, p[7], "@");
+    draw_line(x + 14, y + 4, p[3], "/");
+    draw_line(x + 7, y + 5, p[3], "{______}");
     draw_line(x + 2, y + 3, p[5], "O");
     draw_line(x + 17, y + 3, p[5], "o");
     draw_line(x + 1, y + 4, p[5], ".");

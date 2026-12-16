@@ -98,7 +98,7 @@
 		}, {
 			"name":	"Knight",
 			"image_id":	9,
-			"color_palette":	["gray", "red"],
+			"color_palette":	["gray", "red", "gray"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	4,
@@ -836,7 +836,7 @@
 		}, {
 			"name":	"Royal Guard",
 			"image_id":	9,
-			"color_palette":	["dark_gray", "yellow"],
+			"color_palette":	["dark_gray", "yellow", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	4,
@@ -852,7 +852,7 @@
 		}, {
 			"name":	"Shield Bearer",
 			"image_id":	9,
-			"color_palette":	["light_brown", "white"],
+			"color_palette":	["light_brown", "white", "white"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	5,
@@ -909,7 +909,7 @@
 		}, {
 			"name":	"Swamp King",
 			"image_id":	73,
-			"color_palette":	["dark_green", "yellow", "white", "olive", "purple", "light_green"],
+			"color_palette":	["dark_green", "yellow", "white", "yellow", "purple", "light_green", "red", "lime", "blue"],
 			"card_type":	"creature",
 			"atk":	4,
 			"hp":	7,
@@ -2159,7 +2159,7 @@
 		}, {
 			"name":	"Draining Song",
 			"image_id":	78,
-			"color_palette":	["pink", "cyan"],
+			"color_palette":	["pink"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -2282,7 +2282,7 @@
 		}, {
 			"name":	"Mana Burst",
 			"image_id":	55,
-			"color_palette":	["light_blue", "blue", "purple"],
+			"color_palette":	["pink", "purple", "pink"],
 			"card_type":	"spell",
 			"cost":	1,
 			"effects":	[{
@@ -2368,7 +2368,7 @@
 		}, {
 			"name":	"Mana Furnace",
 			"image_id":	88,
-			"color_palette":	["rust", "cyan", "light_cyan", "dark_gray"],
+			"color_palette":	["rust", "purple", "pink", "dark_gray"],
 			"card_type":	"artifact",
 			"cost":	1,
 			"usage":	6,
