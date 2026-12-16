@@ -64,7 +64,7 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] **Mana Generation X**: stores X at the start of each of its owner's turns; the stored mana goes to the owner when it dies.
 - [x] Win/lose: HP ≤ 0; decked out + empty hand + empty side → loses at any moment; both at once → draw. `EV_GAME_OVER` message.
 - [x] Prompts and log say whose turn and which phase it is.
-- [ ] Proper end screen (currently a message in the event log, then any key exits).
+- [x] Proper end screen (`end_screen` in `menu.c`, stats from `game_stats.c`): banner, how the game ended, round, both players' stats, then Play again / New decks / Title screen.
 
 ## Phase 3 — Simple AI → **first playable milestone** ✅
 
@@ -85,7 +85,7 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 
 ## Card coverage (as of Phase 9)
 
-`src/card_info.json` has **128 cards**: every card of the ideas file, plus Counter, Void Staff and Reflecting Shield (Phase 7). All of them work as written (interpretations listed in Phase 9 and the open questions). 47 have ASCII art; the 81 added in Phase 9 (and a few earlier ones) show "Unknown Art" until they get a picture.
+`src/card_info.json` has **132 cards**: every card of the ideas file, plus Counter, Void Staff and Reflecting Shield (Phase 7) and the author's Scare, Brainstorm, Thought Reaper and Realm of Oblivion. All of them work as written (interpretations listed in Phase 9 and the open questions). 112 have ASCII art; the 20 without are listed under "Claude-drawn art" in Phase 9.
 
 ## Phase 4 — Status system ✅
 
@@ -165,11 +165,8 @@ Existing IDs extended: 7 summon with target `subject` (in the dead creature's sl
 - [x] Board outline in the environment's colour; Usage on the card ("U5") and in inspection.
 - [x] AI: environment / artifact casts judged at the start of its next turn.
 - [x] 12 tests; AI-vs-AI games with these cards: no illegal actions.
-- [ ] **Art**: Paladin's Shield is ported; the other environments and artifacts still show "Unknown Art" (see Phase 9).
-- [ ] Deferred (need rules or other mechanics):
-  - Deep Sea Kingdom (needs sea creatures; "whenever a creature is cast" multi-attack rewrite);
-  - Mana Furnace (needs the Magic Spirit card);
-  - Disenchant / Blacksmith (artifact removal / +2 Usage effects).
+- [x] **Art**: every environment and artifact has a picture now except Deep Sea Kingdom (see Phase 9).
+- [x] Deferred cards, done in Phase 9: Deep Sea Kingdom, Mana Furnace, Disenchant, Blacksmith.
 
 ## Phase 7 — Casting stack & responses ✅
 
@@ -184,7 +181,7 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 - [x] AI: responds by simulating each possible response against letting the stack resolve (only in the real game: inside simulations nobody responds, so the AI doesn't predict responses to its own casts).
 - [x] Test decks: Counter in Frost Legion, Dragon's Hoard and Crypt of Bones; Reflecting Shield in Frost Legion; Void Staff in Dragon's Hoard.
 - [ ] Respond to activated artifact abilities / attacks? Currently only casting a card opens a response window.
-- [ ] Art for Counter and Void Staff (Reflecting Shield is a Paladin's Shield reskin).
+- [x] Art for Counter and Void Staff (Reflecting Shield is a Paladin's Shield reskin).
 - [x] Spells can target players: `"players": true` on a chosen-target effect (Lightning Bolt) adds both players (filtered by `side`) to its targets, whatever is on the board. The "only an empty board" rule is for combat only.
 
 ## Phase 8 — Graphical client (window) ✅ (first version)
@@ -257,7 +254,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] Per-environment music (see above).
 - [x] Music as OGG (the author converted it), plus environment themes (the music switches from Battle1 to the environment's theme when one enters; `assets/audio/<card name slug>`) and a victory theme. Rules and the deck builder use CheckCards.
 - [x] All themes are Ogg Vorbis now (the author re-exported the Opus ones); every file in `assets/audio/` decodes.
-- [ ] Themes still missing: Snow Storm, Scorched Lands.
+- [ ] Themes still missing: Snow Storm, Scorched Lands, Realm of Oblivion.
 - [x] Copy limits on (3 creature / spell, 1 artifact / environment).
 - [x] **In-game deck builder** (`deck_editor.c`, title menu): copies per card with [-]/[+], filters, front card, rename, save at 40 cards; keyboard and mouse (wheel scrolls).
 - [x] **Godhood**: 100+ HP at the end of your own turn wins (question 27).
@@ -266,7 +263,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] **Player name** on the title menu ("Name: …"), saved in `settings.json` (default "Player").
 - [x] Art for Necromance (reaper), Necromancer's Scythe (the scythe, shortened, without the hand) and Deep Sea Rock (the author's draft).
 - [x] AI: banked mana counts only up to 10 (`AI_MANA_VALUE_CAP`), and on-death effects add value (`AI_DEATH_EFFECT_WEIGHT`), so it no longer holds creatures with 100+ mana or refuses decaying eggs. AI-vs-AI over 14 decks: 195/196 games finish (was 192), 17.2 rounds on average (was 19.6).
-- [x] **New cards** (author's): Brainstorm (discard hand, draw that many; measure `discarded`), Thought Reaper (trigger `card_discarded`, field `watch`), Realm of Oblivion (passive effect 34 draw-step limit + trigger `card_drawn`, not in the draw step; no theme yet). Art: Brainstorm (jgs bulb), Thought Reaper (Necromance reskin), Orym (SSt bust, cropped). Deck: Reaper Cycling.
+- [x] **New cards** (author's): Brainstorm (discard hand, draw that many; measure `discarded`), Thought Reaper (trigger `card_discarded`, field `watch`; damage = its ATK per discard, balance patch), Realm of Oblivion (passive effect 34 draw-step limit + trigger `card_drawn`, not in the draw step; no theme yet). Art: Brainstorm (jgs bulb), Thought Reaper (Necromance reskin), Orym (SSt bust, cropped). Deck: Reaper Cycling.
 - [x] **Claude-drawn art** (approved ideas): Slime, Tidal Wave, Minimize, Draining Song, Void Zone, Realm of Oblivion (eye in the void), Nullify (cracked rune), Counter (red X in `#`), Swamp, Dragon's Den, Spirit Haven, Void Staff, Ballista, Mana Furnace, Fated Meteor (after the Blood Moon, with Fireball flames). Reuses: Mana Burst (Fireball in blue / purple), Swamp King (Goblin Chieftain in dark green + swamp bubbles), Shield Bearer (Knight reskin: light brown, white plume). Image ids 73, 75–89. Still without art: the elves (Druid, Warrior, General, Veteran), Minion, Rebirth, Zombie, Ancient Treant, Flame Bearer, Plague Bearer, Blacksmith, Amalgamation, Tidecaller, Leviathan, Sea King, Deep Sea Kingdom, Undertow, Disenchant, Curse Transfer, Ancient Hydra.
 - [ ] Balance pass.
 - [ ] **Lore**: a "Lore" page in the title menu (paged text from a hand-edited file, like the rules), written by the author. Later, flavor text on some cards as the lore grows (the cards' `description` field was meant for it).

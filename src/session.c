@@ -17,6 +17,7 @@
 #include "menu.h"
 #include "deck_editor.h"
 #include "settings.h"
+#include "game_stats.h"
 
 /*
     The game: deck selection, then human vs AI until
@@ -28,45 +29,20 @@
 #define DECK_DIRECTORY     "decks"
 
 /*
-    One game: pick the decks, play, wait for a key.
-    Returns false if the player backed out of deck selection.
+    One game with the given decks, then the end screen.
 */
-static bool play_one_game(
+static EndChoice play_one_game(
     CardDatabase *cards,
-    DeckDatabase *decks)
+    Deck *player_deck,
+    Deck *ai_deck)
 {
     static GameState game;
-    Deck selected_deck;
-    Deck ai_deck;
-    int selected;
+    static GameStats stats;
+    Deck my_deck = *player_deck;
+    Deck their_deck = *ai_deck;
 
     Controller human = human_controller();
     Controller ai = ai_controller();
-
-    selected =
-        deck_selector_titled(
-            decks,
-            "Choose YOUR deck",
-            "ESC: back to the title screen");
-
-    if (selected < 0)
-        return false;
-
-    selected_deck = decks->decks[selected];
-
-    /*
-        The AI's deck: chosen by the player, or random.
-    */
-    selected =
-        deck_selector_titled(
-            decks,
-            "Choose the AI's deck",
-            "ESC: random deck");
-
-    if (selected < 0)
-        selected = rand() % decks->deck_count;
-
-    ai_deck = decks->decks[selected];
 
     /*-----------------------------------------------------
         Players: human (bottom) vs AI (top).
@@ -78,13 +54,14 @@ static bool play_one_game(
     game.controllers[PLAYER_ONE] = &human;
     game.controllers[PLAYER_TWO] = &ai;
 
-    add_deck_to_player(&game.players[PLAYER_ONE], &selected_deck);
-    add_deck_to_player(&game.players[PLAYER_TWO], &ai_deck);
+    add_deck_to_player(&game.players[PLAYER_ONE], &my_deck);
+    add_deck_to_player(&game.players[PLAYER_TWO], &their_deck);
 
     shuffle_deck(&game.players[PLAYER_ONE].deck);
     shuffle_deck(&game.players[PLAYER_TWO].deck);
 
     renderer_attach(&game, PLAYER_ONE);
+    game_stats_attach(&game, &stats);
 
     play_music(MUSIC_BATTLE);
 
@@ -94,8 +71,8 @@ static bool play_one_game(
     play_game(&game);
 
     /*
-        Leave the result on screen until a key or click
-        (mouse movement doesn't count).
+        Leave the final board on screen until a key or
+        click (mouse movement doesn't count).
     */
     flush_pending_input();
 
@@ -104,7 +81,57 @@ static bool play_one_game(
 
     hide_pass_button();
 
-    return true;
+    return end_screen(&game, &stats, PLAYER_ONE);
+}
+
+
+/*
+    Deck selection, then games until the player goes back
+    to the title. "Play again" keeps both decks.
+*/
+static void play_vs_ai(
+    CardDatabase *cards,
+    DeckDatabase *decks)
+{
+    while (1)
+    {
+        Deck *player_deck;
+        Deck *ai_deck;
+        EndChoice choice;
+        int selected;
+
+        selected =
+            deck_selector_titled(
+                decks,
+                "Choose YOUR deck",
+                "ESC: back to the title screen");
+
+        if (selected < 0)
+            return;
+
+        player_deck = &decks->decks[selected];
+
+        /*
+            The AI's deck: chosen by the player, or random.
+        */
+        selected =
+            deck_selector_titled(
+                decks,
+                "Choose the AI's deck",
+                "ESC: random deck");
+
+        if (selected < 0)
+            selected = rand() % decks->deck_count;
+
+        ai_deck = &decks->decks[selected];
+
+        do
+            choice = play_one_game(cards, player_deck, ai_deck);
+        while (choice == END_PLAY_AGAIN);
+
+        if (choice == END_TITLE)
+            return;
+    }
 }
 
 
@@ -198,7 +225,7 @@ int run_game_session(void)
             items, 6);
 
         if (choice == 0)
-            play_one_game(&cards, &decks);
+            play_vs_ai(&cards, &decks);
         else if (choice == 1)
             deck_builder_menu(&cards, &decks);
         else if (choice == 2)

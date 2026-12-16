@@ -566,12 +566,12 @@ static void on_event(
             play_music(NULL);
 
         if (event->player < 0)
-            write_event("GAME OVER - It's a draw! (press any key)");
+            write_event("GAME OVER - It's a draw! (press any key for the results)");
         else if (event->amount == 1)
-            log_line("GAME OVER - %s ascends to godhood with 100+ HP and wins! (press any key)",
+            log_line("GAME OVER - %s ascends to godhood with 100+ HP and wins! (press any key for the results)",
                      player_name(game, event->player), NULL, 0);
         else
-            log_line("GAME OVER - %s wins! (press any key)",
+            log_line("GAME OVER - %s wins! (press any key for the results)",
                      player_name(game, event->player), NULL, 0);
 
         pause_ms(RENDER_EVENT_DELAY_MS * 2);

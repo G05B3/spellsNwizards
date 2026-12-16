@@ -1103,7 +1103,7 @@ Mana: 2
 ATK: 1
 HP: 2
 AtkType: Magic
-While active: Whenever you discard a card, the opponent takes 1 magic damage.
+While active: Whenever you discard a card, the opponent takes magic damage equal to its ATK.
 Race: Undead
 --------------------------------------------------
 Realm of Oblivion

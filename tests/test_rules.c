@@ -2398,7 +2398,7 @@ static void test_brainstorm(void)
               strcmp(game.players[0].hand[i]->name, "Warrior") == 0);
 }
 
-/* Thought Reaper: 1 magic damage to the enemy per card you discard. */
+/* Thought Reaper: magic damage equal to its ATK to the enemy, per card you discard. */
 static void test_thought_reaper(void)
 {
     reset("Warrior");
@@ -2407,13 +2407,14 @@ static void test_thought_reaper(void)
     give(0, "Goblin");
     give(1, "Goblin");
 
-    cast(0, "Brainstorm");                   /* discards 2: 2 damage */
-    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+    game.board.cards[0][1].atk = 3;          /* damage = its ATK, per discard */
+    cast(0, "Brainstorm");                   /* discards 2: 2 x 3 damage */
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 6);
     CHECK(game.players[0].hp == PLAYER_STARTING_HP);
 
     discard_card(&game, 1, 0);               /* the enemy's discard: nothing */
     resolve_pending_effects(&game);
-    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 2);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 6);
 }
 
 /* Realm of Oblivion: no draw step with 2+ cards; other draws hurt. */

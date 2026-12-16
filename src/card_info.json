@@ -2492,7 +2492,10 @@
 					"target":	"player",
 					"side":	"enemy",
 					"amount":	1,
-					"damage_type":	"magic"
+					"damage_type":	"magic",
+					"per":	{
+						"count":	"own_atk"
+					}
 				}]
 		}, {
 			"name":	"Realm of Oblivion",

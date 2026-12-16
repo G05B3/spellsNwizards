@@ -2,6 +2,8 @@
 #define MENU_H
 
 #include "cards.h"
+#include "game_state.h"
+#include "game_stats.h"
 
 /*=========================================================
     Title screen and menus
@@ -47,5 +49,22 @@ void card_browser(
     Enter saves, Esc cancels.
 */
 void edit_player_name(void);
+
+/*
+    After a game: VICTORY / DEFEAT / DRAW for `viewer`, how
+    the game ended, both players' stats, and what to do
+    next (A/D or arrows + Enter, or a click; Esc = title).
+*/
+typedef enum
+{
+    END_PLAY_AGAIN = 0,     // same decks
+    END_NEW_DECKS,          // back to deck selection
+    END_TITLE
+} EndChoice;
+
+EndChoice end_screen(
+    const GameState *game,
+    const GameStats *stats,
+    int viewer);
 
 #endif

@@ -1097,3 +1097,319 @@ void edit_player_name(void)
         }
     }
 }
+
+
+/*=========================================================
+    End screen
+=========================================================*/
+
+#define BANNER_ROWS 5
+
+typedef struct
+{
+    char letter;
+    const char *rows[BANNER_ROWS];
+} BannerGlyph;
+
+static const BannerGlyph BANNER_GLYPHS[] = {
+    { 'A', { " ███ ", "█   █", "█████", "█   █", "█   █" } },
+    { 'C', { " ████", "█    ", "█    ", "█    ", " ████" } },
+    { 'D', { "████ ", "█   █", "█   █", "█   █", "████ " } },
+    { 'E', { "█████", "█    ", "████ ", "█    ", "█████" } },
+    { 'F', { "█████", "█    ", "████ ", "█    ", "█    " } },
+    { 'I', { "███", " █ ", " █ ", " █ ", "███" } },
+    { 'O', { " ███ ", "█   █", "█   █", "█   █", " ███ " } },
+    { 'R', { "████ ", "█   █", "████ ", "█  █ ", "█   █" } },
+    { 'T', { "█████", "  █  ", "  █  ", "  █  ", "  █  " } },
+    { 'V', { "█   █", "█   █", "█   █", " █ █ ", "  █  " } },
+    { 'W', { "█   █", "█   █", "█ █ █", "██ ██", "█   █" } },
+    { 'Y', { "█   █", " █ █ ", "  █  ", "  █  ", "  █  " } },
+};
+
+
+static const BannerGlyph *banner_glyph(
+    char letter)
+{
+    for (size_t i = 0; i < sizeof(BANNER_GLYPHS) / sizeof(BANNER_GLYPHS[0]); i++)
+    {
+        if (BANNER_GLYPHS[i].letter == letter)
+            return &BANNER_GLYPHS[i];
+    }
+
+    return NULL;
+}
+
+
+/*
+    `word` in block letters, centred, starting at row y.
+*/
+static void draw_banner(
+    int y,
+    const char *word,
+    const Color colors[BANNER_ROWS])
+{
+    for (int row = 0; row < BANNER_ROWS; row++)
+    {
+        char line[256] = "";
+
+        for (const char *c = word; *c != '\0'; c++)
+        {
+            const BannerGlyph *glyph = banner_glyph(*c);
+
+            if (glyph == NULL)
+                continue;
+
+            if (c != word)
+                strncat(line, " ", sizeof(line) - strlen(line) - 1);
+
+            strncat(line, glyph->rows[row], sizeof(line) - strlen(line) - 1);
+        }
+
+        centered(y + row, colors[row], line);
+    }
+}
+
+
+#define END_LABEL_WIDTH  22
+#define END_COLUMN_WIDTH 26
+#define END_TABLE_WIDTH  (END_LABEL_WIDTH + 2 * END_COLUMN_WIDTH)
+
+
+static void stat_row(
+    int y,
+    Color color,
+    const char *label,
+    const char *left,
+    const char *right)
+{
+    int x = terminal_width / 2 - END_TABLE_WIDTH / 2 + 1;
+
+    draw_text(x, y, GRAY, "%-*s", END_LABEL_WIDTH, label);
+    draw_text(x + END_LABEL_WIDTH, y, color, "%-*.*s", END_COLUMN_WIDTH, END_COLUMN_WIDTH - 1, left);
+    draw_text(x + END_LABEL_WIDTH + END_COLUMN_WIDTH, y, color, "%-*.*s",
+              END_COLUMN_WIDTH, END_COLUMN_WIDTH - 1, right);
+}
+
+
+static void stat_numbers(
+    int y,
+    const char *label,
+    int left,
+    int right)
+{
+    char a[16];
+    char b[16];
+
+    snprintf(a, sizeof(a), "%d", left);
+    snprintf(b, sizeof(b), "%d", right);
+
+    stat_row(y, WHITE, label, a, b);
+}
+
+
+static void card_stat(
+    char *out,
+    size_t size,
+    const Card *card,
+    int amount)
+{
+    if (card == NULL)
+        snprintf(out, size, "-");
+    else
+        snprintf(out, size, "%s (%d)", card->name, amount);
+}
+
+
+/*
+    How the game ended, in one line.
+*/
+static void end_reason(
+    const GameState *game,
+    const GameStats *stats,
+    char *out,
+    size_t size)
+{
+    int winner = game->winner;
+    int loser = 1 - winner;
+
+    if (winner < 0)
+    {
+        snprintf(out, size, "Both players fell at once.");
+        return;
+    }
+
+    if (stats->godhood)
+        snprintf(out, size, "%s ascended to godhood with %d HP.",
+                 game->players[winner].name, game->players[winner].hp);
+    else if (game->players[loser].hp <= 0)
+        snprintf(out, size, "%s was reduced to %d HP.",
+                 game->players[loser].name, game->players[loser].hp);
+    else
+        snprintf(out, size, "%s ran out of cards, with nothing left on the board.",
+                 game->players[loser].name);
+}
+
+
+#define END_CHOICES 3
+
+static void end_buttons(
+    Button buttons[END_CHOICES],
+    int y)
+{
+    static const char *labels[END_CHOICES] = {
+        "[ Play again ]", "[ New decks ]", "[ Title screen ]"
+    };
+    int width = 0;
+    int x;
+
+    for (int i = 0; i < END_CHOICES; i++)
+        width += text_width(labels[i]) + (i > 0 ? 6 : 0);
+
+    x = terminal_width / 2 - width / 2 + 1;
+
+    for (int i = 0; i < END_CHOICES; i++)
+    {
+        buttons[i] = (Button){ x, y, labels[i] };
+        x += text_width(labels[i]) + 6;
+    }
+}
+
+
+static void draw_end_screen(
+    const GameState *game,
+    const GameStats *stats,
+    int viewer,
+    Button buttons[END_CHOICES],
+    int current)
+{
+    static const Color WIN_COLORS[BANNER_ROWS]  = { YELLOW, YELLOW, OUTLINE_YELLOW, ORANGE, ORANGE };
+    static const Color LOSE_COLORS[BANNER_ROWS] = { RED, RED, CRIMSON, CRIMSON, BLOOD_RED };
+    static const Color DRAW_COLORS[BANNER_ROWS] = { WHITE, WHITE, GRAY, GRAY, DARK_GRAY };
+    const PlayerStats *me = &stats->players[viewer];
+    const PlayerStats *them = &stats->players[1 - viewer];
+    char reason[160];
+    char line[64];
+    char a[64];
+    char b[64];
+    int damage;
+    int y;
+
+    get_terminal_size();
+    clear_screen();
+
+    y = terminal_height / 2 - 14;
+
+    if (y < 1)
+        y = 1;
+
+    if (game->winner < 0)
+        draw_banner(y, "DRAW", DRAW_COLORS);
+    else if (game->winner == viewer)
+        draw_banner(y, "VICTORY", WIN_COLORS);
+    else
+        draw_banner(y, "DEFEAT", LOSE_COLORS);
+
+    y += BANNER_ROWS + 2;
+
+    end_reason(game, stats, reason, sizeof(reason));
+    centered(y, WHITE, reason);
+
+    snprintf(line, sizeof(line), "Round %d", game->round);
+    centered(y + 1, DARK_GRAY, line);
+
+    y += 4;
+
+    stat_row(y, YELLOW, "", game->players[viewer].name, game->players[1 - viewer].name);
+    y += 2;
+
+    snprintf(a, sizeof(a), "%d", game->players[viewer].hp);
+    snprintf(b, sizeof(b), "%d", game->players[1 - viewer].hp);
+    stat_row(y++, WHITE, "HP left", a, b);
+
+    stat_numbers(y++, "Damage to the player", me->damage_to_player, them->damage_to_player);
+    stat_numbers(y++, "Damage to creatures", me->damage_to_creatures, them->damage_to_creatures);
+    stat_numbers(y++, "Creatures destroyed", me->creatures_destroyed, them->creatures_destroyed);
+    stat_numbers(y++, "Cards cast", me->cards_cast, them->cards_cast);
+    stat_numbers(y++, "HP healed", me->hp_healed, them->hp_healed);
+
+    card_stat(a, sizeof(a), me->biggest_hit_card, me->biggest_hit);
+    card_stat(b, sizeof(b), them->biggest_hit_card, them->biggest_hit);
+    stat_row(y++, WHITE, "Biggest hit", a, b);
+
+    {
+        const Card *mine = best_card(me, &damage);
+        card_stat(a, sizeof(a), mine, damage);
+    }
+    {
+        const Card *theirs = best_card(them, &damage);
+        card_stat(b, sizeof(b), theirs, damage);
+    }
+    stat_row(y++, WHITE, "Most damage", a, b);
+
+    y += 3;
+
+    end_buttons(buttons, y);
+
+    for (int i = 0; i < END_CHOICES; i++)
+        draw_button(&buttons[i], i == current);
+
+    centered(y + 2, DARK_GRAY,
+             "A / D or arrows: move    Enter or click: choose    Esc: title screen");
+
+    hide_cursor();
+    fflush(stdout);
+}
+
+
+EndChoice end_screen(
+    const GameState *game,
+    const GameStats *stats,
+    int viewer)
+{
+    Button buttons[END_CHOICES];
+    int current = END_PLAY_AGAIN;
+
+    flush_pending_input();
+    draw_end_screen(game, stats, viewer, buttons, current);
+
+    while (1)
+    {
+        int key = menu_key();
+        int next = current;
+
+        if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK)
+        {
+            int hit = -1;
+
+            for (int i = 0; i < END_CHOICES; i++)
+            {
+                if (button_hit(&buttons[i], mouse_cell_x, mouse_cell_y))
+                    hit = i;
+            }
+
+            if (hit < 0)
+                continue;
+
+            next = hit;
+
+            if (key == INPUT_MOUSE_CLICK)
+                return (EndChoice)hit;
+        }
+        else if (key == 'a' && current > 0)
+            next = current - 1;
+        else if (key == 'd' && current < END_CHOICES - 1)
+            next = current + 1;
+        else if (key == '\n')
+            return (EndChoice)current;
+        else if (key == 27)
+            return END_TITLE;
+
+        if (next != current)
+        {
+            draw_button(&buttons[current], false);
+            current = next;
+            draw_button(&buttons[current], true);
+            fflush(stdout);
+        }
+    }
+}

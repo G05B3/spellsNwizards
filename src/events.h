@@ -14,6 +14,7 @@
 
     Current listeners:
         - renderer.c (draws the board, writes the event log)
+        - game_stats.c (numbers for the end screen)
     Planned:
         - trigger dispatcher (Phase 5): "whenever X happens"
           effects listen for the events they care about.
