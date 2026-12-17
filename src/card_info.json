@@ -1141,7 +1141,7 @@
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	1,
-			"cost":	3,
+			"cost":	2,
 			"atk_type":	"Magic",
 			"race":	["spirit"],
 			"abilities":	[{
@@ -1720,7 +1720,7 @@
 					"type":	"First Strike"
 				}, {
 					"type":	"Multiple Attacks",
-					"value":	3
+					"value":	2
 				}]
 		}, {
 			"name":	"Elf Warrior",
@@ -2159,7 +2159,7 @@
 			"image_id":	78,
 			"color_palette":	["pink"],
 			"card_type":	"spell",
-			"cost":	3,
+			"cost":	2,
 			"effects":	[{
 					"id":	9,
 					"trigger":	"on_cast",
