@@ -2598,6 +2598,114 @@ static void test_soul_burst(void)
     CHECK(cast_card(&game, 0, give(0, "Soul Burst")) != ACTION_OK);
 }
 
+/*=========================================================
+    Responses to attacks
+=========================================================*/
+
+/* Freeze in response: the attack is stopped, and used up. */
+static void test_attack_response_freeze(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");                 /* 4/7 */
+    put(1, 1, "Warrior");                    /* 2/3 */
+    give(1, "Frostbite");
+    use_responders(NULL, "Frostbite", 0, 1); /* freeze the attacker */
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(responses_asked[1] == 1);
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 3);
+    CHECK(at(0, 1)->hp == 7);                /* no counter-attack either */
+    CHECK(at(0, 1)->attacks_remaining == 1); /* 1 of its 2 attacks used up */
+    CHECK(count_events(EV_ATTACK_FIZZLED) == 1);
+    CHECK(count_events(EV_ATTACK_RESOLVED) == 1);
+    CHECK(game.stack_count == 0);
+}
+
+/* The attacker counters the defender's response: the attack goes through. */
+static void test_attack_response_countered(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    put(1, 1, "Warrior");
+    give(1, "Frostbite");
+    give(0, "Counter");
+    use_responders("Counter", "Frostbite", 0, 1);
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(count_events(EV_CARD_COUNTERED) == 1);
+    CHECK(!at(1, 1)->active);                /* 4 damage */
+    CHECK(at(0, 1)->current_status[STATUS_FREEZE] == 0);
+    CHECK(count_events(EV_ATTACK_FIZZLED) == 0);
+}
+
+/* Counter can't respond to an attack (only to cards). */
+static void test_attack_cannot_be_countered(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    put(1, 1, "Warrior");
+    give(1, "Counter");
+    use_responders(NULL, "Counter", 0, 1);
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(responses_asked[1] == 0);          /* no castable response: not asked */
+    CHECK(hand_count(1) == 1);
+    CHECK(!at(1, 1)->active);
+}
+
+/* The attacker dies in response; Scare flinches it; direct attacks open a window. */
+static void test_attack_response_other(void)
+{
+    reset("Warrior");
+    put(0, 1, "Warrior");                    /* 2/3: a bolt kills it */
+    put(1, 1, "Warrior");
+    give(1, "Lightning Bolt");
+    use_responders(NULL, "Lightning Bolt", 0, 1);
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(!at(0, 1)->active);
+    CHECK(at(1, 1)->hp == 3);
+    CHECK(count_events(EV_ATTACK_FIZZLED) == 1);
+
+    put(0, 1, "Big Goblin");
+    give(1, "Scare");
+    use_responders(NULL, "Scare", 0, 1);
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(at(1, 1)->hp == 3);
+    CHECK(at(0, 1)->current_status[STATUS_FLINCH] == 1);
+
+    /* Direct attack: the defender freezes it. */
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    give(1, "Frostbite");
+    use_responders(NULL, "Frostbite", 0, 1);
+    CHECK(attack(&game, ref(0, 1), player_target(1)) == ACTION_OK);
+    CHECK(responses_asked[1] == 1);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP);
+
+    /* No response: the attack happens as before. */
+    put(0, 2, "Big Goblin");
+    use_responders(NULL, NULL, 0, 2);
+    CHECK(attack(&game, ref(0, 2), player_target(1)) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 4);
+}
+
+/* Protection in response: Life Shield makes the target invincible. */
+static void test_attack_response_protection(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");
+    put(1, 1, "Warrior");
+    give(1, "Life Shield");
+    use_responders(NULL, "Life Shield", 1, 1);   /* shield its own Warrior */
+
+    CHECK(attack(&game, ref(0, 1), creature_target(1, 1)) == ACTION_OK);
+    CHECK(at(1, 1)->active && at(1, 1)->hp == 3);
+    CHECK(at(0, 1)->hp == 5);                    /* the counter-attack still lands */
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 4);
+    CHECK(count_events(EV_ATTACK_FIZZLED) == 0);
+}
+
 int main(void)
 {
     if (!load_cards(&db, "src/card_info.json"))
@@ -2719,6 +2827,11 @@ int main(void)
     run("cards: guardian angel", test_guardian_angel);
     run("cards: soul offering", test_soul_offering);
     run("cards: soul burst", test_soul_burst);
+    run("attack responses: freeze stops the attack", test_attack_response_freeze);
+    run("attack responses: counter-response", test_attack_response_countered);
+    run("attack responses: counter can't stop attacks", test_attack_cannot_be_countered);
+    run("attack responses: bolt, scare, direct attacks", test_attack_response_other);
+    run("attack responses: protection", test_attack_response_protection);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

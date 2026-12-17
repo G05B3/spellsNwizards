@@ -121,6 +121,21 @@ typedef struct StackEntry
     Target targets[MAX_CARD_EFFECTS];
     int target_uids[MAX_CARD_EFFECTS];
     bool has_target[MAX_CARD_EFFECTS];
+
+    /*
+        An attack on the stack (responses to attacks):
+        `card` is the attacker's card, `caster` its
+        controller. The attacker is re-checked by uid when
+        the attack resolves (`attacker_snapshot.uid`), the
+        target too (`attack_target_uid`, -1 for a player).
+        The snapshot is also what's drawn if the attacker is
+        gone.
+    */
+    bool is_attack;
+    SlotRef attacker;
+    CardInstance attacker_snapshot;
+    Target attack_target;
+    int attack_target_uid;
 } StackEntry;
 
 

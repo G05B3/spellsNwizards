@@ -1470,6 +1470,34 @@ static void run_responses(
 }
 
 
+static void resolve_attack(
+    GameState *game,
+    const StackEntry *entry);
+
+
+const CardInstance *stack_attacker(
+    const GameState *game,
+    int index)
+{
+    const StackEntry *entry;
+    const CardInstance *live;
+
+    if (game == NULL || index < 0 || index >= game->stack_count ||
+        !game->stack[index].is_attack)
+    {
+        return NULL;
+    }
+
+    entry = &game->stack[index];
+    live = instance_at_const(game, entry->attacker);
+
+    if (live != NULL && live->active && live->uid == entry->attacker_snapshot.uid)
+        return live;
+
+    return &entry->attacker_snapshot;
+}
+
+
 void resolve_stack(
     GameState *game)
 {
@@ -1481,6 +1509,26 @@ void resolve_stack(
         GameEvent event;
         int index = --game->stack_count;
         StackEntry entry = game->stack[index];
+
+        if (entry.is_attack)
+        {
+            resolve_attack(game, &entry);
+
+            event = make_event(EV_ATTACK_RESOLVED);
+            event.player = entry.attack_target.kind == TARGET_PLAYER
+                         ? entry.attack_target.side : entry.caster;
+            event.source = entry.attacker;
+            event.source_card = entry.card;
+            event.target = slot_ref(entry.attack_target.side, entry.attack_target.slot);
+            event.card = entry.attack_target.kind == TARGET_PLAYER ? NULL : entry.card;
+            event.amount = index;
+
+            emit_event(game, &event);
+
+            check_deaths(game);
+            resolve_pending_effects(game);
+            continue;
+        }
 
         if (entry.countered)
         {
@@ -1829,7 +1877,11 @@ static int combat_hit(
 }
 
 
-ActionResult attack(
+/*
+    The exchange itself, once the attack resolves (it has
+    been re-checked).
+*/
+static void resolve_combat(
     GameState *game,
     SlotRef attacker_ref,
     Target target)
@@ -1837,8 +1889,6 @@ ActionResult attack(
     CardInstance *attacker;
     CardInstance *defender;
     SlotRef defender_ref;
-    ActionResult result;
-    GameEvent event;
 
     DamageInfo attacker_hit;
     DamageInfo defender_hit;
@@ -1852,22 +1902,6 @@ ActionResult attack(
     int defender_strikes_first;
     int defender_counters;
 
-    result = can_attack(game, attacker_ref);
-
-    if (result == ACTION_OK &&
-        !is_legal_attack_target(game, attacker_ref, &target))
-    {
-        result = ACTION_ILLEGAL_TARGET;
-    }
-
-    if (result != ACTION_OK)
-    {
-        if (game != NULL)
-            emit_failure(game, attacker_ref.side, result);
-
-        return result;
-    }
-
     attacker = instance_at(game, attacker_ref);
 
     /*
@@ -1876,13 +1910,6 @@ ActionResult attack(
     */
     if (target.kind == TARGET_PLAYER)
     {
-        event = make_event(EV_ATTACK_DECLARED);
-        event.player = target.side;
-        event.source = attacker_ref;
-        event.source_card = attacker->card;
-
-        emit_event(game, &event);
-
         if (attacker->healer)
         {
             heal_player(game, target.side, attacker->atk);
@@ -1901,19 +1928,11 @@ ActionResult attack(
         check_deaths(game);
         resolve_pending_effects(game);
 
-        return ACTION_OK;
+        return;
     }
 
     defender_ref = slot_ref(target.side, target.slot);
     defender = instance_at(game, defender_ref);
-
-    event = creature_event(
-        EV_ATTACK_DECLARED, defender, defender_ref, 0);
-
-    event.source = attacker_ref;
-    event.source_card = attacker->card;
-
-    emit_event(game, &event);
 
     /*
         Healers heal an ally creature by their ATK (capped
@@ -1934,7 +1953,7 @@ ActionResult attack(
         check_deaths(game);
         resolve_pending_effects(game);
 
-        return ACTION_OK;
+        return;
     }
 
     /*
@@ -2011,6 +2030,133 @@ ActionResult attack(
 
     check_deaths(game);
     resolve_pending_effects(game);
+
+    return;
+}
+
+
+/*
+    Declaring an attack puts it on the stack: the defender,
+    then the attacker, may respond with spells; then the
+    stack resolves, the attack last (resolve_attack).
+*/
+static void push_attack(
+    GameState *game,
+    SlotRef attacker_ref,
+    Target target)
+{
+    CardInstance *attacker = instance_at(game, attacker_ref);
+    int index = game->stack_count;
+    StackEntry *entry = &game->stack[index];
+    GameEvent event;
+
+    memset(entry, 0, sizeof(StackEntry));
+
+    entry->card = attacker->card;
+    entry->caster = attacker_ref.side;
+    entry->uid = ++game->board.last_uid;
+    entry->is_attack = true;
+    entry->attacker = attacker_ref;
+    entry->attacker_snapshot = *attacker;
+    entry->attack_target = target;
+    entry->attack_target_uid = -1;
+
+    game->stack_count++;
+
+    if (target.kind == TARGET_PLAYER)
+    {
+        event = make_event(EV_ATTACK_DECLARED);
+        event.player = target.side;
+    }
+    else
+    {
+        SlotRef defender_ref = slot_ref(target.side, target.slot);
+        CardInstance *defender = instance_at(game, defender_ref);
+
+        entry->attack_target_uid = defender->uid;
+        event = creature_event(EV_ATTACK_DECLARED, defender, defender_ref, 0);
+    }
+
+    event.source = attacker_ref;
+    event.source_card = attacker->card;
+    event.amount = index;
+
+    emit_event(game, &event);
+}
+
+
+/*
+    An attack leaving the stack: it happens only if the
+    attacker is still there and able to attack (not frozen
+    or flinched by a response) and its target is still there
+    and legal. A stopped attack still uses up the attack.
+*/
+static void resolve_attack(
+    GameState *game,
+    const StackEntry *entry)
+{
+    CardInstance *attacker = instance_at(game, entry->attacker);
+    bool same_attacker = attacker != NULL && attacker->active &&
+                         attacker->uid == entry->attacker_snapshot.uid;
+    bool legal = same_attacker &&
+                 can_attack(game, entry->attacker) == ACTION_OK &&
+                 is_legal_attack_target(game, entry->attacker, &entry->attack_target);
+
+    if (legal && entry->attack_target.kind == TARGET_CREATURE)
+    {
+        CardInstance *defender = instance_at(
+            game, slot_ref(entry->attack_target.side, entry->attack_target.slot));
+
+        legal = defender != NULL && defender->active &&
+                defender->uid == entry->attack_target_uid;
+    }
+
+    if (!legal)
+    {
+        GameEvent event = make_event(EV_ATTACK_FIZZLED);
+
+        if (same_attacker && attacker->attacks_remaining > 0)
+            attacker->attacks_remaining--;
+
+        event.player = entry->caster;
+        event.source = entry->attacker;
+        event.source_card = entry->card;
+
+        emit_event(game, &event);
+        return;
+    }
+
+    resolve_combat(game, entry->attacker, entry->attack_target);
+}
+
+
+ActionResult attack(
+    GameState *game,
+    SlotRef attacker_ref,
+    Target target)
+{
+    ActionResult result = can_attack(game, attacker_ref);
+
+    if (result == ACTION_OK &&
+        !is_legal_attack_target(game, attacker_ref, &target))
+    {
+        result = ACTION_ILLEGAL_TARGET;
+    }
+
+    if (result == ACTION_OK && game->stack_count >= MAX_STACK_DEPTH)
+        result = ACTION_STACK_FULL;
+
+    if (result != ACTION_OK)
+    {
+        if (game != NULL)
+            emit_failure(game, attacker_ref.side, result);
+
+        return result;
+    }
+
+    push_attack(game, attacker_ref, target);
+    run_responses(game);
+    resolve_stack(game);
 
     return ACTION_OK;
 }

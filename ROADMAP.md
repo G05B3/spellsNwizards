@@ -180,7 +180,7 @@ Rules: during the **main phases**, when **any** card is cast (creature, spell, a
 - [x] **Reflecting Shield** (new card, ID 20, Usage 3 turns): enemy spells aimed at you or your creatures hit their caster instead: damage effects deal their damage to the caster, every other effect (statuses, discard...) does nothing. Spells that hit "all" creatures aren't aimed, so they aren't reflected.
 - [x] AI: responds by simulating each possible response against letting the stack resolve (only in the real game: inside simulations nobody responds, so the AI doesn't predict responses to its own casts).
 - [x] Test decks: Counter in Frost Legion, Dragon's Hoard and Crypt of Bones; Reflecting Shield in Frost Legion; Void Staff in Dragon's Hoard.
-- [ ] Respond to activated artifact abilities / attacks? Currently only casting a card opens a response window.
+- [x] Responses to attacks: done (see "Responses to attacks" below). Artifact activations still don't open a response window.
 - [x] Art for Counter and Void Staff (Reflecting Shield is a Paladin's Shield reskin).
 - [x] Spells can target players: `"players": true` on a chosen-target effect (Lightning Bolt) adds both players (filtered by `side`) to its targets, whatever is on the board. The "only an empty board" rule is for combat only.
 
@@ -267,7 +267,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] **Claude-drawn art** (approved ideas): Slime, Tidal Wave, Minimize, Draining Song, Void Zone, Realm of Oblivion (eye in the void), Nullify (cracked rune), Counter (red X in `#`), Swamp, Dragon's Den, Spirit Haven, Void Staff, Ballista, Mana Furnace, Fated Meteor (after the Blood Moon, with Fireball flames). Reuses: Mana Burst (Fireball in blue / purple), Swamp King (Goblin Chieftain in dark green + swamp bubbles), Shield Bearer (Knight reskin: light brown, white plume). Image ids 73, 75–89. Still without art: the elves (Druid, Warrior, General, Veteran), Rebirth, Zombie, Ancient Treant, Flame Bearer, Plague Bearer, Blacksmith, Amalgamation, Tidecaller, Leviathan, Sea King, Deep Sea Kingdom, Undertow, Disenchant, Curse Transfer, Ancient Hydra.
 - [x] **New cards** (author's, second batch): Soul Collector (any_death: +1 ATK to itself), Blood Pact (lose 6 HP, gain 3 mana), Guardian Angel (Mythical Creature; Guardian, immune to Poison / Burn / Blight; on enter you gain 4 HP), Soul Offering (destroy your creatures, gain their total HP; an invincible one isn't destroyed, so it doesn't count), Soul Burst (destroy target ally creature, deal its ATK of its attack type to any target), Life Shield (lose 4 HP, target creature gets Invincibility 1). New: effect **35 gain / lose mana**, target **`chosen_player`** (the caster picks a player), `hp_cost` (HP paid, `DAMAGE_HP_COST`: logged as "pays", not counted as damage dealt in the end-screen stats), `damage_type: "destroyed"`, measures `destroyed_hp` / `destroyed_atk` (what the card's destroy effect removed), effect 23 heals a player when its target is `player`. Reflected spell damage now includes `per` scaling. Art: Soul Collector and Guardian Angel (jgs, top halves), Blood Pact (gnv pentacle, two columns narrower), Life Shield (Reflecting Shield in silver with Heal Force's sparkles in lime), Minion (Minimize's figure in purple); image ids 90–94.
 - [x] **Changes**: Amnesia (cost 2) and Mind Mist (cost 4) make **target player** discard (the caster can pick themselves); Book of Wisdom costs 2.
-- [ ] Balance pass.
+- [ ] Balance pass. Tool: `make balance` → `balance_report.md` (first report: 1,248 AI games, with notes at the top). The author has started (Commander / Knight 3 HP, Nullify 2 mana).
 - [ ] **Lore**: a "Lore" page in the title menu (paged text from a hand-edited file, like the rules), written by the author. Later, flavor text on some cards as the lore grows (the cards' `description` field was meant for it).
 
 ## Later
@@ -277,8 +277,8 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 
 ### Maybe (undecided)
 
-- [ ] **Responses to attacks** (to give Main 2 a purpose and add combat interaction). If added: declaring an attack puts it on the stack; the defender, then the attacker, may respond with spells (depth 3); the attack resolves last and only if still legal (attacker alive and able to attack, target still there). To settle first: does a failed attack use up the attack? Can Counter cancel attacks or only cards? Do direct attacks on players and each of Multiple Attacks open a window? Main worry: pace (a "respond?" prompt on every attack). Ideas against that: ask only when the player has a castable spell (already the rule for casts), an "always pass" setting, or limit it to spells with a "Reaction" keyword.
-- [ ] **Or remove Main 2** entirely, if it stays pointless.
+- [x] **Responses to attacks** (settled with the author): declaring an attack puts it on the stack (an orange "Attack" card: the attacker's picture and current stats, no cost); the defender, then the attacker, may respond with spells (2 responses max); the attack resolves last and only if the attacker is still there and able to attack (Freeze / Flinch in response stop it) and the target is still there and legal. A stopped attack is used up. Damage uses the stats at resolution. Counter only counters cards, not attacks. Every attack opens a window (direct ones, each of Multiple Attacks), only for players with a castable spell. O / PASS ALL passes every response window for the rest of the turn. 5 new tests (759 checks).
+- [x] Main 2 stays (spells like Soul Burst use it, and spells can now be held through combat).
 
 ---
 

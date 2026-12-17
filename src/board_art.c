@@ -654,6 +654,63 @@ bool pass_button_visible(void)
     return pass_button_shown;
 }
 
+static bool pass_all_shown = false;
+
+static int pass_all_button_x(void)
+{
+    return pass_button_x() + PASS_BUTTON_WIDTH + 4;
+}
+
+void draw_pass_all_button(
+    Color color)
+{
+    int x = pass_all_button_x();
+    int y = pass_button_y();
+
+    pass_all_shown = true;
+
+    draw_box_double(x, y, PASS_BUTTON_WIDTH, PASS_BUTTON_HEIGHT, color);
+
+    draw_text(x + 1, y + 1, color, "%*s", PASS_BUTTON_WIDTH, "");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 8) / 2, y + 2, color, "PASS ALL");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 3) / 2, y + 3, GRAY, "(O)");
+
+    reset_color();
+}
+
+void hide_pass_all_button(void)
+{
+    int x = pass_all_button_x();
+    int y = pass_button_y();
+
+    if (!pass_all_shown)
+        return;
+
+    pass_all_shown = false;
+
+    for (int row = 0; row < PASS_BUTTON_HEIGHT + 2; row++)
+        draw_text(x, y + row, WHITE, "%*s", PASS_BUTTON_WIDTH + 2, "");
+
+    reset_color();
+}
+
+bool pass_all_button_visible(void)
+{
+    return pass_all_shown;
+}
+
+bool pass_all_button_hit(
+    int x,
+    int y)
+{
+    int left = pass_all_button_x();
+    int top = pass_button_y();
+
+    return pass_all_shown &&
+           x >= left && x <= left + PASS_BUTTON_WIDTH + 1 &&
+           y >= top && y <= top + PASS_BUTTON_HEIGHT + 1;
+}
+
 bool pass_button_hit(
     int x,
     int y)

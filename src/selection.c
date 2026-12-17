@@ -20,6 +20,14 @@
     read_key() with arrow keys as w / a / s / d.
 */
 static bool pass_hovered = false;
+static bool pass_all_hovered = false;
+static bool pass_all_allowed = false;
+
+void allow_pass_all(
+    bool on)
+{
+    pass_all_allowed = on;
+}
 
 static int next_key(void)
 {
@@ -42,6 +50,18 @@ static int next_key(void)
 
         if (over && key == INPUT_MOUSE_CLICK)
             return 'p';
+
+        over = pass_all_button_hit(mouse_cell_x, mouse_cell_y);
+
+        if (over != pass_all_hovered && pass_all_button_visible())
+        {
+            pass_all_hovered = over;
+            draw_pass_all_button(over ? HOVER_COLOR : WHITE);
+            fflush(stdout);
+        }
+
+        if (over && key == INPUT_MOUSE_CLICK)
+            return 'o';
     }
 
     switch (key)
@@ -350,6 +370,16 @@ int select_target(
             }
 
             return SELECT_PASS;
+        }
+
+        if ((key == 'o' || key == 'O') && pass_all_allowed)
+        {
+            if (option_count > 0)
+            {
+                draw_option(&options[current], options[current].normal_color);
+            }
+
+            return SELECT_PASS_ALL;
         }
 
         /*

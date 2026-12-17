@@ -115,7 +115,7 @@ static int collect_inspectable(
 
     for (int i = 0; i < game->stack_count; i++)
         add_inspectable(out, &count, max, stack_slots[STACK_SLOTS - 1 - i],
-                        MAGENTA, game->stack[i].card, NULL);
+                        MAGENTA, game->stack[i].card, stack_attacker(game, i));
 
     for (int i = 0; i < MAX_HAND_SIZE && i < HAND_SLOTS; i++)
     {
@@ -477,6 +477,20 @@ static int human_choose_target(
 =========================================================*/
 
 /*
+    O / PASS ALL: no more response prompts until the end of
+    this turn (round + current player). Reset for each game
+    (human_controller()).
+*/
+static struct
+{
+    bool active;
+    const GameState *game;
+    int round;
+    int player;
+} pass_all;
+
+
+/*
     Offer the spells that can be cast in response, plus the
     cards on the stack (to inspect them; picking one does
     nothing).
@@ -491,9 +505,15 @@ static int human_choose_response(
     const StackEntry *top = &game->stack[game->stack_count - 1];
     int option_count = 0;
     int spell_count = 0;
-    char text[MAX_PLAYER_NAME + 320];
+    char text[1024];
 
     (void)self;
+
+    if (pass_all.active && pass_all.game == game &&
+        pass_all.round == game->round && pass_all.player == game->current_player)
+    {
+        return CHOICE_PASS;
+    }
 
     flush_pending_input();
 
@@ -521,14 +541,32 @@ static int human_choose_response(
         options[option_count].normal_color = MAGENTA;
         options[option_count].label = NULL;
         options[option_count].card = game->stack[i].card;
-        options[option_count].instance = NULL;
+        options[option_count].instance = stack_attacker(game, i);
         options[option_count].index = CHOICE_CANCEL;
         option_count++;
     }
 
-    snprintf(text, sizeof(text),
-             "%s casts %s. Respond with a spell? (I: inspect, P/Esc: pass)",
-             game->players[top->caster].name, top->card->name);
+    if (top->is_attack)
+    {
+        const char *target_name = top->attack_target.kind == TARGET_PLAYER
+            ? game->players[top->attack_target.side].name
+            : game->board.cards[top->attack_target.side][top->attack_target.slot].card->name;
+
+        snprintf(text, sizeof(text),
+                 "%s attacks %s. Respond with a spell? (I: inspect, P/Esc: pass, O: pass all this turn)",
+                 top->card->name, target_name);
+    }
+    else
+    {
+        snprintf(text, sizeof(text),
+                 "%s casts %s. Respond with a spell? (I: inspect, P/Esc: pass, O: pass all this turn)",
+                 game->players[top->caster].name, top->card->name);
+    }
+
+    if (platform_is_graphical())
+        draw_pass_all_button(WHITE);
+
+    allow_pass_all(true);
 
     for (;;)
     {
@@ -537,11 +575,29 @@ static int human_choose_response(
         prompt(game, player, text);
         selected = select_target(options, option_count);
 
+        if (selected == SELECT_PASS_ALL)
+        {
+            pass_all.active = true;
+            pass_all.game = game;
+            pass_all.round = game->round;
+            pass_all.player = game->current_player;
+        }
+
         if (selected < 0)
+        {
+            allow_pass_all(false);
+            hide_pass_all_button();
+            fflush(stdout);
             return CHOICE_PASS;
+        }
 
         if (options[selected].index >= 0)
+        {
+            allow_pass_all(false);
+            hide_pass_all_button();
+            fflush(stdout);
             return options[selected].index;
+        }
     }
 }
 
@@ -556,6 +612,8 @@ Controller human_controller(void)
     controller.choose_attack = human_choose_attack;
     controller.choose_target = human_choose_target;
     controller.choose_response = human_choose_response;
+
+    pass_all.active = false;
     controller.data = NULL;
 
     return controller;

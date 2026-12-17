@@ -367,6 +367,15 @@ ActionResult cast_response(
 /*
     Resolve the whole stack, last in first out.
 */
+/*
+    Stack entry `index` if it's an attack: the attacker as
+    it is now (still on the board), else as it was when it
+    attacked. NULL for cards.
+*/
+const CardInstance *stack_attacker(
+    const GameState *game,
+    int index);
+
 void resolve_stack(
     GameState *game);
 

@@ -165,6 +165,23 @@ void draw_frame(
 
 bool pass_button_visible(void);
 
+/*
+    PASS ALL (window version), right of PASS: shown only
+    while a response prompt is open. Clicking it is the same
+    as pressing O (pass every response window this turn).
+    hide_pass_all_button() erases it.
+*/
+void draw_pass_all_button(
+    Color color);
+
+void hide_pass_all_button(void);
+
+bool pass_all_button_visible(void);
+
+bool pass_all_button_hit(
+    int x,
+    int y);
+
 bool pass_button_hit(
     int x,
     int y);

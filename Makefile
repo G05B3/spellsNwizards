@@ -12,6 +12,7 @@ BOARD_VIEWER = board_viewer
 DECK_UI = deckui
 INITIALSTATE = initialstate
 TEST_RULES = $(TEST_DIR)/test_rules
+BALANCE = $(TEST_DIR)/balance
 GAME = spellsnwizards
 
 #----------------------------------------------------------
@@ -103,8 +104,15 @@ $(TEST_RULES): $(TEST_DIR)/test_rules.c $(LIB_SRC) $(HEADERS)
 test: $(TEST_RULES)
 	./$(TEST_RULES)
 
+# AI-vs-AI statistics for balancing: writes balance_report.md.
+$(BALANCE): $(TEST_DIR)/balance.c $(LIB_SRC) $(HEADERS)
+	$(CC) $(CFLAGS) -I$(SRC_DIR) $(filter %.c, $^) -o $@
+
+balance: $(BALANCE)
+	./$(BALANCE) balance_report.md
+
 clean:
-	rm -f $(PROGRAMS) $(TEST_RULES) $(GAME)
+	rm -f $(PROGRAMS) $(TEST_RULES) $(BALANCE) $(GAME)
 
 run: $(VIEWER)
 	./$(VIEWER)
@@ -112,4 +120,4 @@ run: $(VIEWER)
 run_deck_builder: $(DECK_BUILDER)
 	./$(DECK_BUILDER)
 
-.PHONY: all clean run run_deck_builder test gui raylib
+.PHONY: all clean run run_deck_builder test balance gui raylib

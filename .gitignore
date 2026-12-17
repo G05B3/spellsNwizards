@@ -10,6 +10,7 @@ deckui
 initialstate
 .nfs00000000127128b800002b7e
 tests/test_rules
+tests/balance
 spellsnwizards
 /third_party
 ascii_art_proposal.txt

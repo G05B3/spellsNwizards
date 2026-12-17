@@ -48,7 +48,9 @@ typedef enum
     EV_RETURNED_TO_HAND,    // target, card (left the board towards its owner's hand)
 
     /*---- Combat ----*/
-    EV_ATTACK_DECLARED,     // source = attacker, target = defender
+    EV_ATTACK_DECLARED,     // source = attacker, target = defender (card NULL: player = the attacked player), amount = stack index (the attack is on the stack)
+    EV_ATTACK_FIZZLED,      // source = attacker, source_card: the attack was stopped (attacker or target gone, frozen...)
+    EV_ATTACK_RESOLVED,     // source = attacker, target / card / player as declared, amount = stack index (it left the stack)
 
     /*---- Creature stats ----*/
     EV_DAMAGED,             // target, amount, damage

@@ -436,7 +436,19 @@ void draw_cardInstance(
     int y,
     const CardInstance *instance)
 {
+    draw_cardInstance_as(x, y, instance, NULL, -1);
+}
+
+
+void draw_cardInstance_as(
+    int x,
+    int y,
+    const CardInstance *instance,
+    const char *title,
+    int outline)
+{
     const Card *card;
+    const char *name;
     int len;
     Color outline_color;
 
@@ -462,6 +474,11 @@ void draw_cardInstance(
             CARD_TYPE_COLORS[card->card_type];
     }
 
+    if (outline >= 0)
+        outline_color = (Color)outline;
+
+    name = title != NULL ? title : card->name;
+
     draw_outline(
         x,
         y,
@@ -470,51 +487,49 @@ void draw_cardInstance(
     /*
         Card name
     */
-    len = strlen(card->name);
+    len = strlen(name);
 
     draw_text(
         x + CLENGTH / 2 - len / 2 + 1,
         y + 1,
         WHITE,
         "%s",
-        card->name);
+        name);
 
     /*
         Cost
     */
     if (card->card_type != CARD_NONE)
     {
-        set_color(outline_color);
+        /*
+            No cost box with a title (an attack on the
+            stack costs nothing).
+        */
+        if (title == NULL)
+        {
+            set_color(outline_color);
 
-        gotoxy(
-            x + CLENGTH + 2,
-            y);
+            gotoxy(x + CLENGTH + 2, y);
+            printf(TL HZ HZ TR);
 
-        printf(
-            TL HZ HZ TR);
+            gotoxy(x + CLENGTH + 2, y + 1);
+            printf(VL "  " VL);
 
-        gotoxy(
-            x + CLENGTH + 2,
-            y + 1);
+            gotoxy(x + CLENGTH + 2, y + 2);
+            printf(BL HZ HZ BR);
 
-        printf(
-            VL "  " VL);
+            draw_text(x + CLENGTH + 3, y + 1, CYAN, "%2d", card->cost);
 
-        gotoxy(
-            x + CLENGTH + 2,
-            y + 2);
-
-        printf(
-            BL HZ HZ BR);
-
-        draw_text(
-            x + CLENGTH + 3,
-            y + 1,
-            CYAN,
-            "%2d",
-            card->cost);
-
-        reset_color();
+            reset_color();
+        }
+        else
+        {
+            for (int row = 0; row < 3; row++)
+            {
+                gotoxy(x + CLENGTH + 2, y + row);
+                printf("    ");
+            }
+        }
 
         /*
             Creature stats.

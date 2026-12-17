@@ -2309,7 +2309,11 @@ bool spell_has_targets(
         */
         if (effect->trigger == TRIGGER_ON_CAST && effect->id == EFFECT_COUNTER)
         {
-            if (game->stack_count == 0)
+            /*
+                ...and only to a card: attacks can't be
+                countered.
+            */
+            if (game->stack_count == 0 || game->stack[game->stack_count - 1].is_attack)
                 return false;
 
             continue;
@@ -2366,7 +2370,7 @@ void choose_cast_targets(
         */
         if (effect->id == EFFECT_COUNTER)
         {
-            if (stack_index > 0)
+            if (stack_index > 0 && !game->stack[stack_index - 1].is_attack)
             {
                 entry->targets[i].kind = TARGET_STACK;
                 entry->targets[i].side = game->stack[stack_index - 1].caster;

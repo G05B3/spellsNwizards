@@ -456,6 +456,18 @@ void draw_cardInstance(
     const CardInstance *instance);
 
 /*
+    The same with `title` instead of the card's name (NULL:
+    the name; a title also hides the cost box) and an
+    outline colour (-1: by card type). Attacks on the stack.
+*/
+void draw_cardInstance_as(
+    int x,
+    int y,
+    const CardInstance *instance,
+    const char *title,
+    int outline);
+
+/*
     The colour a status is shown in (its counters on the
     card face, the rules screen).
 */

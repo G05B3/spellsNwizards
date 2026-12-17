@@ -197,7 +197,10 @@ static void draw_stack_slot(
     if (index < 0 || index >= STACK_SLOTS)
         return;
 
-    if (index < game->stack_count)
+    if (index < game->stack_count && game->stack[index].is_attack)
+        draw_cardInstance_as(stack_slots[slot].x, stack_slots[slot].y,
+                             stack_attacker(game, index), "Attack", ATTACK_HIGHLIGHT_COLOR);
+    else if (index < game->stack_count)
         draw_card(stack_slots[slot].x, stack_slots[slot].y, game->stack[index].card);
     else
         delete_card(stack_slots[slot].x, stack_slots[slot].y);
@@ -377,13 +380,23 @@ static void on_event(
         }
 
         /*
-            Highlight the attacker and its target (outline /
-            player line) while the attack is announced, for
-            both players.
+            The attack goes on the stack. The attacker and its
+            target (outline / player line) stay highlighted
+            until it resolves, for both players.
         */
+        draw_stack_slot(game, event->amount);
         highlight_attack(game, event, true);
         pause_ms(RENDER_ATTACK_DELAY_MS);
+        break;
+
+    case EV_ATTACK_FIZZLED:
+        log_line("%s's attack is stopped", source, NULL, 0);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_ATTACK_RESOLVED:
         highlight_attack(game, event, false);
+        draw_stack_slot(game, event->amount);
         break;
 
     case EV_DAMAGED:
@@ -579,6 +592,23 @@ static void on_event(
 
     default:
         break;
+    }
+
+    /*
+        An attacker on the stack whose stats just changed
+        (a response): redraw its stack card too.
+    */
+    for (int i = 0; i < game->stack_count; i++)
+    {
+        const StackEntry *entry = &game->stack[i];
+
+        if (entry->is_attack &&
+            event->target.side == entry->attacker.side &&
+            event->target.slot == entry->attacker.slot &&
+            event->type != EV_ATTACK_DECLARED)
+        {
+            draw_stack_slot(game, i);
+        }
     }
 
     fflush(stdout);

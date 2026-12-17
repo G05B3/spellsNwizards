@@ -46,6 +46,10 @@ A spell picks its targets when it is cast. If that target is gone (or no longer 
 
 Counter nullifies the card it responds to: that card goes to the graveyard and nothing happens. A Counter can itself be countered.
 
+Attacks go on the stack too (shown as an orange "Attack" card). The defender may respond with a spell, then the attacker: at most 2 responses. The attack resolves last, and only if the attacker is still there and able to attack (not frozen or flinched) and its target is still there. Otherwise it is stopped, and that attack is still used up. Damage uses the stats creatures have when the attack resolves. Counter can't stop an attack (only cards), but it can counter a response to one.
+
+When asked to respond, O (or PASS ALL in the window) passes every response window until the end of the turn.
+
 # Combat
 
 In the attack phase, pick one of your creatures, then a target. The attacker deals its ATK as damage; the defender hits back with its ATK.

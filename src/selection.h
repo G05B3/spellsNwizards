@@ -15,6 +15,14 @@
 
 #define SELECT_CANCEL  (-1)
 #define SELECT_PASS    (-2)
+#define SELECT_PASS_ALL (-3)   // O / PASS ALL, only when allow_pass_all(true)
+
+/*
+    Response prompts: O (or the PASS ALL button) returns
+    SELECT_PASS_ALL from select_target.
+*/
+void allow_pass_all(
+    bool on);
 
 /*=========================================================
     Selection Option
