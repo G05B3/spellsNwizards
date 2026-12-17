@@ -3064,15 +3064,28 @@ void describe_effect(
         "Equal to" what a destroy effect removed (Soul
         Offering, Soul Burst).
     */
-    if (effect->amount == 1 &&
-        (effect->per.kind == MEASURE_DESTROYED_HP || effect->per.kind == MEASURE_DESTROYED_ATK))
+    if (effect->amount == 1 && effect->id == EFFECT_HEAL &&
+        effect->per.kind == MEASURE_DESTROYED_HP)
     {
-        if (effect->id == EFFECT_HEAL)
-            snprintf(what, sizeof(what), "%s gain%s HP equal to the destroyed creatures' total HP",
-                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "");
-        else if (effect->id == EFFECT_DAMAGE)
-            snprintf(what, sizeof(what), "deal damage equal to its ATK%s to %s",
-                     effect->destroyed_type ? ", of its attack type," : "", targets);
+        snprintf(what, sizeof(what), "%s gain%s HP equal to the destroyed creatures' total HP",
+                 player_word(effect), effect->side == SIDE_ENEMY ? "s" : "");
+    }
+    else if (effect->amount == 1 && effect->id == EFFECT_DAMAGE && !effect->hp_cost &&
+             (effect->per.kind == MEASURE_DESTROYED_ATK || effect->per.kind == MEASURE_OWN_ATK))
+    {
+        /*
+            "Magic damage equal to its ATK to the enemy
+            player" (Thought Reaper), not "1 ... per point".
+        */
+        char type[32] = "";
+
+        if (effect->destroyed_type)
+            snprintf(type, sizeof(type), ", of its attack type,");
+        else if (effect->damage_type != ATTACK_NONE)
+            snprintf(type, sizeof(type), " (%s)", attack_type_name(effect->damage_type));
+
+        snprintf(what, sizeof(what), "damage equal to its ATK%s to %s", type,
+                 effect->target == EFFECT_TARGET_SUBJECT ? "that player" : targets);
     }
     else if (effect->per.kind != MEASURE_NONE)
     {

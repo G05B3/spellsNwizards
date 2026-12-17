@@ -1270,7 +1270,7 @@ static void test_effect_damage_spell(void)
     put(1, 2, "Knight");                     /* immune to magic */
     use_picker(1, 2);
     cast_card(&game, 0, give(0, "Lightning Bolt"));
-    CHECK(at(1, 2)->hp == 4);
+    CHECK(at(1, 2)->hp == card("Knight")->hp);
 }
 
 static void test_bolt_targets_players(void)

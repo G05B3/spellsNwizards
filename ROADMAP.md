@@ -249,7 +249,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] **The author's art proposals** (`card_art_extra.c`): Blood Moon, Fireball, Sea King's Trident, Frostbite, Shoal Fish, Dragon Egg + Leviathan Egg (one egg, two palettes, cracks added), Antidote + Purify (one vial), Underworld Wasteland, plus reskins Blight Imp (Darkling) and Healing Spirit (Magic Spirit, Y eyes). Trimmed to fit: Scorched Lands, Azroth, Mermaid (cropped), Remora (tail cut, bubbles added), Bloodmoon Vampire (Vampire reskin). Later the same day: Fireball / eggs / vials moved down, Blood Moon recoloured (new colours blood_red, crimson, dark_orange).
 - [x] **Scare** (new card by the author, not in the ideas file): 1-mana spell, Flinch 1 on every enemy creature (effect 4, `side: enemy`). Art: jgs gargoyle, trimmed to 19×10.
 - [ ] Picture art (PNG in `art/`, see Phase 8) for the cards still showing "Unknown Art" (environments, artifacts, most new spells and creatures).
-- [ ] Type colours: creature = yellow, spell = blue, artifact = green, environment = white name + its own outline colour.
+- [x] Type colours: outlines by type (creature yellow, spell blue, artifact green); environments use their own colour (palette[0], default white).
 - [x] Card browser with full rules text (done in Phase 8).
 - [x] Per-environment music (see above).
 - [x] Music as OGG (the author converted it), plus environment themes (the music switches from Battle1 to the environment's theme when one enters; `assets/audio/<card name slug>`) and a victory theme. Rules and the deck builder use CheckCards.
