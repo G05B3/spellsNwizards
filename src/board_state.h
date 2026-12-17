@@ -78,6 +78,7 @@ typedef enum
     DAMAGE_EFFECT,       // Spell / triggered effect
     DAMAGE_STATUS,       // Burn, poison, decay, ... (see `status`)
     DAMAGE_REFLECTED,    // Combat damage sent back by Parry
+    DAMAGE_HP_COST,      // HP a player pays for their own card ("you lose X HP": Blood Pact)
     DAMAGE_CAUSE_COUNT
 } DamageCause;
 

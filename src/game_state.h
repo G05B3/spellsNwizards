@@ -193,6 +193,14 @@ typedef struct GameState
         "then draw that many"), and whether the draw step's
         draw is happening (card_drawn triggers ignore it).
     */
+    /*
+        Creatures removed by the last destroy effect (Soul
+        Offering, Soul Burst): reset when a destroy effect or
+        a spell starts resolving.
+    */
+    int last_destroyed_hp;
+    int last_destroyed_atk;
+    AttackType last_destroyed_type;
     int last_discarded;
     bool in_draw_step;
     int resolve_serial;

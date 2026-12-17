@@ -2477,6 +2477,127 @@ static void test_dragon_egg_never_an_egg(void)
 }
 
 
+/* Amnesia / Mind Mist: target player, the caster included. */
+static void test_target_player_discard(void)
+{
+    reset("Warrior");
+    give(0, "Goblin");
+    give(0, "Goblin");
+    give(1, "Goblin");
+
+    use_picker(0, NO_SLOT);                  /* the caster picks themselves */
+    cast(0, "Amnesia");
+    CHECK(hand_count(0) == 1);
+    CHECK(hand_count(1) == 1);
+
+    use_picker(1, NO_SLOT);
+    give(1, "Goblin");
+    cast(0, "Mind Mist");
+    CHECK(hand_count(1) == 0);
+    CHECK(hand_count(0) == 1);
+
+    CHECK(card("Amnesia")->cost == 2);
+    CHECK(card("Mind Mist")->cost == 4);
+    CHECK(card("Book of Wisdom")->cost == 2);
+}
+
+/* Soul Collector: +1 ATK whenever any creature dies. */
+static void test_soul_collector(void)
+{
+    reset("Warrior");
+    put(0, 1, "Soul Collector");
+    put(0, 2, "Goblin");
+    put(1, 1, "Goblin");
+
+    at(1, 1)->hp = 0;
+    at(0, 2)->hp = 0;
+    check_deaths(&game);
+    resolve_pending_effects(&game);
+    CHECK(at(0, 1)->atk == card("Soul Collector")->atk + 2);
+}
+
+/* Blood Pact / Life Shield: HP paid as a cost. */
+static void test_hp_cost_spells(void)
+{
+    reset("Warrior");
+    game.players[0].mana = 0;
+
+    cast(0, "Blood Pact");
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP - 6);
+    CHECK(game.players[0].mana == 3);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP);
+
+    put(0, 1, "Goblin");
+    use_picker(0, 1);
+    cast(0, "Life Shield");
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP - 10);
+    CHECK(at(0, 1)->current_status[STATUS_INVINCIBILITY] == 1);
+}
+
+/* Guardian Angel: Guardian, immunities, +4 HP on enter. */
+static void test_guardian_angel(void)
+{
+    reset("Warrior");
+    cast(0, "Guardian Angel");
+    CHECK(game.players[0].hp == PLAYER_STARTING_HP + 4);
+    CHECK(at(0, 1)->guardian);
+
+    apply_status(&game, ref(0, 1), STATUS_POISON, 2, ref(1, 1));
+    apply_status(&game, ref(0, 1), STATUS_BLIGHT, 1, ref(1, 1));
+    CHECK(at(0, 1)->current_status[STATUS_POISON] == 0);
+    CHECK(at(0, 1)->current_status[STATUS_BLIGHT] == 0);
+}
+
+/* Soul Offering: destroy your creatures, gain their total HP. */
+static void test_soul_offering(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");                 /* 7 HP */
+    put(0, 2, "Goblin");
+    put(0, 3, "Goblin");
+    at(0, 3)->current_status[STATUS_INVINCIBILITY] = 1;  /* not destroyed: not counted */
+    put(1, 1, "Goblin");
+
+    int expected = PLAYER_STARTING_HP + at(0, 1)->hp + at(0, 2)->hp;
+
+    cast(0, "Soul Offering");
+    CHECK(!at(0, 1)->active && !at(0, 2)->active);
+    CHECK(at(0, 3)->active);
+    CHECK(at(1, 1)->active);
+    CHECK(game.players[0].hp == expected);
+}
+
+/* Soul Burst: destroy an ally, deal its ATK (its attack type). */
+static void test_soul_burst(void)
+{
+    reset("Warrior");
+    put(0, 1, "Big Goblin");                 /* 4 ATK, physical */
+    put(1, 1, "Big Goblin");
+
+    use_picker(0, 1);
+    queue_side[0] = 0; queue_slot[0] = 1;    /* destroy: my Big Goblin */
+    queue_side[1] = 1; queue_slot[1] = NO_SLOT;  /* damage: the enemy player */
+    queue_len = 2;
+    cast(0, "Soul Burst");
+    CHECK(!at(0, 1)->active);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 4);
+
+    /* A Blue Mage's magic hits Commander (immune to Magic) for nothing. */
+    put(0, 1, "Blue Mage");
+    put(1, 2, "Commander");
+    use_picker(0, 1);
+    queue_side[0] = 0; queue_slot[0] = 1;
+    queue_side[1] = 1; queue_slot[1] = 2;
+    queue_len = 2;
+    int hp = at(1, 2)->hp;
+    cast(0, "Soul Burst");
+    CHECK(!at(0, 1)->active);
+    CHECK(at(1, 2)->hp == hp);
+
+    /* No ally creature: can't be cast. */
+    CHECK(cast_card(&game, 0, give(0, "Soul Burst")) != ACTION_OK);
+}
+
 int main(void)
 {
     if (!load_cards(&db, "src/card_info.json"))
@@ -2592,6 +2713,12 @@ int main(void)
     run("phase 9: brainstorm", test_brainstorm);
     run("phase 9: thought reaper", test_thought_reaper);
     run("phase 9: realm of oblivion", test_realm_of_oblivion);
+    run("cards: amnesia / mind mist target a player", test_target_player_discard);
+    run("cards: soul collector", test_soul_collector);
+    run("cards: blood pact / life shield", test_hp_cost_spells);
+    run("cards: guardian angel", test_guardian_angel);
+    run("cards: soul offering", test_soul_offering);
+    run("cards: soul burst", test_soul_burst);
     run("ai: AI vs AI games", test_ai_vs_ai_games);
 
     printf("\n%d checks, %d failed\n", checks, failures);

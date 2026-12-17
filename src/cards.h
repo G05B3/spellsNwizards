@@ -88,14 +88,19 @@ typedef enum
         ]
 
     Keys (all optional except id / trigger):
-        target       self | chosen | all | random | player
+        target       self | chosen | all | random | player |
+                     chosen_player (the controller picks a player)
         side         any | ally | enemy   (relative to the card's controller)
         other        true: exclude the card itself
         race         race filter (creatures) / race to summon
         amount       X; -1 = all / until full
         atk, hp      +A / +B
         status       status to inflict
-        damage_type  physical | magic | void
+        damage_type  physical | magic | void | destroyed (the
+                     attack type of the creature destroyed by the
+                     card's previous effect: Soul Burst)
+        hp_cost      damage to a player: "you lose X HP" (a cost,
+                     not damage dealt by the opponent: Blood Pact)
         max_cost     summon: highest cost (-1 = no limit)
         exclude_race skip creatures of this race
         atk_filter   only creatures with this attack type
@@ -169,6 +174,7 @@ typedef enum
     EFFECT_SACRIFICE_FOR_ATK = 32,// destroy own creatures named `card` without their stored mana; the target gets +ATK = that mana
     EFFECT_TRIDENT = 33,          // linked: the previous target deals its ATK (x2 if `card`) if it's of race R
     EFFECT_DRAW_STEP_LIMIT = 34,  // passive: in the draw step, players with X+ cards in hand don't draw (Realm of Oblivion)
+    EFFECT_GAIN_MANA = 35,        // player gains X mana (X < 0: loses it; Blood Pact)
     EFFECT_ID_COUNT
 } EffectId;
 
@@ -228,6 +234,8 @@ typedef enum
     MEASURE_OWN_COUNTERS,   // the card's own counters, except Decay and Blight
     MEASURE_KILLED_BY,      // 1 if the card died to `status` damage
     MEASURE_DISCARDED,      // cards discarded by the card's previous effect (Brainstorm)
+    MEASURE_DESTROYED_HP,   // total HP of the creatures the card's destroy effect removed (Soul Offering)
+    MEASURE_DESTROYED_ATK,  // total ATK of those creatures (Soul Burst)
     MEASURE_COUNT
 } MeasureKind;
 
@@ -298,6 +306,9 @@ typedef struct
     bool keep_permanent;        // cleanse: keep Decay and Blight
     bool refund;                // return to hand: the owner gains its cost as mana
     bool annihilate;            // destroy: annihilate instead
+    bool only_players;          // chosen_player: players are the only targets
+    bool hp_cost;               // damage to a player: paid HP, not damage (DAMAGE_HP_COST)
+    bool destroyed_type;        // damage: the destroyed creature's attack type
     bool artifacts;             // targets artifacts instead of creatures
     bool unique;                // add to hand: only if not already in hand
     int card_type;              // search deck: a random card of this type (CARD_NONE: by name)

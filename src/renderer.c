@@ -509,7 +509,7 @@ static void on_event(
 
     case EV_PLAYER_DAMAGED:
         draw_info(game);
-        log_line("%s takes %d damage",
+        log_line(event->damage.cause == DAMAGE_HP_COST ? "%s pays %d HP" : "%s takes %d damage",
                  player_name(game, event->player), NULL, event->amount);
         pause_ms(RENDER_EVENT_DELAY_MS);
         break;

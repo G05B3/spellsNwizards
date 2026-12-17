@@ -31,6 +31,8 @@
         Orym, the Keen Eye - SSt (asciiart.website/art/6672)
         Dragon Egg, Leviathan Egg - Hayley Jane Wakenshaw (hjw)
         Fated Meteor - after Joan G. Stark's Blood Moon
+        Soul Collector, Guardian Angel - Joan G. Stark
+        Blood Pact - gnv
 =========================================================*/
 
 typedef struct
@@ -74,6 +76,9 @@ static const ArtCredit ART_CREDITS[] = {
     { "Leviathan Egg",   "Hayley Jane Wakenshaw (cracks added)" },
     { "Healing Spirit",  "Joan G. Stark (recoloured)" },
     { "Fated Meteor",    "after Joan G. Stark's Blood Moon" },
+    { "Soul Collector",  "Joan G. Stark (jgs)" },
+    { "Guardian Angel",  "Joan G. Stark (jgs)" },
+    { "Blood Pact",      "gnv" },
 };
 
 
@@ -1509,6 +1514,26 @@ void draw_image(
     // Fated Meteor
     case 89:
         draw_fated_meteor(x, y, card);
+        break;
+
+    case 90:
+        draw_soul_collector(x, y, card);
+        break;
+
+    case 91:
+        draw_guardian_angel(x, y, card);
+        break;
+
+    case 92:
+        draw_blood_pact(x, y, card);
+        break;
+
+    case 93:
+        draw_life_shield(x, y, card);
+        break;
+
+    case 94:
+        draw_minion(x, y, card);
         break;
 
     default:

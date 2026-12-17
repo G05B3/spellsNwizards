@@ -1257,6 +1257,13 @@ static void resolve_card(
     {
         int first = game->pending_count;
 
+        /*
+            Nothing destroyed yet by this spell (Soul Burst).
+        */
+        game->last_destroyed_hp = 0;
+        game->last_destroyed_atk = 0;
+        game->last_destroyed_type = ATTACK_NONE;
+
         queue_card_effects(
             game, card, TRIGGER_ON_CAST, player,
             slot_ref(-1, NO_SLOT), NULL);

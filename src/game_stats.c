@@ -56,7 +56,11 @@ static void on_event(
     switch (event->type)
     {
     case EV_PLAYER_DAMAGED:
-        if (!valid_player(event->player))
+        /*
+            HP paid for one's own card (Blood Pact) isn't
+            damage the opponent dealt.
+        */
+        if (!valid_player(event->player) || event->damage.cause == DAMAGE_HP_COST)
             break;
 
         dealer = 1 - event->player;

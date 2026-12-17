@@ -742,7 +742,7 @@ static void parse_measure(
     static const char *const KINDS[MEASURE_COUNT] = {
         "", "creatures", "counters", "enemy_cards", "own_atk",
         "mana", "trigger_amount", "own_counters", "killed_by",
-        "discarded"
+        "discarded", "destroyed_hp", "destroyed_atk"
     };
     const char *text;
     cJSON *item;
@@ -924,6 +924,12 @@ static void parse_effects(
             else if (!strcasecmp(text, "player")) effect->target = EFFECT_TARGET_PLAYER;
             else if (!strcasecmp(text, "subject")) effect->target = EFFECT_TARGET_SUBJECT;
             else if (!strcasecmp(text, "killer")) effect->target = EFFECT_TARGET_KILLER;
+            else if (!strcasecmp(text, "chosen_player"))
+            {
+                effect->target = EFFECT_TARGET_CHOSEN;
+                effect->players = true;
+                effect->only_players = true;
+            }
         }
 
         if ((text = json_string(item, "side")) != NULL)
@@ -950,7 +956,14 @@ static void parse_effects(
             parse_status_type(text, &effect->status);
 
         if ((text = json_string(item, "damage_type")) != NULL)
-            parse_attack_type(text, &effect->damage_type);
+        {
+            if (!strcasecmp(text, "destroyed"))
+                effect->destroyed_type = true;
+            else
+                parse_attack_type(text, &effect->damage_type);
+        }
+
+        effect->hp_cost = cJSON_IsTrue(cJSON_GetObjectItem(item, "hp_cost"));
 
         if ((text = json_string(item, "card")) != NULL)
             snprintf(effect->card_name, sizeof(effect->card_name), "%s", text);
@@ -969,7 +982,7 @@ static void parse_effects(
 
         effect->nullify = cJSON_IsTrue(cJSON_GetObjectItem(item, "nullify"));
         effect->or_player = cJSON_IsTrue(cJSON_GetObjectItem(item, "or_player"));
-        effect->players = cJSON_IsTrue(cJSON_GetObjectItem(item, "players"));
+        effect->players = effect->players || cJSON_IsTrue(cJSON_GetObjectItem(item, "players"));
 
         parse_int_field(item, "mana", &effect->mana);
         parse_int_field(item, "amount", &effect->amount);

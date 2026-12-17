@@ -1315,3 +1315,155 @@ void draw_fated_meteor(
     draw_line(x + 13, y + 11, p[2], ",");
     draw_line(x + 4, y + 12, p[3], "`--''");
 }
+
+/*
+    Guardian Angel - Joan G. Stark's angel, cut at the waist:
+    halo and hair p[1], the rest p[0]
+*/
+void draw_guardian_angel(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_line(x + 3, y + 3, p[0], ".-. ");
+    draw_line(x + 7, y + 3, p[1], "<*****> ");
+    draw_line(x + 15, y + 3, p[0], ".-.");
+    draw_line(x + 2, y + 4, p[0], "/ _ \\.-----./ _ \\");
+    draw_line(x + 1, y + 5, p[0], "| / \\");
+    draw_line(x + 6, y + 5, p[1], "((())))))");
+    draw_line(x + 15, y + 5, p[0], "/ \\ |");
+    draw_line(x + 1, y + 6, p[0], "||: :");
+    draw_line(x + 6, y + 6, p[1], "(( ");
+    draw_line(x + 9, y + 6, p[0], "^_^ ");
+    draw_line(x + 13, y + 6, p[1], "))");
+    draw_line(x + 15, y + 6, p[0], ": `||");
+    draw_line(x + 1, y + 7, p[0], "|| : ");
+    draw_line(x + 6, y + 7, p[1], ")))");
+    draw_line(x + 9, y + 7, p[0], "---");
+    draw_line(x + 12, y + 7, p[1], "((( ");
+    draw_line(x + 16, y + 7, p[0], ": ||");
+    draw_line(x + 1, y + 8, p[0], "||  ");
+    draw_line(x + 5, y + 8, p[1], "(((  ");
+    draw_line(x + 10, y + 8, p[0], "_  ");
+    draw_line(x + 13, y + 8, p[1], "))) ");
+    draw_line(x + 17, y + 8, p[0], ":||");
+    draw_line(x + 1, y + 9, p[0], "||: :/  /|\\  \\:  ||");
+    draw_line(x + 1, y + 10, p[0], "||  / ,/\\|/\\, \\ :||");
+    draw_line(x + 1, y + 11, p[0], "||: \\___/ \\___/  ||");
+    draw_line(x + 1, y + 12, p[0], "|| : ||     || : ||");
+}
+
+
+/*
+    Blood Pact - after gnv's pentacle, two columns narrower
+*/
+void draw_blood_pact(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_line(x + 8, y + 4, p[0], "______");
+    draw_line(x + 4, y + 5, p[0], ".-'`  /\\  `'-.");
+    draw_line(x + 2, y + 6, p[0], ".'_____/__\\_____`.");
+    draw_line(x + 1, y + 7, p[0], "/ `._  /    \\  _.` \\");
+    draw_line(x + 1, y + 8, p[0], "|    `/      \\'    |");
+    draw_line(x + 1, y + 9, p[0], "|    / `-..-' \\    |");
+    draw_line(x + 1, y + 10, p[0], "\\   /  .-'`-.  \\   /");
+    draw_line(x + 2, y + 11, p[0], "`./.-'      `-.\\.'");
+    draw_line(x + 4, y + 12, p[0], "`-..______..-'");
+}
+
+
+/*
+    Soul Collector - Joan G. Stark's reaper, top half: robes
+    p[0], face and hands p[1], scythe handle p[2], blade p[3]
+*/
+void draw_soul_collector(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_line(x + 14, y + 3, p[2], ",");
+    draw_line(x + 15, y + 3, p[3], "____");
+    draw_line(x + 14, y + 4, p[2], "|");
+    draw_line(x + 15, y + 4, p[3], "---.\\");
+    draw_line(x + 6, y + 5, p[0], "___     ");
+    draw_line(x + 14, y + 5, p[2], "|    ");
+    draw_line(x + 19, y + 5, p[3], "`");
+    draw_line(x + 5, y + 6, p[0], "/ .-\\  ");
+    draw_line(x + 12, y + 6, p[1], "./=)");
+    draw_line(x + 4, y + 7, p[0], "|  |");
+    draw_line(x + 8, y + 7, p[1], "\"");
+    draw_line(x + 9, y + 7, p[0], "|_/\\");
+    draw_line(x + 13, y + 7, p[1], "/");
+    draw_line(x + 14, y + 7, p[2], "|");
+    draw_line(x + 4, y + 8, p[0], ";  |");
+    draw_line(x + 8, y + 8, p[1], "-");
+    draw_line(x + 9, y + 8, p[0], ";| /_");
+    draw_line(x + 14, y + 8, p[2], "|");
+    draw_line(x + 3, y + 9, p[0], "/ \\_| |/ \\ ");
+    draw_line(x + 14, y + 9, p[2], "|");
+    draw_line(x + 2, y + 10, p[0], "/      \\/\\( ");
+    draw_line(x + 14, y + 10, p[2], "|");
+    draw_line(x + 2, y + 11, p[0], "|   /  |` ) ");
+    draw_line(x + 14, y + 11, p[2], "|");
+    draw_line(x + 2, y + 12, p[0], "/   \\ _/    ");
+    draw_line(x + 14, y + 12, p[2], "|");
+}
+
+
+/*
+    Life Shield - Reflecting Shield's shape in silver (rim
+    p[0], emblem p[1]) with Heal Force's sparkles in p[2]
+*/
+void draw_life_shield(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_line(x + 5, y + 4, p[0], ".____/\\____.");
+    draw3(x + 5, y + 5, p[0], "|    ", p[1], "||    ", p[0], "|");
+    draw3(x + 5, y + 6, p[0], "|", p[1], "____()____", p[0], "|");
+    draw3(x + 5, y + 7, p[0], "|", p[1], "__((  ))__", p[0], "|");
+    draw3(x + 5, y + 8, p[0], "\\    ", p[1], "\\/    ", p[0], "/");
+    draw3(x + 6, y + 9, p[0], "\\   ", p[1], "||   ", p[0], "/");
+    draw3(x + 7, y + 10, p[0], "\\  ", p[1], "||  ", p[0], "/");
+    draw3(x + 8, y + 11, p[0], "'.", p[1], "||", p[0], ".'");
+    draw_line(x + 10, y + 12, p[0], "``");
+
+    draw_line(x + 19, y + 3, p[2], "▄*");
+    draw_line(x + 18, y + 4, p[2], "▀█▀");
+    draw_line(x + 1, y + 4, p[2], "*▄");
+    draw_line(x + 1, y + 5, p[2], "▀█▀*");
+    draw_line(x + 19, y + 7, p[2], "*");
+    draw_line(x + 1, y + 8, p[2], "*");
+    draw_line(x + 18, y + 9, p[2], "*▄");
+    draw_line(x + 18, y + 10, p[2], "▀█▀");
+    draw_line(x + 3, y + 10, p[2], "▄");
+    draw_line(x + 2, y + 11, p[2], "▀█▀");
+    draw_line(x + 15, y + 12, p[2], "*");
+}
+
+/*
+    Minion - Minimize's little figure on its own, in p[0]
+*/
+void draw_minion(
+    int x,
+    int y,
+    const Card *card)
+{
+    const Color *p = card->palette;
+
+    draw_line(x + 11, y + 7, p[0], "o");
+    draw_line(x + 10, y + 8, p[0], "/|\\");
+    draw_line(x + 10, y + 9, p[0], "/");
+    draw_line(x + 12, y + 9, p[0], "\\");
+}

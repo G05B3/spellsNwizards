@@ -178,4 +178,29 @@ void draw_fated_meteor(
     int y,
     const Card *card);
 
+void draw_soul_collector(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_guardian_angel(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_blood_pact(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_life_shield(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_minion(
+    int x,
+    int y,
+    const Card *card);
+
 #endif

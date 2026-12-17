@@ -99,6 +99,22 @@ static int effect_player(
 
 
 /*
+    The player an effect is about: the one picked for a
+    "chosen_player" effect (Amnesia), else by `side`.
+*/
+static int target_player(
+    const PendingEffect *pending,
+    const Effect *effect,
+    const Target *chosen)
+{
+    if (chosen != NULL && chosen->kind == TARGET_PLAYER)
+        return chosen->side;
+
+    return effect_player(pending, effect);
+}
+
+
+/*
     The card's live instance if it's still on the board,
     else its snapshot (dead creatures), else NULL.
 */
@@ -194,6 +210,12 @@ static int measure_value(
 
     case MEASURE_DISCARDED:
         return game->last_discarded;
+
+    case MEASURE_DESTROYED_HP:
+        return game->last_destroyed_hp;
+
+    case MEASURE_DESTROYED_ATK:
+        return game->last_destroyed_atk;
 
     case MEASURE_OWN_COUNTERS:
         self = source_state(game, pending);
@@ -318,7 +340,7 @@ int find_effect_targets(
     if (game == NULL || effect == NULL)
         return 0;
 
-    for (int side = 0; side < PLAYER_COUNT; side++)
+    for (int side = 0; side < PLAYER_COUNT && !effect->only_players; side++)
     {
         for (int slot = effect->artifacts ? ARTIFACT_SLOT : FIRST_CREATURE_SLOT;
              slot < (effect->artifacts ? ARTIFACT_SLOT + 1 : BOARD_SLOTS);
@@ -1213,7 +1235,8 @@ static void damage_creature(
     int scale)
 {
     CardInstance *instance = instance_at(game, ref);
-    DamageInfo info = effect_damage(game, pending, effect->damage_type);
+    DamageInfo info = effect_damage(
+        game, pending, effect->destroyed_type ? game->last_destroyed_type : effect->damage_type);
     int amount = effect->amount;
     int dealt;
 
@@ -1377,11 +1400,24 @@ static void apply_to_creature(
         break;
 
     case EFFECT_DESTROY:
-        if (effect->annihilate)
-            annihilate_card(game, ref);
-        else
-            destroy_card(game, ref);
+    {
+        CardInstance *instance = instance_at(game, ref);
+        int hp = instance->hp;
+        int atk = instance->atk;
+        AttackType type = instance->card->atk_type;
+        int removed = effect->annihilate ? annihilate_card(game, ref) : destroy_card(game, ref);
+
+        /*
+            Soul Offering / Soul Burst use what was removed.
+        */
+        if (removed)
+        {
+            game->last_destroyed_hp += hp > 0 ? hp : 0;
+            game->last_destroyed_atk += atk;
+            game->last_destroyed_type = type;
+        }
         break;
+    }
 
     case EFFECT_TRANSFER_STATUS:
     {
@@ -1576,6 +1612,18 @@ static bool is_creature_effect(
 
 
 /*
+    Effects whose target is picked: creature effects with
+    "chosen", and "chosen_player" effects (Amnesia).
+*/
+static bool picks_target(
+    const Effect *effect)
+{
+    return effect_needs_choice(effect) &&
+           (is_creature_effect(effect->id) || effect->only_players);
+}
+
+
+/*
     The creature the trigger is about (if it is still that
     creature).
 */
@@ -1655,17 +1703,17 @@ void apply_effect(
         return;
 
     case EFFECT_DRAW:
-        draw_effect(game, effect_player(pending, effect),
+        draw_effect(game, target_player(pending, effect, chosen),
                     effect->amount == EFFECT_ALL ? EFFECT_ALL
                                                  : effect->amount * effect_scale(game, pending, effect));
         return;
 
     case EFFECT_DISCARD:
-        discard_effect(game, effect_player(pending, effect), effect->amount);
+        discard_effect(game, target_player(pending, effect, chosen), effect->amount);
         return;
 
     case EFFECT_SUMMON:
-        summon_effect(game, effect_player(pending, effect), effect, pending);
+        summon_effect(game, target_player(pending, effect, chosen), effect, pending);
         return;
 
     case EFFECT_NECROMANCE:
@@ -1679,17 +1727,17 @@ void apply_effect(
         query.name = effect->card_name;
         query.card_type = effect->card_type;
 
-        search_deck(game, effect_player(pending, effect), card_matches_query, &query);
+        search_deck(game, target_player(pending, effect, chosen), card_matches_query, &query);
         return;
     }
 
     case EFFECT_ADD_TO_HAND:
-        add_to_hand_effect(game, effect_player(pending, effect), effect);
+        add_to_hand_effect(game, target_player(pending, effect, chosen), effect);
         return;
 
     case EFFECT_ADD_USAGE:
     {
-        int side = effect_player(pending, effect);
+        int side = target_player(pending, effect, chosen);
         CardInstance *artifact = &game->board.cards[side][ARTIFACT_SLOT];
 
         if (artifact->active && artifact->card->usage > 0 && effect->amount > 0)
@@ -1711,6 +1759,11 @@ void apply_effect(
 
     case EFFECT_TRIDENT:
         trident_strike(game, pending, effect, chosen);
+        return;
+
+    case EFFECT_GAIN_MANA:
+        change_mana(game, target_player(pending, effect, chosen),
+                    effect->amount * effect_scale(game, pending, effect));
         return;
 
     case EFFECT_COUNTER:
@@ -1738,6 +1791,26 @@ void apply_effect(
     if (!is_creature_effect(effect->id))
         return;
 
+    if (effect->id == EFFECT_DESTROY)
+    {
+        game->last_destroyed_hp = 0;
+        game->last_destroyed_atk = 0;
+        game->last_destroyed_type = ATTACK_NONE;
+    }
+
+    /*
+        Healing a player: "You gain 4 HP" (Guardian Angel,
+        Soul Offering).
+    */
+    if (effect->id == EFFECT_HEAL &&
+        (effect->target == EFFECT_TARGET_PLAYER ||
+         (chosen != NULL && chosen->kind == TARGET_PLAYER)))
+    {
+        heal_player(game, target_player(pending, effect, chosen),
+                    effect->amount * effect_scale(game, pending, effect));
+        return;
+    }
+
     /*
         Damage to a player: "player" (side), "subject" (the
         dead creature's owner: Blood Moon), or a chosen
@@ -1750,7 +1823,8 @@ void apply_effect(
          (chosen != NULL && chosen->kind == TARGET_PLAYER)))
     {
         DamageInfo info = make_damage(
-            game, effect->damage_type, DAMAGE_EFFECT, pending->source);
+            game, effect->destroyed_type ? game->last_destroyed_type : effect->damage_type,
+            effect->hp_cost ? DAMAGE_HP_COST : DAMAGE_EFFECT, pending->source);
         int player;
 
         if (chosen != NULL && chosen->kind == TARGET_PLAYER)
@@ -2007,7 +2081,8 @@ static bool reflect_spell(
     event.player = pending->controller;
     event.card = pending->card;
     event.source_card = reflector;
-    event.amount = effect->id == EFFECT_DAMAGE ? effect->amount : 0;
+    event.amount = effect->id == EFFECT_DAMAGE
+                 ? effect->amount * effect_scale(game, pending, effect) : 0;
 
     emit_event(game, &event);
 
@@ -2021,7 +2096,7 @@ static bool reflect_spell(
             game, ATTACK_VOID, DAMAGE_EFFECT, no_slot());
 
         info.source_card = reflector;
-        damage_player(game, pending->controller, effect->amount, &info);
+        damage_player(game, pending->controller, event.amount, &info);
     }
 
     return true;
@@ -2118,7 +2193,7 @@ static void resolve_effect(
         return;
     }
 
-    if (effect_needs_choice(effect) && is_creature_effect(effect->id))
+    if (picks_target(effect))
     {
         if (!choose_effect_target(game, pending, &chosen))
         {
@@ -2241,8 +2316,7 @@ bool spell_has_targets(
         }
 
         if (effect->trigger != TRIGGER_ON_CAST ||
-            !effect_needs_choice(effect) ||
-            !is_creature_effect(effect->id) ||
+            !picks_target(effect) ||
             effect->or_player || effect->same_target)
         {
             continue;
@@ -2303,7 +2377,7 @@ void choose_cast_targets(
             continue;
         }
 
-        if (!effect_needs_choice(effect) || !is_creature_effect(effect->id) ||
+        if (!picks_target(effect) ||
             effect->same_target)
         {
             continue;
@@ -2401,6 +2475,12 @@ static void describe_targets(
         break;
 
     case EFFECT_TARGET_CHOSEN:
+        if (effect->only_players)
+        {
+            snprintf(out, size, "target player");
+            break;
+        }
+
         snprintf(out, size, "target %s%s%s%s%s%s",
                  effect->other ? "other " : "",
                  side_word(effect->side), race, noun,
@@ -2426,6 +2506,9 @@ static void describe_targets(
 static const char *player_word(
     const Effect *effect)
 {
+    if (effect->only_players)
+        return "target player";
+
     return effect->side == SIDE_ENEMY ? "the opponent" : "you";
 }
 
@@ -2581,6 +2664,12 @@ static void measure_text(
     case MEASURE_DISCARDED:
         snprintf(out, size, "card discarded");
         break;
+    case MEASURE_DESTROYED_HP:
+        snprintf(out, size, "HP the destroyed creatures had");
+        break;
+    case MEASURE_DESTROYED_ATK:
+        snprintf(out, size, "point of the destroyed creature's ATK");
+        break;
     default:
         out[0] = '\0';
         break;
@@ -2697,20 +2786,20 @@ void describe_effect(
     case EFFECT_DRAW:
         if (effect->amount == EFFECT_ALL)
             snprintf(what, sizeof(what), "%s draw%s until the hand is full",
-                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "");
+                     player_word(effect), effect->side == SIDE_ENEMY || effect->only_players ? "s" : "");
         else
             snprintf(what, sizeof(what), "%s draw%s %d card%s",
-                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "",
+                     player_word(effect), effect->side == SIDE_ENEMY || effect->only_players ? "s" : "",
                      effect->amount, effect->amount == 1 ? "" : "s");
         break;
 
     case EFFECT_DISCARD:
         if (effect->amount == EFFECT_ALL)
             snprintf(what, sizeof(what), "%s discard%s the whole hand",
-                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "");
+                     player_word(effect), effect->side == SIDE_ENEMY || effect->only_players ? "s" : "");
         else
             snprintf(what, sizeof(what), "%s discard%s %d random card%s",
-                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "",
+                     player_word(effect), effect->side == SIDE_ENEMY || effect->only_players ? "s" : "",
                      effect->amount, effect->amount == 1 ? "" : "s");
         break;
 
@@ -2760,6 +2849,20 @@ void describe_effect(
         break;
 
     case EFFECT_DAMAGE:
+        if (effect->hp_cost)
+        {
+            snprintf(what, sizeof(what), "%s lose%s %d HP", player_word(effect),
+                     effect->side == SIDE_ENEMY ? "s" : "", effect->amount);
+            break;
+        }
+
+        if (effect->destroyed_type)
+        {
+            snprintf(what, sizeof(what), "%d damage of its attack type to %s",
+                     effect->amount, targets);
+            break;
+        }
+
         snprintf(what, sizeof(what), "%d %s%sdamage to %s%s",
                  effect->amount,
                  effect->damage_type != ATTACK_NONE ? attack_type_name(effect->damage_type) : "",
@@ -2870,7 +2973,18 @@ void describe_effect(
         break;
 
     case EFFECT_HEAL:
-        snprintf(what, sizeof(what), "heal %s by %d", targets, effect->amount);
+        if (effect->target == EFFECT_TARGET_PLAYER)
+            snprintf(what, sizeof(what), "%s gain%s %d HP", player_word(effect),
+                     effect->side == SIDE_ENEMY ? "s" : "", effect->amount);
+        else
+            snprintf(what, sizeof(what), "heal %s by %d", targets, effect->amount);
+        break;
+
+    case EFFECT_GAIN_MANA:
+        snprintf(what, sizeof(what), "%s %s %d mana", player_word(effect),
+                 effect->amount < 0 ? (effect->side == SIDE_ENEMY ? "loses" : "lose")
+                                    : (effect->side == SIDE_ENEMY ? "gains" : "gain"),
+                 effect->amount < 0 ? -effect->amount : effect->amount);
         break;
 
     case EFFECT_RETURN_TO_HAND:
@@ -2946,7 +3060,21 @@ void describe_effect(
     /*
         "... per Burn counter on the board", "If ...: ".
     */
-    if (effect->per.kind != MEASURE_NONE)
+    /*
+        "Equal to" what a destroy effect removed (Soul
+        Offering, Soul Burst).
+    */
+    if (effect->amount == 1 &&
+        (effect->per.kind == MEASURE_DESTROYED_HP || effect->per.kind == MEASURE_DESTROYED_ATK))
+    {
+        if (effect->id == EFFECT_HEAL)
+            snprintf(what, sizeof(what), "%s gain%s HP equal to the destroyed creatures' total HP",
+                     player_word(effect), effect->side == SIDE_ENEMY ? "s" : "");
+        else if (effect->id == EFFECT_DAMAGE)
+            snprintf(what, sizeof(what), "deal damage equal to its ATK%s to %s",
+                     effect->destroyed_type ? ", of its attack type," : "", targets);
+    }
+    else if (effect->per.kind != MEASURE_NONE)
     {
         char per[96];
 
