@@ -753,6 +753,126 @@ static void test_ai_casting(void)
     CHECK(recorded_count == 0);                         /* simulations emit nothing */
 }
 
+static int give(int player, const char *name);
+
+/*
+    The AI's turn: player 1 plays a main phase with the AI
+    (both players AI-controlled, as in a real game).
+*/
+static void ai_main_phase(void)
+{
+    game.controllers[0] = &ai;
+    game.controllers[1] = &ai;
+    game.current_player = 1;
+    set_phase(&game, PHASE_MAIN_1);
+    main_phase(&game, 1);
+}
+
+/* Turn plan: Blood Pact pays for Thought Reaper, then Brainstorm fires it. */
+static void test_ai_turn_plan(void)
+{
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[0].mana = 0;
+    game.players[1].mana = 1;
+    give(1, "Thought Reaper");
+    give(1, "Blood Pact");
+    give(1, "Brainstorm");
+    give(1, "Nullify");                       /* nothing to cleanse: worth discarding */
+    give(1, "Counter");
+
+    ai_main_phase();
+    CHECK(at(1, 1)->active && at(1, 1)->card == card("Thought Reaper"));
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 6);
+    CHECK(game.players[0].hp < PLAYER_STARTING_HP);      /* Brainstorm discarded into the Reaper */
+}
+
+/* Paladin's Sword on the Reaper first, then the discards. */
+static void test_ai_reaper_combo(void)
+{
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[0].mana = 0;
+    game.players[1].mana = 3;
+    put(1, 1, "Thought Reaper");
+    give(1, "Paladin's Sword");
+    give(1, "Brainstorm");
+    give(1, "Amnesia");
+    give(1, "Counter");
+
+    ai_main_phase();
+    CHECK(at(1, 1)->atk == card("Thought Reaper")->atk + 3);
+    CHECK(game.players[0].hp <= PLAYER_STARTING_HP - 2 * at(1, 1)->atk);
+}
+
+/* Harvester Crab gives the rocks' mana to the Leviathan Egg. */
+static void test_ai_leviathan_egg(void)
+{
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[0].mana = 0;
+    game.players[1].mana = 3;
+    put(1, 1, "Leviathan Egg");
+    put(1, 2, "Deep Sea Rock");
+    put(1, 3, "Deep Sea Rock");
+    at(1, 2)->stored_mana = 2;
+    at(1, 3)->stored_mana = 2;
+    give(1, "Harvester Crab");
+
+    ai_main_phase();
+    CHECK(at(1, 1)->card == card("Leviathan Egg") && at(1, 1)->atk == 4);
+}
+
+/*
+    Saving up: no small card when it would delay a big one,
+    but only while it's safe. With an empty board, or under
+    threat, the AI casts what it can.
+*/
+static void test_ai_saves_mana(void)
+{
+    int choice;
+
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[1].mana = 4;
+    put(1, 1, "Magic Pumpkin");
+    give(1, "Sea King");
+    give(1, "Harvester Crab");
+    game.phase = PHASE_MAIN_1;
+
+    CHECK(ai.choose_card_to_cast(&ai, &game, 1) == CHOICE_PASS);
+
+    at(1, 1)->active = false;                           /* empty board */
+    choice = ai.choose_card_to_cast(&ai, &game, 1);
+    CHECK(choice >= 0 && game.players[1].hand[choice] == card("Harvester Crab"));
+
+    put(1, 1, "Magic Pumpkin");                         /* threatened */
+    game.players[1].hp = 5;
+    put(0, 1, "Warrior");
+    put(0, 2, "Warrior");
+    choice = ai.choose_card_to_cast(&ai, &game, 1);
+    CHECK(choice >= 0 && game.players[1].hand[choice] == card("Harvester Crab"));
+}
+
+/* A hand of spells with nothing to target is worth cycling. */
+static void test_ai_cycles_dead_hand(void)
+{
+    int choice;
+
+    reset("Warrior");
+    ai = ai_controller();
+    game.players[1].mana = 5;
+    give(1, "Brainstorm");
+    give(1, "Nullify");
+    give(1, "Nullify");
+    give(1, "Counter");
+    give(1, "Disenchant");
+    game.phase = PHASE_MAIN_1;
+
+    choice = ai.choose_card_to_cast(&ai, &game, 1);
+    CHECK(choice >= 0 && game.players[1].hand[choice] == card("Brainstorm"));
+}
+
 /*
     Two AIs play complete games with every deck in decks/.
     Checks that games end, and that the AI never tries an
@@ -2317,7 +2437,7 @@ static void test_deep_sea_kingdom(void)
     put(0, 3, "Leviathan Egg");
     init_card_instance(&game.board.environment, card("Deep Sea Kingdom"), 0);
 
-    CHECK(effective_attacks(&game, at(0, 1)) == 4);
+    CHECK(effective_attacks(&game, at(0, 1)) == card("Kraken")->multiple_attacks + 1);
     CHECK(effective_attacks(&game, at(0, 2)) == 1);
     CHECK(effective_attacks(&game, at(0, 3)) == 0);
 
@@ -2788,6 +2908,11 @@ int main(void)
     run("ai: attacks the player on an empty board", test_ai_attacks_face);
     run("ai: heals a damaged ally", test_ai_heals);
     run("ai: casting", test_ai_casting);
+    run("ai: turn plan (Blood Pact)", test_ai_turn_plan);
+    run("ai: Thought Reaper combo", test_ai_reaper_combo);
+    run("ai: Leviathan Egg + Harvester Crab", test_ai_leviathan_egg);
+    run("ai: saves mana for a big card", test_ai_saves_mana);
+    run("ai: cycles a dead hand", test_ai_cycles_dead_hand);
     run("effect: lightning bolt targets players", test_bolt_targets_players);
     run("stack: counter", test_stack_counter);
     run("stack: counter the counter", test_stack_counter_the_counter);

@@ -1,11 +1,12 @@
 #include "controller.h"
 #include "turn.h"
 #include "effects.h"
+#include "modifiers.h"
 
 #include <string.h>
 
 /*=========================================================
-    AI Controller (v1: greedy, one move ahead)
+    AI Controller (v2: greedy, with a turn plan)
 ===========================================================
 
     For every legal move, the AI plays it on a copy of the
@@ -13,6 +14,16 @@
     scores the result with ai_evaluate(), and picks the
     move that improves the score the most. If no move
     improves on doing nothing, it passes.
+
+    A cast in the main phase is judged together with the
+    casts it makes possible in the same phase (turn plan:
+    Blood Pact, then the creature it pays for), and in
+    Main 1 the AI waits for Main 2 when casting after the
+    attacks is clearly better.
+
+    Tuning: the AI-vs-AI balance tool (make balance) shows
+    the effect of changes; compare a change against the
+    previous AI by playing the two against each other.
 
     Because moves are simulated with the real rules, new
     mechanics (statuses, effects...) are taken into account
@@ -71,6 +82,73 @@
 #define AI_ARTIFACT_WEIGHT      1.0
 
 /*
+    An effect that keeps working while the creature is on
+    the board (each turn, "whenever X"...) is worth this
+    much, plus AI_OWN_ATK_SHARE of its ATK if it scales with
+    its ATK (Thought Reaper).
+*/
+#define AI_ONGOING_WEIGHT       1.5
+#define AI_OWN_ATK_SHARE        0.5
+
+/*
+    ATK of a creature that never attacks only matters when
+    it counter-attacks.
+*/
+#define AI_NO_ATTACK_ATK_SHARE  0.4
+
+/*
+    A creature that becomes a better one once its ATK is
+    high enough (Leviathan Egg): this share of the better
+    creature's worth, times (progress)^2.
+*/
+#define AI_TRANSFORM_SHARE      0.8
+
+/*
+    Hand: a card that can't be played now (a spell with no
+    target) is worth this share of a playable one. A full
+    hand loses its next draw, worth AI_FULL_HAND_PENALTY of
+    a card.
+*/
+#define AI_DEAD_CARD_SHARE      0.5
+#define AI_FULL_HAND_PENALTY    0.6
+
+/*
+    Turn plan: a cast is judged by the board after it and
+    after the best casts it allows in the same phase (e.g.
+    Blood Pact, then the creature it pays for), up to this
+    many more casts.
+*/
+#define AI_PLAN_STEPS           4
+
+/*
+    Invincibility on a creature the enemy could kill next
+    turn: this share of the creature's worth.
+*/
+#define AI_INVINCIBLE_SHARE     0.6
+
+/*
+    Mana kept towards a card in hand that costs more than
+    the AI has: worth this much more per point (on top of
+    AI_MANA_WEIGHT). Tuned with AI-vs-AI games and the
+    number of turns it passes with a creature it could cast.
+*/
+#define AI_SAVING_WEIGHT        1.0
+
+/*
+    ...but only while the player's HP is more than this
+    many times the enemy's possible damage next turn.
+*/
+#define AI_SAVING_SAFETY        2
+
+/*
+    A player with no creatures takes the enemy's attacks
+    directly: this share of that damage counts against them
+    already. Without it, an empty board looked harmless and
+    the AI would pass turns instead of casting creatures.
+*/
+#define AI_EXPOSED_SHARE        1.0
+
+/*
     Simulation buffers. GameState is large (graveyard), so
     they are static rather than on the stack.
 
@@ -79,7 +157,7 @@
     simulating each target (depth 1). Deeper than
     AI_SIM_DEPTH, targets are picked by a simple rule.
 */
-#define AI_SIM_DEPTH 3
+#define AI_SIM_DEPTH 4
 
 static GameState simulations[AI_SIM_DEPTH];
 static int sim_depth = 0;
@@ -100,8 +178,53 @@ static bool sim_controller_ready = false;
     Rough worth of a creature's status counters (negative
     for harmful ones), estimated over the next few turns.
 */
+/*
+    How much damage the enemy's creatures could deal on
+    their next turn (each attack at full ATK; frozen /
+    flinched ones and those that never attack excluded).
+*/
+static int enemy_threat(
+    const GameState *game,
+    int side)
+{
+    int threat = 0;
+
+    for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+    {
+        const CardInstance *enemy = &game->board.cards[1 - side][slot];
+
+        if (!enemy->active || enemy->healer ||
+            enemy->current_status[STATUS_FREEZE] > 0 ||
+            enemy->current_status[STATUS_FLINCH] > 0)
+        {
+            continue;
+        }
+
+        threat += enemy->atk * effective_attacks(game, enemy);
+    }
+
+    return threat;
+}
+
+
+static bool has_creatures(
+    const GameState *game,
+    int side)
+{
+    for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
+    {
+        if (game->board.cards[side][slot].active)
+            return true;
+    }
+
+    return false;
+}
+
+
 static double status_value(
-    const CardInstance *instance)
+    const GameState *game,
+    const CardInstance *instance,
+    double worth)
 {
     const int *s = instance->current_status;
     double value = 0.0;
@@ -128,8 +251,17 @@ static double status_value(
     /* Helpful */
     value += AI_HP_WEIGHT * 0.8 * s[STATUS_REGENERATION];
 
+    /*
+        Invincibility is worth most on a creature the enemy
+        could kill on their turn.
+    */
     if (s[STATUS_INVINCIBILITY] > 0)
-        value += 2.0 + AI_HP_WEIGHT * 0.5 * instance->hp;
+    {
+        if (game != NULL && enemy_threat(game, instance->owner) >= instance->hp)
+            value += 1.0 + AI_INVINCIBLE_SHARE * worth;
+        else
+            value += 1.0 + AI_HP_WEIGHT * 0.25 * instance->hp;
+    }
 
     value += 2.0 * s[STATUS_PARRY];
 
@@ -137,13 +269,89 @@ static double status_value(
 }
 
 
+static bool ongoing_trigger(
+    EffectTrigger trigger)
+{
+    switch (trigger)
+    {
+    case TRIGGER_TURN_START:
+    case TRIGGER_ANY_DEATH:
+    case TRIGGER_CREATURE_ENTERS:
+    case TRIGGER_ON_KILL:
+    case TRIGGER_ATK_GAINED:
+    case TRIGGER_HP_GAINED:
+    case TRIGGER_STATUS_GAINED:
+    case TRIGGER_CARD_DISCARDED:
+    case TRIGGER_CARD_DRAWN:
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+
+/*
+    Worth of a creature card as it would enter (Leviathan
+    Egg's Leviathan): stats and abilities only.
+*/
+static double card_value(
+    const Card *card)
+{
+    double value = AI_ATK_WEIGHT * card->atk + AI_HP_WEIGHT * card->hp;
+
+    if (card->multiple_attacks > 1)
+        value += AI_ATK_WEIGHT * card->atk * (card->multiple_attacks - 1) * 0.5;
+
+    return value;
+}
+
+
+/*
+    "Itself becomes X if its ATK is N+" (each turn): part of
+    X's worth, growing with the ATK it has towards N.
+*/
+static double transform_value(
+    const GameState *game,
+    const CardInstance *instance,
+    const Effect *effect)
+{
+    const Card *into;
+    double progress;
+
+    if (game == NULL || game->card_db == NULL ||
+        effect->condition.kind != MEASURE_OWN_ATK ||
+        effect->condition.min <= 0 || effect->card_name[0] == '\0')
+    {
+        return 0.0;
+    }
+
+    into = find_card_by_name(game->card_db, effect->card_name);
+
+    if (into == NULL)
+        return 0.0;
+
+    progress = (double)instance->atk / effect->condition.min;
+
+    if (progress > 1.0)
+        progress = 1.0;
+
+    return AI_TRANSFORM_SHARE * progress * progress * card_value(into);
+}
+
+
 static double creature_value(
+    const GameState *game,
     const CardInstance *instance)
 {
     double value = 0.0;
     int extra_attacks;
 
-    value += AI_ATK_WEIGHT * instance->atk;
+    if (instance->multiple_attacks > 0)
+        value += AI_ATK_WEIGHT * instance->atk;
+    else
+        value += AI_NO_ATTACK_ATK_SHARE * AI_ATK_WEIGHT * instance->atk;
+
     value += AI_HP_WEIGHT * instance->hp;
 
     /*
@@ -171,14 +379,27 @@ static double creature_value(
             value += 1.5 * AI_ABILITY_WEIGHT;
     }
 
-    value += status_value(instance);
+    value += status_value(game, instance, value);
 
     if (instance->card != NULL)
     {
         for (int i = 0; i < instance->card->effect_count; i++)
         {
-            if (instance->card->effects[i].trigger == TRIGGER_ON_DEATH)
+            const Effect *effect = &instance->card->effects[i];
+
+            if (effect->trigger == TRIGGER_ON_DEATH)
                 value += AI_DEATH_EFFECT_WEIGHT;
+            else if (effect->trigger == TRIGGER_TURN_START &&
+                     effect->id == EFFECT_TRANSFORM &&
+                     effect->condition.kind == MEASURE_OWN_ATK)
+                value += transform_value(game, instance, effect);
+            else if (ongoing_trigger(effect->trigger))
+            {
+                value += AI_ONGOING_WEIGHT;
+
+                if (effect->per.kind == MEASURE_OWN_ATK)
+                    value += AI_OWN_ATK_SHARE * AI_ATK_WEIGHT * instance->atk;
+            }
         }
     }
 
@@ -186,6 +407,101 @@ static double creature_value(
         A creature is never worth less than nothing.
     */
     return value > 0.0 ? value : 0.0;
+}
+
+
+/*
+    Can the card do anything if it were cast now (mana
+    aside)? Spells with no legal target can't. Counter is
+    a response card, so it always counts as playable.
+*/
+static bool playable_card(
+    const GameState *game,
+    int side,
+    const Card *card)
+{
+    if (card->card_type != CARD_SPELL)
+        return true;
+
+    for (int i = 0; i < card->effect_count; i++)
+    {
+        if (card->effects[i].id == EFFECT_COUNTER)
+            return true;
+    }
+
+    return spell_has_targets(game, side, card);
+}
+
+
+static double hand_value(
+    const GameState *game,
+    int side)
+{
+    const Player *p = &game->players[side];
+    double value = 0.0;
+    int count = 0;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] == NULL)
+            continue;
+
+        count++;
+
+        if (playable_card(game, side, p->hand[i]))
+            value += AI_HAND_WEIGHT;
+        else
+            value += AI_HAND_WEIGHT * AI_DEAD_CARD_SHARE;
+    }
+
+    if (count >= MAX_HAND_SIZE)
+        value -= AI_HAND_WEIGHT * AI_FULL_HAND_PENALTY;
+
+    return value;
+}
+
+
+/*
+    Saving up: mana towards the dearest playable card in
+    hand that can't be paid for yet is worth more, so the AI doesn't
+    spend every point on small cards and never reach its
+    big ones (Kraken, Sea King).
+*/
+static double saving_value(
+    const GameState *game,
+    int side)
+{
+    const Player *p = &game->players[side];
+    int goal = 0;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        int cost;
+
+        if (p->hand[i] == NULL || !playable_card(game, side, p->hand[i]))
+            continue;
+
+        cost = effective_cost(game, side, p->hand[i]);
+
+        if (cost > p->mana && cost > goal)
+            goal = cost;
+    }
+
+    if (goal == 0)
+        return 0.0;
+
+    /*
+        Only when it's safe: with creatures on the board
+        and no real threat to the player's HP. Otherwise
+        the AI would sit on its mana while being beaten.
+    */
+    if (!has_creatures(game, side) ||
+        AI_SAVING_SAFETY * enemy_threat(game, side) >= p->hp)
+    {
+        return 0.0;
+    }
+
+    return AI_SAVING_WEIGHT * (p->mana < goal ? p->mana : goal);
 }
 
 
@@ -198,19 +514,23 @@ static double side_value(
 
     value += AI_PLAYER_HP_WEIGHT * p->hp;
     value += AI_MANA_WEIGHT * (p->mana < AI_MANA_VALUE_CAP ? p->mana : AI_MANA_VALUE_CAP);
+    value += hand_value(game, side);
 
-    for (int i = 0; i < MAX_HAND_SIZE; i++)
-    {
-        if (p->hand[i] != NULL)
-            value += AI_HAND_WEIGHT;
-    }
+    value += saving_value(game, side);
+
+    /*
+        No creatures: the enemy's attacks hit the player
+        directly next turn.
+    */
+    if (!has_creatures(game, side))
+        value -= AI_EXPOSED_SHARE * AI_PLAYER_HP_WEIGHT * enemy_threat(game, side);
 
     for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
     {
         const CardInstance *instance = &game->board.cards[side][slot];
 
         if (instance->active)
-            value += creature_value(instance);
+            value += creature_value(game, instance);
     }
 
     /*
@@ -328,6 +648,111 @@ static bool works_over_time(
            card->card_type == CARD_ARTIFACT;
 }
 
+
+/*
+    Turn plan: on a simulated game where a card was just
+    cast, keep casting whichever card helps most (one step
+    ahead each time) until none does, and score the result.
+    Environments and artifacts are left out (they are judged
+    over a turn, see score_next_turn).
+*/
+static double plan_rest_of_phase(
+    GameState *plan,
+    int player)
+{
+    for (int step = 0; step < AI_PLAN_STEPS && !plan->game_over; step++)
+    {
+        double base = ai_evaluate(plan, player);
+        double best_gain = AI_MIN_GAIN;
+        int best = -1;
+
+        for (int i = 0; i < MAX_HAND_SIZE; i++)
+        {
+            GameState *sim;
+            double gain;
+
+            if (can_cast(plan, player, i) != ACTION_OK ||
+                works_over_time(plan->players[player].hand[i]))
+            {
+                continue;
+            }
+
+            if ((sim = begin_simulation(plan)) == NULL)
+                break;
+
+            if (cast_card(sim, player, i) == ACTION_OK)
+            {
+                check_game_over(sim);
+                gain = ai_evaluate(sim, player) - base;
+
+                if (gain > best_gain)
+                {
+                    best_gain = gain;
+                    best = i;
+                }
+            }
+
+            end_simulation();
+        }
+
+        if (best < 0 || cast_card(plan, player, best) != ACTION_OK)
+            break;
+
+        check_game_over(plan);
+    }
+
+    return ai_evaluate(plan, player);
+}
+
+/*
+    Main 1 vs Main 2: compare casting the planned cards now
+    and then attacking, with attacking first and casting
+    them in Main 2. True if waiting is clearly better
+    (sacrifice spells after the creatures have attacked,
+    removal once combat has weakened a target...).
+*/
+static bool better_after_attacks(
+    GameState *game,
+    int player)
+{
+    GameState *sim;
+    double now, later;
+
+    if ((sim = begin_simulation(game)) == NULL)
+        return false;
+
+    plan_rest_of_phase(sim, player);
+
+    if (!sim->game_over)
+    {
+        set_phase(sim, PHASE_ATTACK);
+        attack_phase(sim, player);
+        check_game_over(sim);
+    }
+
+    now = ai_evaluate(sim, player);
+    end_simulation();
+
+    if ((sim = begin_simulation(game)) == NULL)
+        return false;
+
+    set_phase(sim, PHASE_ATTACK);
+    attack_phase(sim, player);
+    check_game_over(sim);
+
+    if (!sim->game_over)
+    {
+        set_phase(sim, PHASE_MAIN_2);
+        plan_rest_of_phase(sim, player);
+    }
+
+    later = ai_evaluate(sim, player);
+    end_simulation();
+
+    return later > now + AI_MIN_GAIN;
+}
+
+
 static int ai_choose_card_to_cast(
     Controller *self,
     GameState *game,
@@ -396,7 +821,14 @@ static int ai_choose_card_to_cast(
 
         check_game_over(sim);
 
-        gain = ai_evaluate(sim, player) - base;
+        /*
+            Only for the real decision: plans inside a
+            simulation would multiply the work.
+        */
+        if (sim_depth == 1)
+            gain = plan_rest_of_phase(sim, player) - base;
+        else
+            gain = ai_evaluate(sim, player) - base;
 
         end_simulation();
 
@@ -434,6 +866,12 @@ static int ai_choose_card_to_cast(
             if (gain > best_gain)
                 best = CHOICE_ACTIVATE;
         }
+    }
+
+    if (best >= 0 && sim_depth == 0 && game->phase == PHASE_MAIN_1 &&
+        better_after_attacks(game, player))
+    {
+        return CHOICE_PASS;
     }
 
     return best;

@@ -1,0 +1,84 @@
+Deck strategies (written by the author, read by Claude to improve the AI)
+=========================================================================
+
+Fill in whatever you like; leave sections empty. Short notes are fine.
+Useful things to mention per deck:
+  - Game plan: how the deck wins (rush, control, combo, outlast...).
+  - Key cards: what they're for, when to play them, when to hold them.
+  - Combos / sequencing: "play X before Y", "save Z for Main 2".
+  - Responses: what to keep mana for, what to counter or freeze.
+  - Mistakes you've seen the AI make with this deck (or against it).
+
+General advice (any deck):
+
+
+--- Arcane Menagerie ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Demon Pact ---
+Game plan: Inflict counters (mainly burn, poison and blight) on everything
+Key cards:
+Combos / sequencing: Cards that inflict a lot of burn counters (e.g., embers) followed by flame bearer. Cards that nflict poison (e.g., toxic vex) followed by plague bearer.
+Responses:
+AI mistakes seen:
+
+--- Dragon Nest ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Elven Grove ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Frost Legion ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Goblin Mayhem ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Human Swarm ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+
+--- Reaper Cycling ---
+Game plan: Place 'Thought Reaper' then discard cards continuously to dish out damage through its ability.
+Key cards: Thought Reaper, Brainstorm, Paladin's Sword, Mind Mist
+Combos / sequencing: Thought Reaper (if possible followed by Paladin's Sword) + Brainstorm / Mind Mist / Amnesia (mind mist and amnesia would be cast on yourself to force discard triggers)
+Responses: Counter (counter plays), Disenchant (destroy artifacts), Nullify (remove status ailments on your thought reaper(s))
+AI mistakes seen: Blood Pact serves to ramp; you pay life in exchange to mana. For example blood pact allows you to play thought reaper on turn 1. Similarly, life shield gives you protection without paying mana (preferebly on thought reaper). Cards like magic pumpkin and deep sea rock serve to improve mana production; not direct part of the combos.
+
+--- Sea Kingdom ---
+Game plan: Get big creatures through general stat boosts.
+Key cards: Mermaid, Sea King's Trident, Leviathan Egg, Collector Crab, Harvester Crab, Kraken
+Combos / sequencing: One primary way to execute the game plan is to boost leviathan egg's atk to 5, allowing it to spawn a leviathan on the next turn. Here's some ways to do it: Place a collector crab; over a few turns, you will have some deep sea rocks producing mana. Then, either have them break to get a lot of mana or place a leviathan egg, followed by a harvester crab (destroys the rocks and gives the total stored mana as +ATK to the leviathan egg); next turn you have a leviathan. Alternatively, do it more gradually (sea king's trident, sea king, shoal fish, mermaid; these all boost attack). Naturally, you do not need to rely solely on the leviathan egg. Focusing atk boosts on one or two creatures gives the deck leverage to attack. Another example lof this is the kraken which immediately fills your board. Or a more gradual option through the remora.
+Responses: Counter (counter plays), disenchant (destroy artifacts), deep sea kingdom (boosts your creatures, while hindering possible opponent strategies like burn, multiple attacks plays, etc.), tidal wave (removal; beware that it can also remove your creatures), draining song (targeted removal + life gain), paladin's shield (casting invincibility on creatures likely to be targeted and killed next turn serves as incredible protection);
+AI mistakes seen: Ignoring blood pact (like with reaper cycling, it's here purely for ramp, during early game)
+
+--- Undead Horde ---
+Game plan:
+Key cards:
+Combos / sequencing:
+Responses:
+AI mistakes seen:
+

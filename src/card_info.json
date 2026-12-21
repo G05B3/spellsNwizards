@@ -532,7 +532,7 @@
 			"card_type":	"creature",
 			"atk":	10,
 			"hp":	10,
-			"cost":	8,
+			"cost":	7,
 			"atk_type":	"Void",
 			"race":	["Dragon"],
 			"abilities":	[{
@@ -545,8 +545,8 @@
 			"color_palette":	["gray", "red"],
 			"card_type":	"creature",
 			"atk":	10,
-			"hp":	20,
-			"cost":	6,
+			"hp":	15,
+			"cost":	5,
 			"atk_type":	"Physical",
 			"race":	["Dragon", "Undead"],
 			"abilities":	[{
@@ -1217,14 +1217,14 @@
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	4,
-			"cost":	3,
+			"cost":	2,
 			"atk_type":	"Physical",
 			"race":	["mana creature"],
 			"abilities":	[{
 					"type":	"Mana Harvest"
 				}, {
 					"type":	"Poison Tip",
-					"value":	3
+					"value":	2
 				}]
 		}, {
 			"name":	"Cursed Statue",
@@ -1608,7 +1608,7 @@
 			"image_id":	79,
 			"color_palette":	["dark_purple", "purple", "light_purple", "gray"],
 			"card_type":	"spell",
-			"cost":	7,
+			"cost":	5,
 			"effects":	[{
 					"id":	21,
 					"trigger":	"on_cast",
@@ -1911,7 +1911,7 @@
 			"image_id":	44,
 			"color_palette":	["light_blue", "purple", "blue"],
 			"card_type":	"creature",
-			"atk":	1,
+			"atk":	0,
 			"hp":	2,
 			"cost":	2,
 			"atk_type":	"Physical",
@@ -1935,9 +1935,6 @@
 			"atk_type":	"Physical",
 			"race":	["sea creature"],
 			"abilities":	[{
-					"type":	"Multiple Attacks",
-					"value":	3
-				}, {
 					"type":	"Army",
 					"value":	"Kraken's Tentacle"
 				}]
@@ -2263,7 +2260,7 @@
 			"image_id":	89,
 			"color_palette":	["red", "orange", "yellow", "rust"],
 			"card_type":	"spell",
-			"cost":	8,
+			"cost":	6,
 			"effects":	[{
 					"id":	9,
 					"trigger":	"on_cast",
@@ -2341,7 +2338,7 @@
 			"image_id":	-1,
 			"color_palette":	["purple", "magenta"],
 			"card_type":	"spell",
-			"cost":	6,
+			"cost":	3,
 			"effects":	[{
 					"id":	27,
 					"trigger":	"on_cast",

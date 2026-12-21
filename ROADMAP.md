@@ -81,7 +81,8 @@ Done in `turn.c/h` (turn start, draw step, phases, end of turn, game over) and `
 - [x] Deck choice: you pick your deck, then the AI's (Esc = random).
 - [x] **Card inspection**: press **I** while selecting a card (hand or board) to show it in the CARD INSPECTION box (`inspection.c`): art, type, cost, race, attack type, ATK/HP (current vs printed), attacks left, stored mana, abilities, statuses. Since Phase 5 it also shows each effect's rules text.
 - [x] **Inspection mode** (after Phase 7): press **I** during any selection to get a second cursor over every card (both sides, artifacts, environment, stack, your hand). Enter inspects; I / Esc returns to the selection you were in, where you were (`selection.c` `InspectionMode`, filled by `human_controller.c`).
-- [ ] Later AI improvements: look ahead to the opponent's reply; plan Main 1 vs Main 2; predict the opponent's responses to its own casts.
+- [x] AI v2 (from the author's deck notes in `deck_strategies.txt`: Reaper Cycling, Sea Kingdom): turn plan (a cast is judged with the casts it pays for or sets up), Main 1 vs Main 2, hand value (dead cards, full hand), saving mana for a big card, ongoing effects and transforms valued, Invincibility where the enemy can kill. Then, after the author beat it by attacking while it passed: an empty board counts the enemy's next attacks against the player, and saving mana only happens when it's safe (turns passed with a castable creature: 14.8% → 1.5%). New AI vs the old one: ~54-55% over every deck pair; Sea Kingdom, Dragon Nest, Goblin Mayhem and Reaper Cycling gain the most. 5 AI tests.
+- [ ] More AI work, a few decks at a time as the author's notes arrive (Demon Pact next). Later: look ahead to the opponent's reply; predict the opponent's responses to its own casts.
 
 ## Card coverage (as of Phase 9)
 
@@ -307,7 +308,7 @@ Answered so far: starting values (20 HP, 1 mana, 5 cards; +1 mana per turn), dir
 19. *(answered: Blood Moon costs 1 HP for now; may change later)*
 20. *(answered: Ballista targets enemy creatures, or the enemy player if they have none)*
 21. *(answered: Void Staff blocks **all** spells, both players'; implemented in Phase 7)*
-22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `dragons_hoard`, `crypt_of_bones`, `frost_legion`.)*
+22. **New effect IDs 10–17** (Phase 6 table): OK as defined? *(Not playtested yet. Test decks: `crypt_of_bones`, `frost_legion`.)*
 23. *(answered: Graveyard only raises a Skeleton when a **non-undead** creature dies (already how it works, `"exclude_race": "undead"`); undead will mostly carry Decay, which ends games. 360/360 AI-vs-AI games finish, including the Crypt of Bones mirror)*
 24. *(answered: effect ID organisation is up to Claude, as long as cards work as written and similar effects share parameterised code, not one hard-coded effect per card)*
 25. *(answered: yes; reflected damage is Void)*

@@ -116,9 +116,10 @@ static int option_at(
         w / s   the nearest option on the closest row above /
                 below (rows = different y positions)
         a / d   the nearest option to the left / right on the
-                same row; at the end of a row, the previous /
-                next option in the list (so every option can
-                be reached with a / d alone)
+                same row; at the end of a row, the nearest
+                option further left / right on another row;
+                failing that, the previous / next option in
+                the list
 */
 static int neighbour(
     const SelectionOption *options,
@@ -158,6 +159,36 @@ static int neighbour(
             {
                 best = i;
                 best_dx = adx;
+            }
+        }
+    }
+
+    /*
+        Nothing left / right on this row: the nearest option
+        in that direction on any other row (closest in x,
+        then in y). From the hand, a goes to the stack (left
+        of the board) and d comes back.
+    */
+    if (best == current && (key == 'a' || key == 'd'))
+    {
+        for (int i = 0; i < count; i++)
+        {
+            BoardPosition there = options[i].position;
+            int dy = there.y - here.y;
+            int dx = there.x - here.x;
+            int ady = dy < 0 ? -dy : dy;
+            int adx = dx < 0 ? -dx : dx;
+
+            if (i == current ||
+                !((key == 'a' && dx < 0) || (key == 'd' && dx > 0)))
+                continue;
+
+            if (best == current || adx < best_dx ||
+                (adx == best_dx && ady < best_dy))
+            {
+                best = i;
+                best_dx = adx;
+                best_dy = ady;
             }
         }
     }
