@@ -277,8 +277,43 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 
 ## Later
 
-- [ ] Networked opponent (another controller, socket-backed).
+- [ ] **Multiplayer** (networked opponent). Plan agreed with the author (2026-12-22); not started. See "Multiplayer plan" below.
 - [ ] Smarter AI (lookahead).
+
+### Multiplayer plan
+
+**Goal**: play against friends, on a local network **and over the internet**. Not for strangers: there's no anti-cheat. Linux only. Windows (Winsock) is far-future and optional.
+
+**Approach: lockstep.** Both machines run the same `play_game` with the same decks and the same random seed, and exchange **only decisions**:
+- The local player uses `human_controller`, wrapped so each choice is also sent to the peer.
+- The remote player is a `remote_controller` that implements every `Controller` function by waiting for the peer's message.
+- Messages are one text line per decision: `CAST i`, `ATTACK slot target`, `TARGET i`, `RESPOND i` / `PASS`, `MULLIGAN 0|1`, `BOTTOM i`, `ACTIVATE`. A new `Controller` function means a new message.
+- Plain POSIX TCP; one player hosts (listens on a port), the other joins by IP address.
+- Rejected for now: a host-authoritative server (the client only displays and sends input). It needs serialising `GameState` (card pointers → ids, graveyard, stack) after every change. Revisit only for public games or anti-cheat.
+
+**Steps** (in order):
+1. **Same results on both machines**, the riskiest step:
+   - Replace the global `rand()` with a random generator stored in `GameState`, seeded per game. Covers deck shuffles (`shuffle_deck` in `session.c` too), random discards and summons, and `rand()` in AI simulations: those then stop disturbing the real game.
+   - Look for any other source of difference (time, uninitialised memory, order that depends on pointers).
+   - Add a **replay test**: record a game's seed + decisions, replay them, and check the end state is identical.
+   - Useful without multiplayer too: a "seed + decisions" file reproduces a bug exactly.
+2. **Network layer**: `net.c` (host / join, send / receive lines, timeouts) and `remote_controller.c`. Both are rules-free, like the other controllers.
+3. **Game setup**:
+   - **Version check**: a hash of `card_info.json` plus a protocol number. A mismatch refuses the game, so a balance patch means both players update.
+   - **Decks**: exchange both deck lists by card names.
+   - **Seed and order**: the host picks the seed and who goes first.
+4. **Menus**:
+   - Title menu → "Play online" → Host / Join (type an IP) → deck choice → waiting screen.
+   - The opponent's turn plays out on screen as their decisions arrive (like the AI's turn).
+   - In the window version, waiting must keep the window responsive: poll the socket while pumping frames, like `sleep_ms`.
+   - The player name from `settings.json` is sent to the peer.
+5. **Robustness**:
+   - **Desync check**: compare a checksum of the game state every turn and stop with an error when they differ.
+   - **Disconnects**: a disconnect counts as a forfeit, or as "connection lost" before the game starts.
+
+**Limits**:
+- **Hidden information:** both machines hold the full state, so a player could read the opponent's hand from memory. Accepted between friends.
+- **Internet play:** the host must forward a port on their router, or both use a virtual LAN tool (Tailscale, ZeroTier). A relay server would remove that, but it's a separate, optional project.
 
 ### Maybe (undecided)
 
