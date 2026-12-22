@@ -91,9 +91,6 @@
 				}, {
 					"type":	"Army",
 					"value":	"Soldier"
-				}, {
-					"type":	"Multiple Attacks",
-					"value":	2
 				}]
 		}, {
 			"name":	"Knight",
@@ -1060,7 +1057,7 @@
 			"image_id":	52,
 			"color_palette":	["purple"],
 			"card_type":	"spell",
-			"cost":	5,
+			"cost":	3,
 			"effects":	[{
 					"id":	4,
 					"trigger":	"on_cast",
@@ -2268,7 +2265,7 @@
 			"image_id":	89,
 			"color_palette":	["red", "orange", "yellow", "rust"],
 			"card_type":	"spell",
-			"cost":	6,
+			"cost":	5,
 			"effects":	[{
 					"id":	9,
 					"trigger":	"on_cast",
