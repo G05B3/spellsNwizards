@@ -187,6 +187,7 @@ int main(int argc, char **argv)
             add_event_listener(&game, listener, NULL);
 
             start_game(&game, PLAYER_ONE);
+            mulligan_phase(&game);
 
             while (!game.game_over && turns < MAX_TURNS)
             {

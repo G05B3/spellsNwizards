@@ -33,6 +33,8 @@ typedef enum
     EV_CARD_ADDED_TO_HAND,  // player, hand_index, card (generated, searched, returned)
     EV_CARD_LOST,           // player, card: would go to a full hand -> annihilated
     EV_DECK_SHUFFLED,       // player
+    EV_MULLIGAN,            // player, amount = mulligans taken so far (the hand went back into the deck)
+    EV_CARD_TO_BOTTOM,      // player, hand_index, card: put on the bottom of the deck (after a mulligan)
 
     /*---- Casting ----*/
     EV_CARD_CAST,           // player, hand_index, card, amount = stack index (0 = cast, 1+ = response)

@@ -1845,6 +1845,7 @@ const char *effect_trigger_name(
     case TRIGGER_STATUS_GAINED:   return "status_gained";
     case TRIGGER_CARD_DISCARDED:  return "card_discarded";
     case TRIGGER_CARD_DRAWN:      return "card_drawn";
+    case TRIGGER_BEFORE_DRAW:     return "before_draw";
     default:                 return "";
     }
 }

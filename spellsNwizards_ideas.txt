@@ -105,7 +105,7 @@ HP: 2
 AtkType: Magic
 Abilities: burn 4
 On cast: Same as Embers
-While active: every round, after draw step, get an Embers Card (if you dont have One)
+While active: every round, before your draw step, conjure an Embers Card (if you dont have One)
 Race: Human
 --------------------------------------------------
 Cryomancer
@@ -116,7 +116,7 @@ HP: 2
 AtkType: Magic
 Abilities: Freeze 1
 On cast: same as Frostbite
-While active: every round, after draw step, get a Frostbite card (if you dont have One)
+While active: every round, before your draw step, conjure a Frostbite card (if you dont have One)
 Race: Human
 --------------------------------------------------
 Nature's Blessing
@@ -328,7 +328,7 @@ On cast: Deal 4 magic damage to target creature [9]
 Fireball
 Type: Spell
 Mana: 3
-On cast: Deal 7 magic damage to target creature and inflict burn 3 [9+4]
+On cast: Deal 7 magic damage to target creature or player; if it is a creature, inflict burn 3 [9+4]
 --------------------------------------------------
 Fated Meteor
 Type: Spell
@@ -338,7 +338,7 @@ On cast: Deal 10 Magic damage to all creatures on the board, and inflict burn 5 
 Blood Moon
 Type: Environment
 Mana: 3
-Effect: At every Turn, whenever a creature dies its owner loses [1 or X, where X is its mana cost?] HP
+Effect: Each turn: all creatures take 1 Void damage. Whenever a creature dies, all other creatures get +1 ATK.
 OST: Loop Hero - Star Hunter
 --------------------------------------------------
 Zombie
@@ -854,7 +854,7 @@ ATK: 3
 HP: 2
 AtkType: Magic
 On cast: Same as lightning bolt
-While active: every round, after draw step, get a lightning bolt Card (if you dont have One)
+While active: every round, before your draw step, conjure a lightning bolt Card (if you dont have One)
 Race: Human
 --------------------------------------------------
 Swamp
@@ -1109,7 +1109,7 @@ Race: Undead
 Realm of Oblivion
 Type: Environment
 Mana: 3
-Each turn: Players with 2 or more cards in hand do not draw for turn. Whenever a player draws a card (outside their draw step), they take 1 (Magic) damage.
+On enter: all players discard their hand. Players with 1 or more cards in hand do not draw in their draw step. Whenever a player draws a card (outside their draw step), they take 1 (Magic) damage.
 OST: Loop Hero: Death Tendency
 --------------------------------------------------
 Soul Collector

@@ -768,6 +768,41 @@ static void ai_main_phase(void)
     main_phase(&game, 1);
 }
 
+/*
+    Burn (Spell Sling): with plenty of HP, Blood Pact pays
+    for Lightning Bolt + Fireball at the enemy on turn 1;
+    near death, no Blood Pact.
+*/
+static void test_ai_burn_combo(void)
+{
+    for (int low = 0; low <= 1; low++)
+    {
+        reset("Warrior");
+        ai = ai_controller();
+        game.players[0].mana = 0;
+        game.players[1].mana = 1;
+        game.players[1].hp = low ? 8 : PLAYER_STARTING_HP;
+        give(1, "Blood Pact");
+        give(1, "Lightning Bolt");
+        give(1, "Fireball");
+        give(1, "Minimize");
+        give(1, "Tidal Wave");
+
+        ai_main_phase();
+
+        if (!low)
+        {
+            CHECK(game.players[1].hp == PLAYER_STARTING_HP - 6);
+            CHECK(game.players[0].hp == PLAYER_STARTING_HP - 4 - card("Fireball")->effects[0].amount);
+        }
+        else
+        {
+            CHECK(game.players[1].hp == 8);                   /* no Blood Pact */
+            CHECK(game.players[0].hp == PLAYER_STARTING_HP - 4);
+        }
+    }
+}
+
 /* Turn plan: Blood Pact pays for Thought Reaper, then Brainstorm fires it. */
 static void test_ai_turn_plan(void)
 {
@@ -1509,7 +1544,7 @@ static void test_effect_buff_per_race(void)
 
     cast_card(&game, 0, give(0, "Dragonslayer"));
     CHECK(at(0, 2)->atk == 2 + 2 * 2);
-    CHECK(at(0, 2)->hp == 5);
+    CHECK(at(0, 2)->hp == card("Dragonslayer")->hp);
 }
 
 static void test_effect_call_kin(void)
@@ -1939,17 +1974,36 @@ static void test_env_graveyard(void)
 
 static void test_env_blood_moon(void)
 {
-    reset("Warrior");
+    reset_game("Warrior");
+    begin_turn(&game);                       /* P1 */
+    game.players[0].mana = 10;
     cast(0, "Blood Moon");
+    put(0, 1, "Warrior");                    /* 2/3 */
+    put(0, 2, "Goblin");                     /* 1 HP */
     put(1, 1, "Warrior");
-    put(0, 1, "Warrior");
 
+    /*
+        A death: every other creature gets +1 ATK, no HP lost.
+    */
     at(1, 1)->hp = 0;
     check_deaths(&game);
     resolve_pending_effects(&game);
+    CHECK(at(0, 1)->atk == 3 && at(0, 2)->atk == card("Goblin")->atk + 1);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP);
 
-    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 1);
-    CHECK(game.players[0].hp == PLAYER_STARTING_HP);
+    /*
+        Every turn: 1 Void damage to all creatures. The Goblin
+        dies, so the Warrior gets +1 ATK again.
+    */
+    put(1, 1, "Warrior");
+    next_turn();                             /* P2's turn */
+    CHECK(at(0, 1)->hp == 2 && at(1, 1)->hp == 2);
+    CHECK(!at(0, 2)->active);
+    CHECK(at(0, 1)->atk == 4 && at(1, 1)->atk == 3);
+    CHECK(at(0, 1)->last_damage.type == ATTACK_VOID);
+
+    next_turn();                             /* P1's turn: again */
+    CHECK(at(0, 1)->hp == 1 && at(1, 1)->hp == 1);
 }
 
 static void test_env_dragons_den(void)
@@ -2044,7 +2098,7 @@ static void test_env_spirit_haven(void)
 
     next_turn();                             /* P2's first turn: no income yet */
     next_turn();                             /* P1: +1 +1 */
-    CHECK(game.players[0].mana == 10 - 6 + 2);
+    CHECK(game.players[0].mana == 10 - card("Spirit Haven")->cost + 2);
 }
 
 static void test_artifact_ballista(void)
@@ -2145,15 +2199,30 @@ static void queue_picks(
 
 static void test_fireball_same_target(void)
 {
+    int damage = card("Fireball")->effects[0].amount;
+    int burn = card("Fireball")->effects[1].amount;
+
     reset("Warrior");
     put(1, 1, "Leviathan");
     put(1, 2, "Big Goblin");
     use_picker(1, 1);
 
     CHECK(cast_card(&game, 0, give(0, "Fireball")) == ACTION_OK);
-    CHECK(at(1, 1)->hp == 12 - 7);
-    CHECK(at(1, 1)->current_status[STATUS_BURN] == 3);
+    CHECK(at(1, 1)->hp == card("Leviathan")->hp - damage);
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == burn);
     CHECK(at(1, 2)->current_status[STATUS_BURN] == 0);
+
+    /*
+        At a player: the damage, no burn on anyone, and no
+        "burn" message.
+    */
+    use_picker(1, NO_SLOT);
+    recorded_count = 0;
+    CHECK(cast_card(&game, 0, give(0, "Fireball")) == ACTION_OK);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - damage);
+    CHECK(at(1, 1)->current_status[STATUS_BURN] == burn);
+    CHECK(at(1, 2)->current_status[STATUS_BURN] == 0);
+    CHECK(count_events(EV_EFFECT_TRIGGERED) == 1);
 }
 
 static void test_azroth_three_statuses(void)
@@ -2463,11 +2532,32 @@ static void test_hand_and_deck_effects(void)
     reset("Warrior");
     put(0, 1, "Pyromancer");
 
-    queue_turn_start_effects(&game, 0);
+    queue_before_draw_effects(&game, 0);
     resolve_pending_effects(&game);
-    queue_turn_start_effects(&game, 0);
+    queue_before_draw_effects(&game, 0);
     resolve_pending_effects(&game);
     CHECK(hand_count(0) == 1);       /* one Embers, not two */
+
+    /*
+        Before the draw: a hand of 4 gets the Embers, then
+        is full and skips the draw.
+    */
+    reset_game("Warrior");
+    begin_turn(&game);                       /* P1 */
+    next_turn();                             /* P2 */
+    put(0, 1, "Pyromancer");
+    game.players[0].hand[4] = NULL;
+    for (int i = 0; i < 4; i++)
+        game.players[0].hand[i] = card("Warrior");
+    next_turn();                             /* P1 */
+    CHECK(hand_count(0) == MAX_HAND_SIZE);
+    {
+        int embers = 0;
+
+        for (int i = 0; i < MAX_HAND_SIZE; i++)
+            embers += game.players[0].hand[i] == card("Embers");
+        CHECK(embers == 1);
+    }
 
     reset("Warrior");
     game.players[0].deck.cards[17] = card("Ballista");
@@ -2537,33 +2627,102 @@ static void test_thought_reaper(void)
     CHECK(game.players[1].hp == PLAYER_STARTING_HP - 6);
 }
 
-/* Realm of Oblivion: no draw step with 2+ cards; other draws hurt. */
+/* Realm of Oblivion: hands discarded; no draw step with 1+ cards; other draws hurt. */
 static void test_realm_of_oblivion(void)
 {
-    int before;
-
     reset_game("Warrior");
     begin_turn(&game);
     game.players[0].mana = 3;
     cast(0, "Realm of Oblivion");
     CHECK(game.board.environment.active);
+    CHECK(hand_count(0) == 0 && hand_count(1) == 0);
 
-    for (int i = 0; i < MAX_HAND_SIZE; i++)  /* P2 keeps 1 card */
-        if (i > 0)
-            game.players[1].hand[i] = NULL;
-
-    next_turn();                             /* P2: 1 card, draws, no damage */
-    CHECK(hand_count(1) == 2);
+    next_turn();                             /* P2: empty hand, draws */
+    CHECK(hand_count(1) == 1);
     CHECK(game.players[1].hp == PLAYER_STARTING_HP);
 
-    before = hand_count(0);
-    CHECK(before >= 2);
-    next_turn();                             /* P1: 2+ cards, no draw */
-    CHECK(hand_count(0) == before);
+    next_turn();                             /* P1: draws */
+    CHECK(hand_count(0) == 1);
+    next_turn();                             /* P2: 1 card, no draw */
+    CHECK(hand_count(1) == 1);
 
     draw_cards(&game, 0, 1);                 /* a draw outside the draw step */
     resolve_pending_effects(&game);
     CHECK(game.players[0].hp == PLAYER_STARTING_HP - 1);
+}
+
+static int deck_count(
+    int player,
+    const char *name)
+{
+    int n = 0;
+
+    for (int i = game.players[player].deck_position; i < DECK_SIZE; i++)
+        n += game.players[player].deck.cards[i] == card(name);
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+        n += game.players[player].hand[i] == card(name);
+
+    return n;
+}
+
+/* Mulligan: the hand goes back, a new 5; London bottom. */
+static void test_mulligan_rules(void)
+{
+    reset("Warrior");
+
+    for (int i = 0; i < DECK_SIZE; i += 2)  /* half Goblins */
+        game.players[0].deck.cards[i] = card("Goblin");
+
+    start_game(&game, PLAYER_ONE);
+    CHECK(hand_count(0) == OPENING_HAND_SIZE);
+
+    mulligan(&game, 0);
+    CHECK(hand_count(0) == OPENING_HAND_SIZE);
+    CHECK(game.players[0].deck_position == OPENING_HAND_SIZE);
+    CHECK(game.mulligans_taken[0] == 1);
+    CHECK(deck_count(0, "Goblin") == DECK_SIZE / 2);  /* no card lost or copied */
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+        if (game.players[0].hand[i] != NULL)
+        {
+            Card *put = game.players[0].hand[i];
+
+            CHECK(put_on_bottom(&game, 0, i));
+            CHECK(game.players[0].deck.cards[DECK_SIZE - 1] == put);
+            break;
+        }
+
+    CHECK(hand_count(0) == OPENING_HAND_SIZE - 1);
+    CHECK(game.players[0].deck_position == OPENING_HAND_SIZE - 1);
+    CHECK(deck_count(0, "Goblin") == DECK_SIZE / 2);
+}
+
+/* AI: keeps a hand with a cheap creature, mulligans one without. */
+static void test_ai_mulligan(void)
+{
+    static Controller ai_a;
+
+    ai_a = ai_controller();
+
+    reset("Warrior");                        /* cost 2: keep */
+    game.controllers[0] = game.controllers[1] = &ai_a;
+
+    for (int i = 0; i < DECK_SIZE; i++)
+        game.players[1].deck.cards[i] = card("Armored Dragon");
+
+    start_game(&game, PLAYER_ONE);
+    mulligan_phase(&game);
+
+    CHECK(game.mulligans_taken[0] == 0 && hand_count(0) == OPENING_HAND_SIZE);
+
+    /*
+        Only dragons: two mulligans, then two cards on the
+        bottom (a 3-card hand).
+    */
+    CHECK(game.mulligans_taken[1] == MAX_MULLIGANS);
+    CHECK(hand_count(1) == OPENING_HAND_SIZE - MAX_MULLIGANS);
+    CHECK(game.players[1].deck_position == OPENING_HAND_SIZE - MAX_MULLIGANS);
 }
 
 static void test_godhood(void)
@@ -2946,6 +3105,9 @@ int main(void)
     run("phase 9: brainstorm", test_brainstorm);
     run("phase 9: thought reaper", test_thought_reaper);
     run("phase 9: realm of oblivion", test_realm_of_oblivion);
+    run("mulligan: rules", test_mulligan_rules);
+    run("ai: mulligan", test_ai_mulligan);
+    run("ai: burn combo, no Blood Pact near death", test_ai_burn_combo);
     run("cards: amnesia / mind mist target a player", test_target_player_discard);
     run("cards: soul collector", test_soul_collector);
     run("cards: blood pact / life shield", test_hp_cost_spells);

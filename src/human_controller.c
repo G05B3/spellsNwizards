@@ -8,6 +8,7 @@
 #include "platform.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 /*
@@ -163,7 +164,7 @@ static void prompt(
         sizeof(last_prompt),
         "%s - %s: %s",
         game->players[player].name,
-        phase_name(game->phase),
+        game->phase == PHASE_NONE ? "Opening hand" : phase_name(game->phase),
         text);
 
     write_event(last_prompt);
@@ -602,6 +603,148 @@ static int human_choose_response(
 }
 
 
+/*=========================================================
+    Mulligan
+=========================================================*/
+
+/*
+    The hand cards as options (to inspect them; picking one
+    returns CHOICE_CANCEL unless `pickable`).
+*/
+static int hand_options(
+    GameState *game,
+    int player,
+    SelectionOption *options,
+    bool pickable)
+{
+    Player *p = &game->players[player];
+    int count = 0;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] == NULL)
+            continue;
+
+        options[count].position = hand_slots[i];
+        options[count].normal_color = normal_outline(p->hand[i]);
+        options[count].label = NULL;
+        options[count].card = p->hand[i];
+        options[count].instance = NULL;
+        options[count].index = pickable ? i : CHOICE_CANCEL;
+        count++;
+    }
+
+    return count;
+}
+
+
+/*
+    KEEP / MULLIGAN buttons, drawn in the lowest stack slot
+    (the stack is empty before the first turn), then the
+    hand to inspect. P also keeps.
+*/
+static int human_choose_mulligan(
+    Controller *self,
+    GameState *game,
+    int player,
+    int taken)
+{
+    static char keep_label[32];
+    static char mulligan_label[32];
+    SelectionOption options[2 + MAX_HAND_SIZE];
+    BoardPosition at = stack_slots[STACK_SLOTS - 1];
+    char text[256];
+    int choice = 0;
+
+    (void)self;
+
+    flush_pending_input();
+
+    snprintf(keep_label, sizeof(keep_label), "[ KEEP HAND ]");
+    snprintf(mulligan_label, sizeof(mulligan_label), "[ MULLIGAN -> %d ]",
+             OPENING_HAND_SIZE - taken - 1);
+
+    for (int i = 0; i < 2; i++)
+    {
+        options[i].position.x = at.x + 2;
+        options[i].position.y = at.y + CHEIGHT / 2 - 2 + 3 * i;
+        options[i].normal_color = WHITE;
+        options[i].label = i == 0 ? keep_label : mulligan_label;
+        options[i].card = NULL;
+        options[i].instance = NULL;
+        options[i].index = i;
+
+        draw_text(options[i].position.x, options[i].position.y,
+                  WHITE, "%s", options[i].label);
+    }
+
+    reset_color();
+
+    snprintf(text, sizeof(text),
+             "keep this hand, or mulligan (%d left: shuffle it back, draw %d, then put %d card%s on the bottom of your deck)? (I: inspect, P: keep)",
+             MAX_MULLIGANS - taken, OPENING_HAND_SIZE, taken + 1, taken == 0 ? "" : "s");
+
+    for (;;)
+    {
+        int selected;
+        int count = 2 + hand_options(game, player, options + 2, false);
+
+        prompt(game, player, text);
+        selected = select_target(options, count);
+
+        if (selected == SELECT_PASS)
+            break;
+
+        if (selected >= 0 && options[selected].index >= 0)
+        {
+            choice = options[selected].index;
+            break;
+        }
+    }
+
+    for (int i = 0; i < 2; i++)
+        draw_text(options[i].position.x, options[i].position.y,
+                  WHITE, "%*s", (int)strlen(options[i].label), "");
+
+    reset_color();
+    fflush(stdout);
+
+    return choice;
+}
+
+
+static int human_choose_bottom_card(
+    Controller *self,
+    GameState *game,
+    int player,
+    int left)
+{
+    SelectionOption options[MAX_HAND_SIZE];
+    char text[160];
+    int count;
+
+    (void)self;
+
+    flush_pending_input();
+
+    count = hand_options(game, player, options, true);
+
+    snprintf(text, sizeof(text),
+             "choose a card to put on the bottom of your deck (%d left; I: inspect)", left);
+
+    for (;;)
+    {
+        int selected;
+
+        prompt(game, player, text);
+        selected = select_target(options, count);
+
+        if (selected >= 0)
+            return options[selected].index;
+    }
+}
+
+
 Controller human_controller(void)
 {
     Controller controller;
@@ -612,6 +755,8 @@ Controller human_controller(void)
     controller.choose_attack = human_choose_attack;
     controller.choose_target = human_choose_target;
     controller.choose_response = human_choose_response;
+    controller.choose_mulligan = human_choose_mulligan;
+    controller.choose_bottom_card = human_choose_bottom_card;
 
     pass_all.active = false;
     controller.data = NULL;

@@ -178,6 +178,7 @@ typedef struct GameState
     int round;                        // 1-based; 0 = not started
     int last_progress_round;          // last round a player took damage or a creature left the board (AI stall breaker)
     int turns_taken[PLAYER_COUNT];    // Completed + current turns
+    int mulligans_taken[PLAYER_COUNT];
 
     /*
         Set by check_game_over(). winner == -1 with
@@ -273,10 +274,21 @@ void add_player_to_game(
 =========================================================*/
 
 /*
-    Run a whole game: opening hands, then turns until
-    check_game_over() ends it. Controllers must be set.
+    Run a whole game: opening hands, mulligans, then turns
+    until check_game_over() ends it. Controllers must be
+    set.
 */
 void play_game(
+    GameState *game);
+
+/*
+    After start_game(): each player, the first player first,
+    may mulligan up to MAX_MULLIGANS times (asking their
+    controller's choose_mulligan), then puts one card per
+    mulligan taken on the bottom of the deck
+    (choose_bottom_card).
+*/
+void mulligan_phase(
     GameState *game);
 
 /*

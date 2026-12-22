@@ -82,6 +82,30 @@ typedef struct Controller
         int player);
 
     /*
+        Start of the game: mulligan this opening hand (1) or
+        keep it (0)? `taken` = mulligans taken so far (the
+        player will put that many cards on the bottom of the
+        deck once they keep). NULL = always keep.
+    */
+    int (*choose_mulligan)(
+        struct Controller *self,
+        GameState *game,
+        int player,
+        int taken);
+
+    /*
+        After the mulligans: which hand card goes on the
+        bottom of the deck (`left` = cards still to put
+        there, this one included). Returns a hand index.
+        NULL = the dearest card.
+    */
+    int (*choose_bottom_card)(
+        struct Controller *self,
+        GameState *game,
+        int player,
+        int left);
+
+    /*
         Controller-specific data.
     */
     void *data;

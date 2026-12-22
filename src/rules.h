@@ -287,6 +287,24 @@ int search_deck(
     void *context);
 
 /*
+    Mulligan (start of the game): the player's hand goes
+    back into the deck, the deck is shuffled, and they draw
+    a new opening hand. Returns the number of cards drawn.
+*/
+int mulligan(
+    GameState *game,
+    int player);
+
+/*
+    Put a card from the hand on the bottom of the deck
+    (London mulligan). Returns false if there was no card.
+*/
+bool put_on_bottom(
+    GameState *game,
+    int player,
+    int hand_index);
+
+/*
     Shuffle the cards that have not been drawn yet.
 */
 void shuffle_remaining_deck(

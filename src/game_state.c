@@ -214,6 +214,70 @@ void play_turn(
 }
 
 
+/*
+    No choose_bottom_card: the dearest card goes.
+*/
+static int dearest_card(
+    const GameState *game,
+    int player)
+{
+    int best = -1;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        const Card *card = game->players[player].hand[i];
+
+        if (card != NULL &&
+            (best < 0 || card->cost > game->players[player].hand[best]->cost))
+        {
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+
+void mulligan_phase(
+    GameState *game)
+{
+    if (game == NULL)
+        return;
+
+    for (int n = 0; n < PLAYER_COUNT; n++)
+    {
+        int player = (game->first_player + n) % PLAYER_COUNT;
+        Controller *controller = game->controllers[player];
+
+        if (controller == NULL || controller->choose_mulligan == NULL)
+            continue;
+
+        while (game->mulligans_taken[player] < MAX_MULLIGANS &&
+               controller->choose_mulligan(
+                   controller, game, player, game->mulligans_taken[player]))
+        {
+            mulligan(game, player);
+        }
+
+        for (int left = game->mulligans_taken[player]; left > 0; left--)
+        {
+            int index = controller->choose_bottom_card != NULL
+                ? controller->choose_bottom_card(controller, game, player, left)
+                : -1;
+
+            if (index < 0 || index >= MAX_HAND_SIZE ||
+                game->players[player].hand[index] == NULL)
+            {
+                index = dearest_card(game, player);
+            }
+
+            if (!put_on_bottom(game, player, index))
+                break;
+        }
+    }
+}
+
+
 void play_game(
     GameState *game)
 {
@@ -224,6 +288,7 @@ void play_game(
         Open question: who goes first. For now player one.
     */
     start_game(game, PLAYER_ONE);
+    mulligan_phase(game);
 
     while (!game->game_over)
         play_turn(game);

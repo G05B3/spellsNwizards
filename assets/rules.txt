@@ -4,6 +4,8 @@ Spells & Wizards is a duel between two wizards. Each player has a deck of 40 car
 
 You start with 20 HP, 1 mana and 5 cards in hand. Bring your opponent to 0 HP to win.
 
+Mulligan: before the first turn, each player (player one first) may shuffle their hand back into the deck and draw 5 new cards, up to 2 times. When you keep a hand, put 1 card from it on the bottom of your deck for each mulligan you took (one mulligan: 4 cards, two: 3).
+
 You also lose if, at any moment, your deck is empty, your hand is empty and you have no cards on your side of the board.
 
 If you have 100 HP or more at the end of one of your turns, you ascend to godhood and win.
@@ -23,7 +25,7 @@ There is no mana cap, and mana can't go below 0. There is no HP cap for players 
 
 Creatures can attack on the turn they are cast.
 
-"Each turn" card effects happen right after your draw step.
+"Each turn" card effects happen right after your draw step. Effects marked "each turn, before your draw" (Pyromancer, Cryomancer, Electromancer) happen just before it: with 4 cards in hand you get their spell, and then your hand is full, so you skip the draw.
 
 # Card types
 

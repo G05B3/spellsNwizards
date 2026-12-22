@@ -203,6 +203,7 @@ typedef enum
     TRIGGER_STATUS_GAINED,  // a creature gets counters of `status` (trigger amount)
     TRIGGER_CARD_DISCARDED, // a player (side) discards a card; "subject" = that player
     TRIGGER_CARD_DRAWN,     // a player (side) draws a card outside the draw step; "subject" = that player
+    TRIGGER_BEFORE_DRAW,    // like turn_start, but before the draw step (the mancers' conjured spells)
     TRIGGER_COUNT
 } EffectTrigger;
 

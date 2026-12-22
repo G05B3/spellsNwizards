@@ -168,13 +168,13 @@
 			"color_palette":	["blue", "white", "red", "yellow"],
 			"card_type":	"creature",
 			"atk":	2,
-			"hp":	5,
-			"cost":	5,
+			"hp":	4,
+			"cost":	4,
 			"atk_type":	"Physical",
 			"race":	["Human"],
 			"abilities":	[{
 					"type":	"Multiple Attacks",
-					"value":	3
+					"value":	2
 				}, {
 					"type":	"Berserk",
 					"value":	1
@@ -319,7 +319,7 @@
 			"image_id":	19,
 			"color_palette":	["cyan", "light_blue", "light_cyan", "white"],
 			"card_type":	"environment",
-			"cost":	5,
+			"cost":	4,
 			"effects":	[{
 					"trigger":	"passive",
 					"id":	14,
@@ -574,16 +574,23 @@
 			"cost":	3,
 			"effects":	[{
 					"id":	9,
+					"trigger":	"turn_start",
+					"target":	"all",
+					"amount":	1,
+					"damage_type":	"void"
+				}, {
+					"id":	2,
 					"trigger":	"any_death",
-					"target":	"subject",
-					"amount":	1
+					"target":	"all",
+					"atk":	1,
+					"hp":	0
 				}]
 		}, {
 			"name":	"Spirit Haven",
 			"image_id":	85,
 			"color_palette":	["light_cyan", "white", "crimson", "light_green"],
 			"card_type":	"environment",
-			"cost":	6,
+			"cost":	4,
 			"effects":	[{
 					"trigger":	"passive",
 					"id":	11,
@@ -755,7 +762,7 @@
 			"image_id":	53,
 			"color_palette":	["red", "orange", "white", "orange", "red", "orange", "yellow"],
 			"card_type":	"creature",
-			"atk":	1,
+			"atk":	2,
 			"hp":	2,
 			"cost":	4,
 			"atk_type":	"Magic",
@@ -772,7 +779,7 @@
 					"amount":	5
 				}, {
 					"id":	31,
-					"trigger":	"turn_start",
+					"trigger":	"before_draw",
 					"target":	"player",
 					"side":	"ally",
 					"card":	"Embers",
@@ -783,7 +790,7 @@
 			"image_id":	53,
 			"color_palette":	["cyan", "white", "white", "light_blue", "light_blue", "white", "light_cyan"],
 			"card_type":	"creature",
-			"atk":	1,
+			"atk":	2,
 			"hp":	2,
 			"cost":	4,
 			"atk_type":	"Magic",
@@ -800,7 +807,7 @@
 					"amount":	2
 				}, {
 					"id":	31,
-					"trigger":	"turn_start",
+					"trigger":	"before_draw",
 					"target":	"player",
 					"side":	"ally",
 					"card":	"Frostbite",
@@ -811,7 +818,7 @@
 			"image_id":	53,
 			"color_palette":	["blue", "yellow", "white", "orange", "yellow", "yellow", "yellow"],
 			"card_type":	"creature",
-			"atk":	3,
+			"atk":	2,
 			"hp":	2,
 			"cost":	4,
 			"atk_type":	"Magic",
@@ -825,7 +832,7 @@
 					"players":	true
 				}, {
 					"id":	31,
-					"trigger":	"turn_start",
+					"trigger":	"before_draw",
 					"target":	"player",
 					"side":	"ally",
 					"card":	"Lightning Bolt",
@@ -2193,7 +2200,7 @@
 			"image_id":	76,
 			"color_palette":	["blue", "white"],
 			"card_type":	"spell",
-			"cost":	4,
+			"cost":	3,
 			"effects":	[{
 					"id":	24,
 					"trigger":	"on_cast",
@@ -2245,7 +2252,8 @@
 					"id":	9,
 					"trigger":	"on_cast",
 					"target":	"chosen",
-					"amount":	7,
+					"players":	true,
+					"amount":	6,
 					"damage_type":	"magic"
 				}, {
 					"id":	4,
@@ -2253,7 +2261,7 @@
 					"target":	"chosen",
 					"same_target":	true,
 					"status":	"burn",
-					"amount":	3
+					"amount":	6
 				}]
 		}, {
 			"name":	"Fated Meteor",
@@ -2279,7 +2287,7 @@
 			"image_id":	55,
 			"color_palette":	["pink", "purple", "pink"],
 			"card_type":	"spell",
-			"cost":	1,
+			"cost":	0,
 			"effects":	[{
 					"id":	9,
 					"trigger":	"on_cast",
@@ -2499,9 +2507,21 @@
 			"card_type":	"environment",
 			"cost":	3,
 			"effects":	[{
+					"id":	6,
+					"trigger":	"on_enter",
+					"target":	"player",
+					"side":	"ally",
+					"amount":	-1
+				}, {
+					"id":	6,
+					"trigger":	"on_enter",
+					"target":	"player",
+					"side":	"enemy",
+					"amount":	-1
+				}, {
 					"id":	34,
 					"trigger":	"passive",
-					"amount":	2
+					"amount":	1
 				}, {
 					"id":	9,
 					"trigger":	"card_drawn",

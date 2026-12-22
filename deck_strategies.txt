@@ -82,3 +82,9 @@ Combos / sequencing:
 Responses:
 AI mistakes seen:
 
+--- Spell Sling ---
+Game plan: "Burn". I.e.: spam immediate damage to the opponent. Lightning bolt and fireball are your best friends. Electromancer also serves as a "spawner" for lightning bolt cards. With this deck, speed is key, so ramp cards like blood pact and spirit haven are here too. As alternatives to electromancer, there's the other two mancers, though they serve more for creature control than anything else, albeit aided by their respective environments.
+Key cards: Lightning Bolt, Fireball, Electromancer
+Combos / sequencing: Some combos exist: blood pact + spirit haven (turn 1 "2 mana/turn); blood pact + lightning bolt + fire ball (10 damage on turn 1)
+Responses: For protection, you have cards like cryomancer, pyromancer, tidal wave, fated meteor, minimize, and even goblin horn.
+AI mistakes seen: ...

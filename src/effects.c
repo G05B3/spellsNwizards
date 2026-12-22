@@ -792,9 +792,10 @@ void queue_death_watchers(
 }
 
 
-void queue_turn_start_effects(
+static void queue_each_turn(
     GameState *game,
-    int player)
+    int player,
+    EffectTrigger trigger)
 {
     SlotRef none = no_slot();
 
@@ -808,7 +809,7 @@ void queue_turn_start_effects(
     if (game->board.environment.active)
     {
         queue_card_effects(
-            game, game->board.environment.card, TRIGGER_TURN_START,
+            game, game->board.environment.card, trigger,
             game->board.environment.owner, none,
             &game->board.environment);
     }
@@ -822,7 +823,7 @@ void queue_turn_start_effects(
 
         queue_card_effects(
             game, game->board.cards[player][ARTIFACT_SLOT].card,
-            TRIGGER_TURN_START, player, artifact, NULL);
+            trigger, player, artifact, NULL);
     }
 
     for (int slot = FIRST_CREATURE_SLOT; slot < BOARD_SLOTS; slot++)
@@ -837,9 +838,25 @@ void queue_turn_start_effects(
         ref.slot = slot;
 
         queue_card_effects(
-            game, instance->card, TRIGGER_TURN_START,
+            game, instance->card, trigger,
             player, ref, NULL);
     }
+}
+
+
+void queue_turn_start_effects(
+    GameState *game,
+    int player)
+{
+    queue_each_turn(game, player, TRIGGER_TURN_START);
+}
+
+
+void queue_before_draw_effects(
+    GameState *game,
+    int player)
+{
+    queue_each_turn(game, player, TRIGGER_BEFORE_DRAW);
 }
 
 
@@ -2174,6 +2191,17 @@ static void resolve_effect(
             return;
         }
 
+        /*
+            The previous effect hit a player: only damage and
+            healing apply to players (Fireball's burn is for
+            creatures).
+        */
+        if (chosen.kind == TARGET_PLAYER &&
+            effect->id != EFFECT_DAMAGE && effect->id != EFFECT_HEAL)
+        {
+            return;
+        }
+
         apply_targeted(game, pending, effect, &chosen);
         return;
     }
@@ -2448,9 +2476,14 @@ static void describe_targets(
     if (effect->race != ANY_RACE)
         snprintf(race, sizeof(race), "%s ", race_name(effect->race));
 
+    /*
+        Only damage and healing reach a player hit by the
+        previous effect (Fireball's burn).
+    */
     if (effect->same_target)
     {
-        snprintf(out, size, "the same target");
+        snprintf(out, size, effect->id == EFFECT_DAMAGE || effect->id == EFFECT_HEAL
+                                ? "the same target" : "the same creature");
         return;
     }
 
@@ -2544,6 +2577,7 @@ static const char *trigger_label(
     case TRIGGER_ON_ENTER:   return "On enter";
     case TRIGGER_ON_DEATH:   return "On death";
     case TRIGGER_TURN_START: return "Each turn";
+    case TRIGGER_BEFORE_DRAW: return "Each turn, before your draw";
     case TRIGGER_ANY_DEATH:  return "When a creature dies";
     case TRIGGER_ACTIVATED:  return "Activate";
     case TRIGGER_PASSIVE:    return "While active";
@@ -3036,7 +3070,10 @@ void describe_effect(
         break;
 
     case EFFECT_ADD_TO_HAND:
-        snprintf(what, sizeof(what), "get a %s card%s", effect->card_name,
+        snprintf(what, sizeof(what), "get %s %s card%s",
+                 strchr("AEIOUaeiou", effect->card_name[0]) != NULL &&
+                 effect->card_name[0] != '\0' ? "an" : "a",
+                 effect->card_name,
                  effect->unique ? " (if you don't have one)" : "");
         break;
 

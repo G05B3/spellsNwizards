@@ -65,6 +65,14 @@ void queue_turn_start_effects(
     int player);
 
 /*
+    The same for before_draw effects (start of the turn,
+    before the draw step: the mancers' conjured spells).
+*/
+void queue_before_draw_effects(
+    GameState *game,
+    int player);
+
+/*
     A creature died: queue the any_death effects of the
     environment and the artifacts (Graveyard, Blood Moon).
     Effects whose race / side filters don't match the dead

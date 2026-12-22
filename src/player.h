@@ -21,6 +21,13 @@
 #define PLAYER_STARTING_MANA   1
 #define OPENING_HAND_SIZE      5
 
+/*
+    Mulligans each player may take at the start of the game
+    (London: after the last one, put one card per mulligan
+    on the bottom of the deck).
+*/
+#define MAX_MULLIGANS          2
+
 
 /*=========================================================
     Player

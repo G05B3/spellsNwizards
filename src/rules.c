@@ -1002,6 +1002,96 @@ int return_to_hand(
 }
 
 
+int mulligan(
+    GameState *game,
+    int player)
+{
+    Player *p;
+    GameEvent event;
+
+    if (game == NULL || !valid_player(player))
+        return 0;
+
+    p = &game->players[player];
+
+    /*
+        The hand goes back on top of the undrawn cards (the
+        cards came from there), then everything is shuffled.
+    */
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] == NULL || p->deck_position <= 0)
+            continue;
+
+        p->deck_position--;
+        p->deck.cards[p->deck_position] = p->hand[i];
+        p->hand[i] = NULL;
+    }
+
+    game->mulligans_taken[player]++;
+
+    event = make_event(EV_MULLIGAN);
+    event.player = player;
+    event.amount = game->mulligans_taken[player];
+
+    emit_event(game, &event);
+
+    shuffle_remaining_deck(game, player);
+
+    return draw_cards(game, player, OPENING_HAND_SIZE);
+}
+
+
+bool put_on_bottom(
+    GameState *game,
+    int player,
+    int hand_index)
+{
+    Player *p;
+    Card *card;
+    GameEvent event;
+    int end;
+
+    if (game == NULL || !valid_player(player) ||
+        hand_index < 0 || hand_index >= MAX_HAND_SIZE)
+    {
+        return false;
+    }
+
+    p = &game->players[player];
+    card = p->hand[hand_index];
+
+    if (card == NULL || p->deck_position <= 0)
+        return false;
+
+    /*
+        The undrawn cards move up one place and the card
+        goes after the last of them.
+    */
+    end = p->deck_position;
+
+    while (end < DECK_SIZE && p->deck.cards[end] != NULL)
+        end++;
+
+    p->deck_position--;
+
+    for (int i = p->deck_position; i < end - 1; i++)
+        p->deck.cards[i] = p->deck.cards[i + 1];
+
+    p->deck.cards[end - 1] = card;
+    p->hand[hand_index] = NULL;
+
+    event = make_event(EV_CARD_TO_BOTTOM);
+    event.player = player;
+    event.hand_index = hand_index;
+    event.card = card;
+
+    emit_event(game, &event);
+
+    return true;
+}
+
+
 void shuffle_remaining_deck(
     GameState *game,
     int player)

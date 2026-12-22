@@ -149,6 +149,20 @@
 #define AI_EXPOSED_SHARE        1.0
 
 /*
+    The AI's own HP (not the enemy's): each point under
+    AI_LOW_HP is worth AI_LOW_HP_WEIGHT more, each point
+    above it only AI_HIGH_HP_SHARE. With plenty of HP it
+    pays life for tempo (Blood Pact into Lightning Bolt and
+    Fireball on turn 1); near death it doesn't. Measured:
+    Blood Pacts leaving the AI at 6 HP or less down by a
+    third, win rates unchanged. Making the enemy's low HP
+    worth more too changed nothing.
+*/
+#define AI_LOW_HP              10
+#define AI_LOW_HP_WEIGHT        1.0
+#define AI_HIGH_HP_SHARE        0.8
+
+/*
     Simulation buffers. GameState is large (graveyard), so
     they are static rather than on the stack.
 
@@ -174,10 +188,6 @@ static bool sim_controller_ready = false;
     Evaluation
 =========================================================*/
 
-/*
-    Rough worth of a creature's status counters (negative
-    for harmful ones), estimated over the next few turns.
-*/
 /*
     How much damage the enemy's creatures could deal on
     their next turn (each attack at full ATK; frozen /
@@ -221,6 +231,10 @@ static bool has_creatures(
 }
 
 
+/*
+    Rough worth of a creature's status counters (negative
+    for harmful ones), estimated over the next few turns.
+*/
 static double status_value(
     const GameState *game,
     const CardInstance *instance,
@@ -283,6 +297,7 @@ static bool ongoing_trigger(
     case TRIGGER_STATUS_GAINED:
     case TRIGGER_CARD_DISCARDED:
     case TRIGGER_CARD_DRAWN:
+    case TRIGGER_BEFORE_DRAW:
         return true;
 
     default:
@@ -507,12 +522,18 @@ static double saving_value(
 
 static double side_value(
     const GameState *game,
-    int side)
+    int side,
+    bool own)
 {
     double value = 0.0;
     const Player *p = &game->players[side];
 
-    value += AI_PLAYER_HP_WEIGHT * p->hp;
+    if (!own)
+        value += AI_PLAYER_HP_WEIGHT * p->hp;
+    else if (p->hp > AI_LOW_HP)
+        value += AI_PLAYER_HP_WEIGHT * (AI_LOW_HP + AI_HIGH_HP_SHARE * (p->hp - AI_LOW_HP));
+    else
+        value += AI_PLAYER_HP_WEIGHT * p->hp - AI_LOW_HP_WEIGHT * (AI_LOW_HP - p->hp);
     value += AI_MANA_WEIGHT * (p->mana < AI_MANA_VALUE_CAP ? p->mana : AI_MANA_VALUE_CAP);
     value += hand_value(game, side);
 
@@ -568,8 +589,8 @@ double ai_evaluate(
         return 0.0;
     }
 
-    return side_value(game, player) -
-           AI_AGGRESSION * side_value(game, enemy);
+    return side_value(game, player, true) -
+           AI_AGGRESSION * side_value(game, enemy, false);
 }
 
 
@@ -1094,6 +1115,80 @@ static int ai_choose_target(
 }
 
 
+/*=========================================================
+    Mulligan
+=========================================================*/
+
+/*
+    A hand is kept when it has a creature the AI can cast
+    by its second turn (cost <= 2); after a mulligan, any
+    creature costing up to 3 will do (a third hand would be
+    smaller still).
+*/
+#define AI_MULLIGAN_CHEAP_COST 2
+
+static int ai_choose_mulligan(
+    Controller *self,
+    GameState *game,
+    int player,
+    int taken)
+{
+    const Player *p = &game->players[player];
+    int limit = AI_MULLIGAN_CHEAP_COST + taken;
+
+    (void)self;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        if (p->hand[i] != NULL && p->hand[i]->card_type == CARD_CREATURE &&
+            effective_cost(game, player, p->hand[i]) <= limit)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+
+/*
+    The dearest card goes to the bottom; at equal cost, a
+    card other than a creature.
+*/
+static int ai_choose_bottom_card(
+    Controller *self,
+    GameState *game,
+    int player,
+    int left)
+{
+    const Player *p = &game->players[player];
+    int best = -1;
+    int best_score = 0;
+
+    (void)self;
+    (void)left;
+
+    for (int i = 0; i < MAX_HAND_SIZE; i++)
+    {
+        int score;
+
+        if (p->hand[i] == NULL)
+            continue;
+
+        score = 2 * effective_cost(game, player, p->hand[i]) +
+                (p->hand[i]->card_type != CARD_CREATURE);
+
+        if (best < 0 || score > best_score)
+        {
+            best = i;
+            best_score = score;
+        }
+    }
+
+    return best;
+}
+
+
 Controller ai_controller(void)
 {
     Controller controller;
@@ -1104,6 +1199,8 @@ Controller ai_controller(void)
     controller.choose_attack = ai_choose_attack;
     controller.choose_target = ai_choose_target;
     controller.choose_response = ai_choose_response;
+    controller.choose_mulligan = ai_choose_mulligan;
+    controller.choose_bottom_card = ai_choose_bottom_card;
     controller.data = NULL;
 
     return controller;

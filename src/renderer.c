@@ -265,6 +265,28 @@ static void on_event(
     case EV_DECK_SHUFFLED:
         break;
 
+    case EV_MULLIGAN:
+        for (int i = 0; i < HAND_SLOTS; i++)
+            draw_hand_slot(game, event->player, i);
+
+        log_line("%s takes a mulligan (%d)",
+                 player_name(game, event->player), NULL, event->amount);
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
+    case EV_CARD_TO_BOTTOM:
+        draw_hand_slot(game, event->player, event->hand_index);
+
+        if (event->player == renderer_state.viewer)
+            log_line("%s puts %s on the bottom of the deck",
+                     player_name(game, event->player), name, 0);
+        else
+            log_line("%s puts a card on the bottom of the deck",
+                     player_name(game, event->player), NULL, 0);
+
+        pause_ms(RENDER_EVENT_DELAY_MS);
+        break;
+
     case EV_CARD_CAST:
         draw_hand_slot(game, event->player, event->hand_index);
         draw_stack_slot(game, event->amount);

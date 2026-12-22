@@ -37,6 +37,7 @@ void start_game(
     for (int p = 0; p < PLAYER_COUNT; p++)
     {
         game->turns_taken[p] = 0;
+        game->mulligans_taken[p] = 0;
         draw_cards(game, p, OPENING_HAND_SIZE);
     }
 }
@@ -140,6 +141,13 @@ void begin_turn(
     }
 
     check_deaths(game);
+    resolve_pending_effects(game);
+
+    /*
+        "Each turn, before your draw" effects (the mancers
+        conjure their spell, so a hand of 4 still gets it).
+    */
+    queue_before_draw_effects(game, player);
     resolve_pending_effects(game);
 
     /*
