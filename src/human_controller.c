@@ -6,6 +6,7 @@
 #include "board_art.h"
 #include "turn.h"
 #include "platform.h"
+#include "renderer.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -639,57 +640,87 @@ static int hand_options(
 
 
 /*
-    KEEP / MULLIGAN buttons, drawn in the lowest stack slot
-    (the stack is empty before the first turn), then the
-    hand to inspect. P also keeps.
+    A pop-up box in the middle of the (still empty) board
+    explains the choice, with KEEP HAND / MULLIGAN buttons;
+    the hand below can still be inspected. P also keeps.
+    The box is removed by redrawing the screen.
 */
+#define MULLIGAN_BOX_WIDTH  64
+#define MULLIGAN_BOX_HEIGHT 9
+
+static void popup_line(
+    BoardPosition inner,
+    int row,
+    Color color,
+    const char *text)
+{
+    draw_text(inner.x + (MULLIGAN_BOX_WIDTH - (int)strlen(text)) / 2,
+              inner.y + row, color, "%s", text);
+}
+
 static int human_choose_mulligan(
     Controller *self,
     GameState *game,
     int player,
     int taken)
 {
-    static char keep_label[32];
-    static char mulligan_label[32];
+    static const char *labels[2] = { "[ KEEP HAND ]", "[ MULLIGAN ]" };
     SelectionOption options[2 + MAX_HAND_SIZE];
-    BoardPosition at = stack_slots[STACK_SLOTS - 1];
-    char text[256];
+    BoardPosition inner;
+    char line[96];
+    int left = MAX_MULLIGANS - taken;
     int choice = 0;
 
     (void)self;
 
     flush_pending_input();
 
-    snprintf(keep_label, sizeof(keep_label), "[ KEEP HAND ]");
-    snprintf(mulligan_label, sizeof(mulligan_label), "[ MULLIGAN -> %d ]",
-             OPENING_HAND_SIZE - taken - 1);
+    inner = draw_popup(MULLIGAN_BOX_WIDTH, MULLIGAN_BOX_HEIGHT,
+                       taken == 0 ? "OPENING HAND" : "NEW HAND", LIGHT_YELLOW);
+
+    popup_line(inner, 1, WHITE, taken == 0
+               ? "Keep your opening hand, or take a mulligan?"
+               : "Keep this hand, or take another mulligan?");
+
+    if (taken == 0)
+        snprintf(line, sizeof(line), "KEEP HAND: start the game with these %d cards.",
+                 OPENING_HAND_SIZE);
+    else
+        snprintf(line, sizeof(line), "KEEP HAND: then put %d card%s on the bottom of your deck.",
+                 taken, taken == 1 ? "" : "s");
+
+    popup_line(inner, 3, GRAY, line);
+
+    snprintf(line, sizeof(line), "MULLIGAN: shuffle them back, draw %d, keep %d.",
+             OPENING_HAND_SIZE, OPENING_HAND_SIZE - taken - 1);
+    popup_line(inner, 4, GRAY, line);
+
+    snprintf(line, sizeof(line), "Mulligans left: %d", left);
+    popup_line(inner, 5, GRAY, line);
 
     for (int i = 0; i < 2; i++)
     {
-        options[i].position.x = at.x + 2;
-        options[i].position.y = at.y + CHEIGHT / 2 - 2 + 3 * i;
+        options[i].position.x = inner.x + MULLIGAN_BOX_WIDTH / 4 * (1 + 2 * i) -
+                                (int)strlen(labels[i]) / 2;
+        options[i].position.y = inner.y + 7;
         options[i].normal_color = WHITE;
-        options[i].label = i == 0 ? keep_label : mulligan_label;
+        options[i].label = labels[i];
         options[i].card = NULL;
         options[i].instance = NULL;
         options[i].index = i;
 
         draw_text(options[i].position.x, options[i].position.y,
-                  WHITE, "%s", options[i].label);
+                  WHITE, "%s", labels[i]);
     }
 
     reset_color();
-
-    snprintf(text, sizeof(text),
-             "keep this hand, or mulligan (%d left: shuffle it back, draw %d, then put %d card%s on the bottom of your deck)? (I: inspect, P: keep)",
-             MAX_MULLIGANS - taken, OPENING_HAND_SIZE, taken + 1, taken == 0 ? "" : "s");
 
     for (;;)
     {
         int selected;
         int count = 2 + hand_options(game, player, options + 2, false);
 
-        prompt(game, player, text);
+        prompt(game, player, "keep this hand or take a mulligan? (A/D: choose, I: inspect, P: keep)");
         selected = select_target(options, count);
 
         if (selected == SELECT_PASS)
@@ -702,12 +733,11 @@ static int human_choose_mulligan(
         }
     }
 
-    for (int i = 0; i < 2; i++)
-        draw_text(options[i].position.x, options[i].position.y,
-                  WHITE, "%*s", (int)strlen(options[i].label), "");
-
-    reset_color();
-    fflush(stdout);
+    /*
+        Remove the box: the board is redrawn from the game
+        state.
+    */
+    render_full(game);
 
     return choice;
 }

@@ -633,6 +633,40 @@ void draw_pass_button(
     reset_color();
 }
 
+BoardPosition draw_popup(
+    int width,
+    int height,
+    const char *title,
+    Color color)
+{
+    BoardPosition inner;
+    int left = board_slots[OPPONENT_SIDE][0].x;
+    int right = board_slots[OPPONENT_SIDE][BOARD_SLOTS - 1].x + SLOT_WIDTH;
+    int top = board_slots[OPPONENT_SIDE][0].y;
+    int bottom = board_slots[PLAYER_SIDE][0].y + SLOT_HEIGHT;
+    int x = (left + right) / 2 - (width + 2) / 2;
+    int y = (top + bottom) / 2 - (height + 2) / 2;
+
+    draw_box_double(x, y, width, height, color);
+
+    for (int row = 1; row <= height; row++)
+        draw_text(x + 1, y + row, WHITE, "%*s", width, "");
+
+    if (title != NULL && title[0] != '\0')
+    {
+        draw_text(x + 1 + (width - (int)strlen(title) - 2) / 2, y,
+                  color, " %s ", title);
+    }
+
+    reset_color();
+
+    inner.x = x + 1;
+    inner.y = y + 1;
+
+    return inner;
+}
+
+
 void draw_frame(
     int x,
     int y,

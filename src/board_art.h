@@ -166,6 +166,20 @@ void draw_frame(
 bool pass_button_visible(void);
 
 /*
+    A pop-up box centred on the board (call draw_board
+    first): a double-line frame of `width` x `height`
+    interior cells with `title` in its top edge, inside
+    cleared. Returns the top-left interior cell. Nothing
+    underneath is saved: remove it by redrawing the screen
+    (render_full).
+*/
+BoardPosition draw_popup(
+    int width,
+    int height,
+    const char *title,
+    Color color);
+
+/*
     PASS ALL (window version), right of PASS: shown only
     while a response prompt is open. Clicking it is the same
     as pressing O (pass every response window this turn).

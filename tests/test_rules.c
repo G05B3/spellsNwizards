@@ -2413,7 +2413,7 @@ static void test_mana_burst_and_drain(void)
 
     CHECK(cast_card(&game, 0, give(0, "Mana Burst")) == ACTION_OK);
     CHECK(game.players[0].mana == 0);
-    CHECK(game.players[1].hp == PLAYER_STARTING_HP - 5);
+    CHECK(game.players[1].hp == PLAYER_STARTING_HP - (6 - card("Mana Burst")->cost));
 
     reset("Warrior");
     put(1, 1, "Warrior");
