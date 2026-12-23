@@ -55,6 +55,45 @@ static Color normal_outline(
     mode closes) and whose view it is.
 */
 static char last_prompt[MAX_PLAYER_NAME + 640];
+
+static bool confirm_concede(
+    GameState *game,
+    int player);
+
+/*
+    select_target in a prompt where the player may concede
+    (Q / CONCEDE). Returns the selection, or SELECT_CONCEDE
+    only once the player confirmed it (a refusal asks
+    again).
+*/
+static int select_or_concede(
+    GameState *game,
+    int player,
+    const SelectionOption *options,
+    int option_count)
+{
+    for (;;)
+    {
+        int selected;
+
+        allow_concede(true);
+        selected = select_target(options, option_count);
+        allow_concede(false);
+
+        if (selected != SELECT_CONCEDE)
+            return selected;
+
+        if (confirm_concede(game, player))
+            return SELECT_CONCEDE;
+
+        /* the pop-up is gone: back to the prompt */
+        if (pass_all_button_visible())
+            draw_pass_all_button(WHITE);
+
+        write_event(last_prompt);
+        fflush(stdout);
+    }
+}
 static GameState *inspect_game;
 static int inspect_player;
 
@@ -308,10 +347,13 @@ static int human_choose_card_to_cast(
 
     prompt(game, player,
            can_use_artifact
-               ? "choose a card to cast, or your artifact to activate it (I: inspect, P: pass)"
-               : "choose a card to cast (I: inspect, P: pass)");
+               ? "choose a card to cast, or your artifact to activate it (I: inspect, P: pass, Q: concede)"
+               : "choose a card to cast (I: inspect, P: pass, Q: concede)");
 
-    selected = select_target(options, option_count);
+    selected = select_or_concede(game, player, options, option_count);
+
+    if (selected == SELECT_CONCEDE)
+        return CHOICE_CONCEDE;
 
     if (selected == SELECT_PASS)
         return CHOICE_PASS;
@@ -380,9 +422,12 @@ static int human_choose_attack(
         return CHOICE_PASS;
     }
 
-    prompt(game, player, "choose an attacker (I: inspect, P: pass)");
+    prompt(game, player, "choose an attacker (I: inspect, P: pass, Q: concede)");
 
-    selected = select_target(options, option_count);
+    selected = select_or_concede(game, player, options, option_count);
+
+    if (selected == SELECT_CONCEDE)
+        return CHOICE_CONCEDE;
 
     if (selected == SELECT_PASS)
         return CHOICE_PASS;
@@ -575,7 +620,15 @@ static int human_choose_response(
         int selected;
 
         prompt(game, player, text);
-        selected = select_target(options, option_count);
+        selected = select_or_concede(game, player, options, option_count);
+
+        if (selected == SELECT_CONCEDE)
+        {
+            allow_pass_all(false);
+            hide_pass_all_button();
+            fflush(stdout);
+            return CHOICE_CONCEDE;
+        }
 
         if (selected == SELECT_PASS_ALL)
         {
@@ -657,6 +710,56 @@ static void popup_line(
     draw_text(inner.x + (MULLIGAN_BOX_WIDTH - (int)strlen(text)) / 2,
               inner.y + row, color, "%s", text);
 }
+
+/*
+    "Concede this game?" in a pop-up: CONCEDE or KEEP
+    PLAYING (P / Esc keep playing too). The board is
+    redrawn afterwards.
+*/
+static bool confirm_concede(
+    GameState *game,
+    int player)
+{
+    static const char *labels[2] = { "[ KEEP PLAYING ]", "[ CONCEDE ]" };
+    SelectionOption options[2];
+    BoardPosition inner;
+    char line[MAX_PLAYER_NAME + 32];
+    bool concede = false;
+
+    flush_pending_input();
+
+    inner = draw_popup(MULLIGAN_BOX_WIDTH, 7, "CONCEDE", CONCEDE_BUTTON_COLOR);
+
+    popup_line(inner, 1, WHITE, "Concede this game?");
+    snprintf(line, sizeof(line), "%s wins.", game->players[1 - player].name);
+    popup_line(inner, 3, GRAY, line);
+
+    for (int i = 0; i < 2; i++)
+    {
+        options[i].position.x = inner.x + MULLIGAN_BOX_WIDTH / 4 * (1 + 2 * i) -
+                                (int)strlen(labels[i]) / 2;
+        options[i].position.y = inner.y + 5;
+        options[i].normal_color = i == 1 ? CONCEDE_BUTTON_COLOR : WHITE;
+        options[i].label = labels[i];
+        options[i].card = NULL;
+        options[i].instance = NULL;
+        options[i].index = i;
+
+        draw_text(options[i].position.x, options[i].position.y,
+                  options[i].normal_color, "%s", labels[i]);
+    }
+
+    reset_color();
+
+    write_event("Concede? (A/D: choose, Enter: confirm, P/Esc: keep playing)");
+
+    concede = select_target(options, 2) == 1;
+
+    render_full(game);
+
+    return concede;
+}
+
 
 static int human_choose_mulligan(
     Controller *self,

@@ -99,7 +99,7 @@ static void on_event(
         break;
 
     case EV_GAME_OVER:
-        stats->godhood = event->amount == 1;
+        stats->godhood = event->amount == GAME_END_GODHOOD;
         break;
 
     default:

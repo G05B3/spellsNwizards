@@ -18,6 +18,7 @@
 #include "deck_editor.h"
 #include "settings.h"
 #include "game_stats.h"
+#include "online.h"
 
 /*
     The game: deck selection, then human vs AI until
@@ -57,8 +58,16 @@ static EndChoice play_one_game(
     add_deck_to_player(&game.players[PLAYER_ONE], &my_deck);
     add_deck_to_player(&game.players[PLAYER_TWO], &their_deck);
 
-    shuffle_deck(&game.players[PLAYER_ONE].deck);
-    shuffle_deck(&game.players[PLAYER_TWO].deck);
+    /*
+        A fresh seed for each game; everything random in it
+        comes from the game's own generator (game.seed
+        reproduces it).
+    */
+    seed_game_random(&game, ((uint64_t)rand() << 32) ^ (uint64_t)rand() ^
+                            (uint64_t)time(NULL));
+
+    shuffle_remaining_deck(&game, PLAYER_ONE);
+    shuffle_remaining_deck(&game, PLAYER_TWO);
 
     renderer_attach(&game, PLAYER_ONE);
     game_stats_attach(&game, &stats);
@@ -80,6 +89,7 @@ static EndChoice play_one_game(
         ;
 
     hide_pass_button();
+    hide_concede_button();
 
     return end_screen(&game, &stats, PLAYER_ONE);
 }
@@ -143,6 +153,7 @@ int run_game_session(void)
     char name_item[PLAYER_NAME_LIMIT + 8];
     const char *items[] = {
         "Play vs AI",
+        "Play online",
         "Deck builder",
         "Card browser",
         "Rules",
@@ -222,17 +233,19 @@ int run_game_session(void)
 
         choice = title_menu(
             "a card game of spells, wizards and worse",
-            items, 6);
+            items, 7);
 
         if (choice == 0)
             play_vs_ai(&cards, &decks);
         else if (choice == 1)
-            deck_builder_menu(&cards, &decks);
+            play_online(&cards, &decks);
         else if (choice == 2)
-            card_browser(&cards);
+            deck_builder_menu(&cards, &decks);
         else if (choice == 3)
-            show_rules();
+            card_browser(&cards);
         else if (choice == 4)
+            show_rules();
+        else if (choice == 5)
             edit_player_name();
         else
             break;

@@ -215,7 +215,7 @@ void inspect_card(
     if (instance != NULL)
     {
         column_line(row++, GRAY,
-                    instance->owner == PLAYER_SIDE ?
+                    instance->owner == board_bottom_side() ?
                     "Yours" : "Opponent's");
     }
 

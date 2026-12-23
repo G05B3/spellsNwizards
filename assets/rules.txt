@@ -100,8 +100,22 @@ Statuses are counters on a creature. Inflicting a status it already has adds cou
 - Choose: Enter (or left click).
 - Pass a phase: P (or the PASS button in the window).
 - Cancel: Esc.
+- Concede the game: Q (or the CONCEDE button in the window), then confirm. The other player wins.
 - Inspection mode: press I, move to any card on the board, press Enter to see its details, and I or Esc to go back. In the window, right click any card to inspect it.
 
 The card browser in the title menu shows every card with its full rules text.
 
 Deck builder (title menu): pick a deck or a new one, then W / S to move through the cards, D or + to add a copy, A or - to remove one, T to filter, F to make the card the deck's front card, N to rename, Enter to save (a deck needs exactly 40 cards) and Esc to go back. With the mouse: click [-] and [+], scroll with the wheel.
+
+# Playing online
+
+Play a friend on another computer: title menu, "Play online".
+
+- One player chooses "Host a game". The screen shows this computer's address(es).
+- The other chooses "Join a game" and types that address (the last one is remembered).
+- On the same Wi-Fi or network, use the 192.168... or 10... address. Over the internet, both install Tailscale or ZeroTier and use its address, or the host forwards port 7878 on their router.
+- Both players need the same version of the game and the same cards: a different card list is refused.
+
+Each player picks their own deck. Who goes first is random in the first game, then it alternates. You see your own side at the bottom; the other player's turn plays out on your screen like the AI's.
+
+If the other player leaves, concedes or the connection drops, you win the game. After a game, both choosing "Play again" plays again with the same decks; "New decks" goes back to deck selection; "Title screen" leaves.

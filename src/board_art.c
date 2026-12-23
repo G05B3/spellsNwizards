@@ -16,6 +16,25 @@ BoardPosition environment_slot;
 BoardPosition player_info_slots[2];
 BoardPosition inspection_slot;
 
+/*
+    Which game side is drawn at the bottom (the viewer's).
+    Everything is positioned through board_slots[side] /
+    player_info_slots[side], so swapping their coordinates
+    flips the whole board.
+*/
+static int bottom_side = PLAYER_SIDE;
+
+void set_board_view(
+    int side)
+{
+    bottom_side = side == OPPONENT_SIDE ? OPPONENT_SIDE : PLAYER_SIDE;
+}
+
+int board_bottom_side(void)
+{
+    return bottom_side;
+}
+
 static int round_box_x;
 static int round_box_y;
 #define ROUND_BOX_WIDTH 20
@@ -559,13 +578,13 @@ void draw_players_info(
     int y = 4 * SLOT_HEIGHT - 4;
 
     /*
-        Player one (bottom side) is listed first.
+        The bottom side's player is listed first.
     */
-    player_info_slots[PLAYER_SIDE].x = x + 2;
-    player_info_slots[PLAYER_SIDE].y = y + 1;
+    player_info_slots[bottom_side].x = x + 2;
+    player_info_slots[bottom_side].y = y + 1;
 
-    player_info_slots[OPPONENT_SIDE].x = x + 2;
-    player_info_slots[OPPONENT_SIDE].y = y + 3;
+    player_info_slots[1 - bottom_side].x = x + 2;
+    player_info_slots[1 - bottom_side].y = y + 3;
 
     draw_box_double(
         x,
@@ -640,10 +659,10 @@ BoardPosition draw_popup(
     Color color)
 {
     BoardPosition inner;
-    int left = board_slots[OPPONENT_SIDE][0].x;
-    int right = board_slots[OPPONENT_SIDE][BOARD_SLOTS - 1].x + SLOT_WIDTH;
-    int top = board_slots[OPPONENT_SIDE][0].y;
-    int bottom = board_slots[PLAYER_SIDE][0].y + SLOT_HEIGHT;
+    int left = board_slots[1 - bottom_side][0].x;
+    int right = board_slots[1 - bottom_side][BOARD_SLOTS - 1].x + SLOT_WIDTH;
+    int top = board_slots[1 - bottom_side][0].y;
+    int bottom = board_slots[bottom_side][0].y + SLOT_HEIGHT;
     int x = (left + right) / 2 - (width + 2) / 2;
     int y = (top + bottom) / 2 - (height + 2) / 2;
 
@@ -741,6 +760,52 @@ bool pass_all_button_hit(
     int top = pass_button_y();
 
     return pass_all_shown &&
+           x >= left && x <= left + PASS_BUTTON_WIDTH + 1 &&
+           y >= top && y <= top + PASS_BUTTON_HEIGHT + 1;
+}
+
+static bool concede_shown = false;
+
+static int concede_button_x(void)
+{
+    return pass_all_button_x() + PASS_BUTTON_WIDTH + 4;
+}
+
+void draw_concede_button(
+    Color color)
+{
+    int x = concede_button_x();
+    int y = pass_button_y();
+
+    concede_shown = true;
+
+    draw_box_double(x, y, PASS_BUTTON_WIDTH, PASS_BUTTON_HEIGHT, color);
+
+    draw_text(x + 1, y + 1, color, "%*s", PASS_BUTTON_WIDTH, "");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 7) / 2, y + 2, color, "CONCEDE");
+    draw_text(x + 1 + (PASS_BUTTON_WIDTH - 3) / 2, y + 3, GRAY, "(Q)");
+
+    reset_color();
+}
+
+void hide_concede_button(void)
+{
+    concede_shown = false;
+}
+
+bool concede_button_visible(void)
+{
+    return concede_shown;
+}
+
+bool concede_button_hit(
+    int x,
+    int y)
+{
+    int left = concede_button_x();
+    int top = pass_button_y();
+
+    return concede_shown &&
            x >= left && x <= left + PASS_BUTTON_WIDTH + 1 &&
            y >= top && y <= top + PASS_BUTTON_HEIGHT + 1;
 }
@@ -1099,23 +1164,23 @@ void draw_board(Color* c)
         ---------------------------------------------------
     */
 
-    /* Opponent board */
+    /* Opponent board (top) */
     for (int i = 0; i < BOARD_SLOTS; i++)
     {
-        board_slots[OPPONENT_SIDE][i].x =
+        board_slots[1 - bottom_side][i].x =
             board_x + SLOT_WIDTH * i;
 
-        board_slots[OPPONENT_SIDE][i].y =
+        board_slots[1 - bottom_side][i].y =
             opponent_y + 1;
     }
 
-    /* Player board */
+    /* Player board (bottom: the viewer's side) */
     for (int i = 0; i < BOARD_SLOTS; i++)
     {
-        board_slots[PLAYER_SIDE][i].x =
+        board_slots[bottom_side][i].x =
             board_x + SLOT_WIDTH * i;
 
-        board_slots[PLAYER_SIDE][i].y =
+        board_slots[bottom_side][i].y =
             player_y - 2;
     }
 

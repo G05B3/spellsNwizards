@@ -50,6 +50,202 @@ void init_game_state_with_players(
         &game->board);
 
     game->winner = -1;
+
+    seed_game_random(game, 1);
+}
+
+
+/*=========================================================
+    Random numbers (splitmix64: fast, and the same on every
+    platform, unlike rand())
+=========================================================*/
+
+static uint64_t next_random(
+    uint64_t *state)
+{
+    uint64_t z;
+
+    *state += 0x9E3779B97F4A7C15ULL;
+
+    z = *state;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+
+    return z ^ (z >> 31);
+}
+
+
+void seed_game_random(
+    GameState *game,
+    uint64_t seed)
+{
+    if (game == NULL)
+        return;
+
+    game->seed = seed;
+    game->rng = seed;
+}
+
+
+int game_random(
+    GameState *game,
+    int n)
+{
+    if (game == NULL || n <= 0)
+        return 0;
+
+    return (int)(next_random(&game->rng) % (uint64_t)n);
+}
+
+
+void fork_game_random(
+    GameState *copy)
+{
+    uint64_t state;
+
+    if (copy == NULL)
+        return;
+
+    state = copy->rng ^ 0xD1B54A32D192ED03ULL;
+    copy->rng = next_random(&state);
+}
+
+
+/*=========================================================
+    Checksum (FNV-1a over values)
+=========================================================*/
+
+static void hash_int(
+    uint32_t *h,
+    long long value)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        *h ^= (uint32_t)((unsigned long long)value >> (8 * i)) & 0xFFu;
+        *h *= 16777619u;
+    }
+}
+
+
+static void hash_card(
+    uint32_t *h,
+    const Card *card)
+{
+    if (card == NULL)
+    {
+        hash_int(h, -1);
+        return;
+    }
+
+    for (const char *c = card->name; *c != '\0'; c++)
+    {
+        *h ^= (uint32_t)(unsigned char)*c;
+        *h *= 16777619u;
+    }
+
+    hash_int(h, 0);
+}
+
+
+static void hash_instance(
+    uint32_t *h,
+    const CardInstance *instance)
+{
+    hash_int(h, instance->active);
+
+    if (!instance->active)
+        return;
+
+    hash_card(h, instance->card);
+    hash_int(h, instance->owner);
+    hash_int(h, instance->atk);
+    hash_int(h, instance->hp);
+    hash_int(h, instance->max_hp);
+    hash_int(h, instance->attacks_remaining);
+    hash_int(h, instance->atk_type);
+    hash_int(h, instance->first_strike);
+    hash_int(h, instance->guardian);
+    hash_int(h, instance->healer);
+    hash_int(h, instance->vampirism);
+    hash_int(h, instance->mana_harvest);
+    hash_int(h, instance->multiple_attacks);
+    hash_int(h, instance->mana_generation);
+    hash_int(h, instance->berserk);
+    hash_int(h, instance->stored_mana);
+    hash_int(h, instance->uid);
+    hash_int(h, instance->usage);
+    hash_int(h, instance->activated_this_turn);
+
+    for (int s = 0; s < STATUS_COUNT; s++)
+    {
+        hash_int(h, instance->current_status[s]);
+        hash_int(h, instance->status_immunity[s]);
+    }
+
+    for (int a = 0; a < ATTACK_TYPE_COUNT; a++)
+        hash_int(h, instance->attack_immunity[a]);
+}
+
+
+uint32_t game_checksum(
+    const GameState *game)
+{
+    uint32_t h = 2166136261u;
+
+    if (game == NULL)
+        return 0;
+
+    for (int p = 0; p < PLAYER_COUNT; p++)
+    {
+        const Player *player = &game->players[p];
+
+        hash_int(&h, player->hp);
+        hash_int(&h, player->mana);
+        hash_int(&h, player->deck_position);
+
+        for (int i = 0; i < MAX_HAND_SIZE; i++)
+            hash_card(&h, player->hand[i]);
+
+        for (int i = player->deck_position; i < DECK_SIZE; i++)
+            hash_card(&h, player->deck.cards[i]);
+
+        hash_int(&h, game->turns_taken[p]);
+        hash_int(&h, game->mulligans_taken[p]);
+    }
+
+    for (int side = 0; side < PLAYER_COUNT; side++)
+        for (int slot = 0; slot < BOARD_SLOTS; slot++)
+            hash_instance(&h, &game->board.cards[side][slot]);
+
+    hash_instance(&h, &game->board.environment);
+    hash_int(&h, game->board.last_uid);
+
+    hash_int(&h, game->board.graveyard.count);
+
+    for (int i = 0; i < game->board.graveyard.count && i < MAX_GRAVEYARD_SIZE; i++)
+    {
+        hash_card(&h, game->board.graveyard.entries[i].card);
+        hash_int(&h, game->board.graveyard.entries[i].owner);
+        hash_int(&h, game->board.graveyard.entries[i].reason);
+    }
+
+    hash_int(&h, game->stack_count);
+
+    for (int i = 0; i < game->stack_count; i++)
+    {
+        hash_card(&h, game->stack[i].card);
+        hash_int(&h, game->stack[i].caster);
+    }
+
+    hash_int(&h, game->current_player);
+    hash_int(&h, game->phase);
+    hash_int(&h, game->round);
+    hash_int(&h, game->game_over);
+    hash_int(&h, game->winner);
+    hash_int(&h, (long long)(game->rng & 0x7FFFFFFFFFFFFFFFULL));
+    hash_int(&h, (long long)(game->rng >> 63));
+
+    return h;
 }
 
 
@@ -111,6 +307,12 @@ void main_phase(
         if (choice == CHOICE_PASS)
             break;
 
+        if (choice == CHOICE_CONCEDE)
+        {
+            concede_game(game, player_index);
+            break;
+        }
+
         if (choice == CHOICE_ACTIVATE)
         {
             if (activate_artifact(game, player_index) != ACTION_OK)
@@ -164,6 +366,12 @@ void attack_phase(
 
         if (choice == CHOICE_PASS)
             break;
+
+        if (choice == CHOICE_CONCEDE)
+        {
+            concede_game(game, player_index);
+            break;
+        }
 
         if (choice < 0)
         {

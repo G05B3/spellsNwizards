@@ -14,7 +14,8 @@
         human_controller()  - keyboard + selection cursor
         ai_controller()     - computer player (ai_controller.c)
 
-    Later: a remote (network) controller.
+    Online games wrap / replace these (netplay.h): a new
+    function here needs a new message there.
 
     New kinds of decisions get a new function pointer here.
 =========================================================*/
@@ -22,6 +23,7 @@
 #define CHOICE_CANCEL   (-1)
 #define CHOICE_PASS     (-2)
 #define CHOICE_ACTIVATE (-3)   // main phase: activate your artifact
+#define CHOICE_CONCEDE  (-4)   // give up the game (cast, attack, response)
 
 typedef struct Controller
 {
@@ -36,8 +38,10 @@ typedef struct Controller
     /*
         Main phase: which card to cast.
         Returns a hand index, CHOICE_ACTIVATE (activate the
-        player's artifact), CHOICE_CANCEL (ask again) or
-        CHOICE_PASS (end the main phase).
+        player's artifact), CHOICE_CANCEL (ask again),
+        CHOICE_PASS (end the main phase) or CHOICE_CONCEDE
+        (lose the game now; also allowed from choose_attack
+        and choose_response).
     */
     int (*choose_card_to_cast)(
         struct Controller *self,

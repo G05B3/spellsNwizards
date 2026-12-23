@@ -61,6 +61,27 @@ void end_turn(
     Emits EV_GAME_OVER once. Returns true if the game is
     over.
 */
+/*
+    The game ends now, outside the rules: a player left
+    (GAME_END_FORFEIT, `winner` = the other player) or an
+    online game went out of sync (GAME_END_DESYNC, winner
+    -1). Emits EV_GAME_OVER; does nothing if the game is
+    already over.
+*/
+void end_game_early(
+    GameState *game,
+    int winner,
+    int cause);
+
+/*
+    `player` concedes: the other player wins now
+    (GAME_END_CONCEDE). A controller asks for it with
+    CHOICE_CONCEDE.
+*/
+void concede_game(
+    GameState *game,
+    int player);
+
 bool check_game_over(
     GameState *game);
 

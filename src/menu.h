@@ -51,6 +51,38 @@ void card_browser(
 void edit_player_name(void);
 
 /*
+    A one-line text field (printable ASCII, up to `limit`
+    characters) under `title`, with `hint` below (may be
+    NULL). `text` holds the starting text and receives the
+    result. True for Enter, false for Esc (text may have
+    changed: keep a copy if that matters).
+*/
+bool edit_text(
+    const char *title,
+    const char *hint,
+    char *text,
+    int limit);
+
+/*
+    A full screen of centred text: `title`, then `lines`
+    (NULL entries are blank), then `footer` (may be NULL)
+    in gray. Draws and returns at once.
+*/
+void message_screen(
+    Color title_color,
+    const char *title,
+    const char *const *lines,
+    int line_count,
+    const char *footer);
+
+/*
+    message_screen with one line, then waits for a key.
+*/
+void show_message(
+    const char *title,
+    const char *line);
+
+/*
     After a game: VICTORY / DEFEAT / DRAW for `viewer`, how
     the game ended, both players' stats, and what to do
     next (A/D or arrows + Enter, or a click; Esc = title).

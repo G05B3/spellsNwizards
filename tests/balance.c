@@ -179,8 +179,9 @@ int main(int argc, char **argv)
             game.controllers[1] = &b;
             add_deck_to_player(&game.players[0], &decks.decks[d1]);
             add_deck_to_player(&game.players[1], &decks.decks[d2]);
-            shuffle_deck(&game.players[0].deck);
-            shuffle_deck(&game.players[1].deck);
+            seed_game_random(&game, (uint64_t)rand());
+            shuffle_remaining_deck(&game, 0);
+            shuffle_remaining_deck(&game, 1);
 
             memset(cast_by, 0, sizeof(cast_by));
             memset(game_damage, 0, sizeof(game_damage));

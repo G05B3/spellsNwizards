@@ -1,4 +1,5 @@
 #include "rules.h"
+#include "turn.h"
 #include "status.h"
 #include "effects.h"
 #include "modifiers.h"
@@ -1105,12 +1106,14 @@ void shuffle_remaining_deck(
     p = &game->players[player];
 
     /*
-        Fisher-Yates over the undrawn part of the deck.
+        Fisher-Yates over the undrawn part of the deck
+        (before the first draw: the whole deck), with the
+        game's own random numbers.
     */
     for (int i = DECK_SIZE - 1; i > p->deck_position; i--)
     {
         int j = p->deck_position +
-                rand() % (i - p->deck_position + 1);
+                game_random(game, i - p->deck_position + 1);
 
         Card *tmp = p->deck.cards[i];
         p->deck.cards[i] = p->deck.cards[j];
@@ -1541,6 +1544,12 @@ static void run_responses(
         {
             int choice = controller->choose_response(controller, game, responder);
 
+            if (choice == CHOICE_CONCEDE)
+            {
+                concede_game(game, responder);
+                return;
+            }
+
             if (choice < 0)
                 break;
 
@@ -1593,6 +1602,17 @@ void resolve_stack(
 {
     if (game == NULL)
         return;
+
+    /*
+        A game ended outside the rules (a concession in a
+        response window, a disconnect): nothing resolves.
+    */
+    if (game->game_over && game->end_cause != GAME_END_RULES &&
+        game->end_cause != GAME_END_GODHOOD)
+    {
+        game->stack_count = 0;
+        return;
+    }
 
     while (game->stack_count > 0)
     {

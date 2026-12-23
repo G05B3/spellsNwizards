@@ -33,6 +33,7 @@ void start_game(
     game->round = 0;
     game->game_over = false;
     game->winner = -1;
+    game->end_cause = GAME_END_RULES;
 
     for (int p = 0; p < PLAYER_COUNT; p++)
     {
@@ -209,7 +210,8 @@ void end_turn(
 
         event = make_event(EV_GAME_OVER);
         event.player = game->winner;
-        event.amount = 1;               /* godhood */
+        event.amount = GAME_END_GODHOOD;
+        game->end_cause = GAME_END_GODHOOD;
 
         emit_event(game, &event);
     }
@@ -278,10 +280,46 @@ bool check_game_over(
     else
         game->winner = lost[PLAYER_ONE] ? PLAYER_TWO : PLAYER_ONE;
 
+    game->end_cause = GAME_END_RULES;
+
     event = make_event(EV_GAME_OVER);
     event.player = game->winner;
+    event.amount = GAME_END_RULES;
 
     emit_event(game, &event);
 
     return true;
+}
+
+
+void concede_game(
+    GameState *game,
+    int player)
+{
+    if (game == NULL || player < 0 || player >= PLAYER_COUNT)
+        return;
+
+    end_game_early(game, 1 - player, GAME_END_CONCEDE);
+}
+
+
+void end_game_early(
+    GameState *game,
+    int winner,
+    int cause)
+{
+    GameEvent event;
+
+    if (game == NULL || game->game_over)
+        return;
+
+    game->game_over = true;
+    game->winner = winner;
+    game->end_cause = cause;
+
+    event = make_event(EV_GAME_OVER);
+    event.player = winner;
+    event.amount = cause;
+
+    emit_event(game, &event);
 }

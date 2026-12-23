@@ -22,7 +22,7 @@ AI mistakes seen:
 --- Demon Pact ---
 Game plan: Inflict counters (mainly burn, poison and blight) on everything
 Key cards:
-Combos / sequencing: Cards that inflict a lot of burn counters (e.g., embers) followed by flame bearer. Cards that nflict poison (e.g., toxic vex) followed by plague bearer.
+Combos / sequencing: Cards that inflict a lot of burn counters (e.g., embers) followed by flame bearer. Cards that nflict poison (e.g., toxic vex) followed by plague bearer. Actually, embers + flame bearer (especially if used with a blood pact) yields a turn 1 6/6 flame bearer
 Responses:
 AI mistakes seen:
 

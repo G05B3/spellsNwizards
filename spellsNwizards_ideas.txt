@@ -537,8 +537,8 @@ Mana: 4
 ATK: 1
 HP: 1
 AtkType: Magic
-Abilities: burn 3
-Effect: When flame Bearer enters, it gets +1 Atk and HP per burn counter on the board. If there are at least 4 counters, then it gets Regeneration 3
+Abilities: burn 3, immune to burn
+Effect: When flame Bearer enters, it gets +1 Atk and HP per burn counter on the board.
 Race: Demon
 --------------------------------------------------
 Underworld Wasteland
@@ -797,8 +797,8 @@ Mana: 4
 ATK: 1
 HP: 1
 AtkType: Magic
-Abilities: poison 1
-On cast: plague bearer gets +1 Atk and HP per poison counter on the board. If there are less than 4 counters, double the existing Poison counters
+Abilities: poison 1, immune to poison
+On cast: plague bearer gets +1 Atk and HP per poison counter on the board. If there are less than 4 counters, all other creatures get Blight 1
 Race: Demon
 --------------------------------------------------
 Paladin's Shield

@@ -5,6 +5,8 @@
 #include "board_state.h"
 #include "events.h"
 
+#include <stdint.h>
+
 /*=========================================================
     Constants
 =========================================================*/
@@ -13,6 +15,19 @@
 
 #define PLAYER_ONE 0
 #define PLAYER_TWO 1
+
+/*
+    How a game ended (GameState.end_cause, and the amount of
+    EV_GAME_OVER).
+*/
+typedef enum
+{
+    GAME_END_RULES = 0,         // HP 0, decked out (check_game_over)
+    GAME_END_GODHOOD,           // GOD_HP at the end of the winner's turn
+    GAME_END_FORFEIT,           // the loser left (online: disconnected)
+    GAME_END_CONCEDE,           // the loser conceded (CHOICE_CONCEDE)
+    GAME_END_DESYNC             // online: the two games differ (no winner)
+} GameEndCause;
 
 /*
     Player index == board side:
@@ -186,6 +201,7 @@ typedef struct GameState
     */
     bool game_over;
     int winner;
+    int end_cause;              // GameEndCause
 
     /*
         Triggered effects waiting to resolve, in order (see
@@ -233,6 +249,16 @@ typedef struct GameState
     StackEntry stack[MAX_STACK_DEPTH];
     int stack_count;
 
+    /*
+        The game's own random numbers (deck shuffles, random
+        discards, summons and targets): the same seed and the
+        same decisions always give the same game, on any
+        machine (replays, multiplayer). Never use rand() in
+        rules code. `seed` is kept to reproduce a game.
+    */
+    uint64_t seed;
+    uint64_t rng;
+
 } GameState;
 
 
@@ -259,6 +285,40 @@ void init_game_state_with_players(
     const char *player_one_name,
     const char *player_two_name);
 
+
+/*
+    Random numbers (see GameState.rng). init_game_state
+    seeds with 1; a real game seeds once, before shuffling.
+*/
+void seed_game_random(
+    GameState *game,
+    uint64_t seed);
+
+/*
+    0 .. n - 1 (0 if n <= 0).
+*/
+int game_random(
+    GameState *game,
+    int n);
+
+/*
+    For a copy of the game (AI simulations): give it a
+    different random stream, so simulated random effects
+    don't foresee the real ones. Depends only on the
+    state, so it's deterministic too.
+*/
+void fork_game_random(
+    GameState *copy);
+
+/*
+    A hash of everything that matters in the game state
+    (players, hands, decks, board, graveyard, stack, turn,
+    random state). Two machines playing the same game get
+    the same value (multiplayer desync check, replay tests).
+    Built from values and card names, never raw memory.
+*/
+uint32_t game_checksum(
+    const GameState *game);
 
 /*
     Add/copy a player into the specified player slot.

@@ -600,9 +600,17 @@ static void on_event(
         else
             play_music(NULL);
 
-        if (event->player < 0)
+        if (event->amount == GAME_END_DESYNC)
+            write_event("GAME OVER - the two games went out of sync. (press any key)");
+        else if (event->amount == GAME_END_CONCEDE)
+            log_line("GAME OVER - %s concedes. (press any key for the results)",
+                     player_name(game, 1 - event->player), NULL, 0);
+        else if (event->amount == GAME_END_FORFEIT)
+            log_line("GAME OVER - %s left the game. (press any key for the results)",
+                     player_name(game, 1 - event->player), NULL, 0);
+        else if (event->player < 0)
             write_event("GAME OVER - It's a draw! (press any key for the results)");
-        else if (event->amount == 1)
+        else if (event->amount == GAME_END_GODHOOD)
             log_line("GAME OVER - %s ascends to godhood with 100+ HP and wins! (press any key for the results)",
                      player_name(game, event->player), NULL, 0);
         else
@@ -646,6 +654,11 @@ void renderer_attach(
     int viewer)
 {
     renderer_state.viewer = viewer;
+
+    /*
+        The viewer's side is drawn at the bottom.
+    */
+    set_board_view(viewer);
 
     add_event_listener(game, on_event, &renderer_state);
 }
@@ -698,7 +711,10 @@ void render_full(
     draw_info(game);
 
     if (platform_is_graphical())
+    {
         draw_pass_button(WHITE);
+        draw_concede_button(CONCEDE_BUTTON_COLOR);
+    }
 
     fflush(stdout);
 }

@@ -47,6 +47,7 @@ extern int mouse_cell_y;
 typedef struct
 {
     int  (*read_key)(void);          // blocking
+    int  (*poll_key)(void);          // -1 if no key is waiting
     void (*sleep_ms)(int ms);
     void (*flush_input)(void);       // drop keys pressed so far
     void (*get_size)(int *columns, int *rows);
@@ -77,6 +78,14 @@ bool platform_is_graphical(void);
     Next key (see INPUT_*), waiting for one.
 */
 int read_key(void);
+
+/*
+    A key if one is waiting, else -1 (doesn't wait). In the
+    window it also draws a frame, so a loop of poll_key +
+    sleep_ms keeps the window alive while waiting for
+    something else (the network).
+*/
+int poll_key(void);
 
 void sleep_ms(
     int ms);

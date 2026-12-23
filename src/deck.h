@@ -177,6 +177,5 @@ int deck_selector_titled(
 void free_decks(
     DeckDatabase *db);
 
-void shuffle_deck(Deck *deck);
 
 #endif 

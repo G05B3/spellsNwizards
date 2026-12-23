@@ -1101,6 +1101,22 @@ static int gui_read_key(void)
 }
 
 
+static int gui_poll_key(void)
+{
+    int key;
+
+    pump();
+
+    if (queue_head == queue_tail)
+        return -1;
+
+    key = queue[queue_head];
+    queue_head = (queue_head + 1) % INPUT_QUEUE;
+
+    return key;
+}
+
+
 static void gui_sleep_ms(
     int ms)
 {
@@ -1209,6 +1225,7 @@ bool gui_open(void)
     stdout = grid_stream;
 
     platform.read_key = gui_read_key;
+    platform.poll_key = gui_poll_key;
     platform.sleep_ms = gui_sleep_ms;
     platform.flush_input = gui_flush_input;
     platform.get_size = gui_get_size;

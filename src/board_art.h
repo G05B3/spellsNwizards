@@ -120,6 +120,17 @@ extern BoardPosition inspection_slot;
 =========================================================*/
 
 void draw_board(Color* c);
+
+/*
+    Which game side is drawn at the bottom of the board,
+    next to the hand: PLAYER_SIDE (default) or
+    OPPONENT_SIDE (the joining player of an online game).
+    Takes effect at the next draw_board.
+*/
+void set_board_view(
+    int side);
+
+int board_bottom_side(void);
 void write_event(
     const char *text);
 
@@ -197,6 +208,25 @@ bool pass_all_button_hit(
     int y);
 
 bool pass_button_hit(
+    int x,
+    int y);
+
+/*
+    CONCEDE (window version), right of PASS ALL: drawn by
+    render_full during a game. Clicking it is the same as
+    pressing Q (asks for confirmation first).
+    hide_concede_button() forgets it (after a game).
+*/
+#define CONCEDE_BUTTON_COLOR RED
+
+void draw_concede_button(
+    Color color);
+
+void hide_concede_button(void);
+
+bool concede_button_visible(void);
+
+bool concede_button_hit(
     int x,
     int y);
 

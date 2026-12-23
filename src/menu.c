@@ -210,11 +210,29 @@ int title_menu(
     int item_count)
 {
     /*
-        Coming back to the title, the cursor stays on the
-        last choice.
+        Coming back to a menu, the cursor stays on its last
+        choice (each menu, told apart by its item list,
+        remembers its own).
     */
-    static int last = 0;
-    int current = last < item_count ? last : 0;
+    #define REMEMBERED_MENUS 4
+    static const char *const *menus[REMEMBERED_MENUS];
+    static int remembered[REMEMBERED_MENUS];
+    int slot = 0;
+    int last;
+    int current;
+
+    for (int i = 0; i < REMEMBERED_MENUS; i++)
+    {
+        if (menus[i] == items || menus[i] == NULL)
+        {
+            slot = i;
+            break;
+        }
+    }
+
+    menus[slot] = items;
+    last = remembered[slot];
+    current = last < item_count ? last : 0;
     bool redraw = true;
     int item_x = 0;
     int item_y = 0;
@@ -288,7 +306,7 @@ int title_menu(
             }
 
             if (key == INPUT_MOUSE_CLICK)
-                return last = current;
+                return remembered[slot] = current;
 
             continue;
         }
@@ -316,7 +334,7 @@ int title_menu(
             break;
 
         case '\n':
-            return last = current;
+            return remembered[slot] = current;
 
         case 27:
             return -1;
@@ -1045,11 +1063,32 @@ void card_browser(
 void edit_player_name(void)
 {
     char text[PLAYER_NAME_LIMIT + 1];
-    int length;
-    bool redraw = true;
 
     snprintf(text, sizeof(text), "%s", player_name());
-    length = (int)strlen(text);
+
+    if (edit_text("Your name", "Up to 16 letters. Empty: \"" DEFAULT_PLAYER_NAME "\"",
+                  text, PLAYER_NAME_LIMIT))
+    {
+        set_player_name(text);
+    }
+}
+
+
+bool edit_text(
+    const char *title,
+    const char *hint,
+    char *text,
+    int limit)
+{
+    char line[256];
+    int length = (int)strlen(text);
+    bool redraw = true;
+
+    if (limit > (int)sizeof(line) - 2)
+        limit = (int)sizeof(line) - 2;
+
+    if (length > limit)
+        text[length = limit] = '\0';
 
     while (1)
     {
@@ -1057,19 +1096,21 @@ void edit_player_name(void)
 
         if (redraw)
         {
-            char line[PLAYER_NAME_LIMIT + 2];
             int y;
 
             get_terminal_size();
             clear_screen();
             y = terminal_height / 2 - 3;
 
-            centered(y, YELLOW, "Your name");
+            centered(y, YELLOW, title);
             snprintf(line, sizeof(line), "%s_", text);
-            draw_text(terminal_width / 2 - PLAYER_NAME_LIMIT / 2 + 1, y + 2, WHITE, "%-*s",
-                      PLAYER_NAME_LIMIT + 1, line);
-            centered(y + 4, DARK_GRAY, "Up to 16 letters. Empty: \"" DEFAULT_PLAYER_NAME "\"");
-            centered(y + 6, DARK_GRAY, "Enter: save    Backspace: erase    Esc: cancel");
+            draw_text(terminal_width / 2 - limit / 2 + 1, y + 2, WHITE, "%-*s",
+                      limit + 1, line);
+
+            if (hint != NULL)
+                centered(y + 4, DARK_GRAY, hint);
+
+            centered(y + 6, DARK_GRAY, "Enter: OK    Backspace: erase    Esc: cancel");
             reset_color();
             hide_cursor();
             fflush(stdout);
@@ -1081,20 +1122,70 @@ void edit_player_name(void)
         if (key == INPUT_MOUSE_MOVE || key == INPUT_MOUSE_CLICK)
             redraw = false;
         else if (key == '\n' || key == '\r')
-        {
-            set_player_name(text);
-            return;
-        }
+            return true;
         else if (key == 27 || key == INPUT_MOUSE_RIGHT)
-            return;
+            return false;
         else if ((key == INPUT_BACKSPACE || key == 8) && length > 0)
             text[--length] = '\0';
-        else if (key >= 32 && key < 127 && length < PLAYER_NAME_LIMIT &&
+        else if (key >= 32 && key < 127 && length < limit &&
                  !(length == 0 && key == ' '))
         {
             text[length++] = (char)key;
             text[length] = '\0';
         }
+    }
+}
+
+
+void message_screen(
+    Color title_color,
+    const char *title,
+    const char *const *lines,
+    int line_count,
+    const char *footer)
+{
+    int y;
+
+    get_terminal_size();
+    clear_screen();
+
+    y = terminal_height / 2 - (line_count + 6) / 2;
+
+    if (y < 1)
+        y = 1;
+
+    centered(y, title_color, title);
+
+    for (int i = 0; i < line_count; i++)
+    {
+        if (lines[i] != NULL)
+            centered(y + 2 + i, WHITE, lines[i]);
+    }
+
+    if (footer != NULL)
+        centered(y + line_count + 4, DARK_GRAY, footer);
+
+    reset_color();
+    hide_cursor();
+    fflush(stdout);
+}
+
+
+void show_message(
+    const char *title,
+    const char *line)
+{
+    const char *lines[1] = { line };
+
+    message_screen(YELLOW, title, lines, 1, "Press any key");
+    flush_pending_input();
+
+    while (1)
+    {
+        int key = read_key();
+
+        if (key != INPUT_MOUSE_MOVE && key != INPUT_SCROLL_UP && key != INPUT_SCROLL_DOWN)
+            return;
     }
 }
 
@@ -1232,9 +1323,27 @@ static void end_reason(
     int winner = game->winner;
     int loser = 1 - winner;
 
+    if (game->end_cause == GAME_END_DESYNC)
+    {
+        snprintf(out, size, "The two games went out of sync: no result.");
+        return;
+    }
+
     if (winner < 0)
     {
         snprintf(out, size, "Both players fell at once.");
+        return;
+    }
+
+    if (game->end_cause == GAME_END_CONCEDE)
+    {
+        snprintf(out, size, "%s conceded.", game->players[loser].name);
+        return;
+    }
+
+    if (game->end_cause == GAME_END_FORFEIT)
+    {
+        snprintf(out, size, "%s left the game.", game->players[loser].name);
         return;
     }
 

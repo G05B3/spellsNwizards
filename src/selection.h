@@ -16,12 +16,20 @@
 #define SELECT_CANCEL  (-1)
 #define SELECT_PASS    (-2)
 #define SELECT_PASS_ALL (-3)   // O / PASS ALL, only when allow_pass_all(true)
+#define SELECT_CONCEDE  (-4)   // Q / CONCEDE, only when allow_concede(true)
 
 /*
     Response prompts: O (or the PASS ALL button) returns
     SELECT_PASS_ALL from select_target.
 */
 void allow_pass_all(
+    bool on);
+
+/*
+    Cast / attack / response prompts: Q (or the CONCEDE
+    button) returns SELECT_CONCEDE from select_target.
+*/
+void allow_concede(
     bool on);
 
 /*=========================================================

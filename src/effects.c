@@ -995,7 +995,7 @@ static void discard_effect(
         if (count == 0)
             return;
 
-        game->last_discarded += discard_card(game, player, cards[rand() % count]);
+        game->last_discarded += discard_card(game, player, cards[game_random(game, count)]);
     }
 }
 
@@ -1040,7 +1040,7 @@ static Card *pick_summon(
         matches[count++] = card;
     }
 
-    return count > 0 ? matches[rand() % count] : NULL;
+    return count > 0 ? matches[game_random(game, count)] : NULL;
 }
 
 
@@ -1908,7 +1908,7 @@ void apply_effect(
         {
             apply_to_creature(
                 game, pending, effect,
-                target_slot(&targets[rand() % count]));
+                target_slot(&targets[game_random(game, count)]));
             break;
         }
 

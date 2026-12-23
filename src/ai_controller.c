@@ -619,6 +619,13 @@ static GameState *begin_simulation(
     memcpy(sim, game, sizeof(GameState));
 
     sim->listener_count = 0;
+
+    /*
+        Its own random numbers: a simulated random discard or
+        summon must not show the AI the real outcome.
+    */
+    fork_game_random(sim);
+
     sim->controllers[PLAYER_ONE] = &sim_controller;
     sim->controllers[PLAYER_TWO] = &sim_controller;
 

@@ -22,11 +22,19 @@
 static bool pass_hovered = false;
 static bool pass_all_hovered = false;
 static bool pass_all_allowed = false;
+static bool concede_hovered = false;
+static bool concede_allowed = false;
 
 void allow_pass_all(
     bool on)
 {
     pass_all_allowed = on;
+}
+
+void allow_concede(
+    bool on)
+{
+    concede_allowed = on;
 }
 
 static int next_key(void)
@@ -62,6 +70,18 @@ static int next_key(void)
 
         if (over && key == INPUT_MOUSE_CLICK)
             return 'o';
+
+        over = concede_button_hit(mouse_cell_x, mouse_cell_y);
+
+        if (over != concede_hovered && concede_button_visible())
+        {
+            concede_hovered = over;
+            draw_concede_button(over ? HOVER_COLOR : CONCEDE_BUTTON_COLOR);
+            fflush(stdout);
+        }
+
+        if (over && key == INPUT_MOUSE_CLICK)
+            return 'q';
     }
 
     switch (key)
@@ -411,6 +431,16 @@ int select_target(
             }
 
             return SELECT_PASS_ALL;
+        }
+
+        if ((key == 'q' || key == 'Q') && concede_allowed)
+        {
+            if (option_count > 0)
+            {
+                draw_option(&options[current], options[current].normal_color);
+            }
+
+            return SELECT_CONCEDE;
         }
 
         /*

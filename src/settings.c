@@ -9,6 +9,7 @@
 
 
 static char name[PLAYER_NAME_LIMIT + 1] = DEFAULT_PLAYER_NAME;
+static char address[JOIN_ADDRESS_LIMIT + 1] = "";
 static bool loaded = false;
 
 
@@ -81,6 +82,11 @@ static void load_settings(void)
     if (cJSON_IsString(item) && item->valuestring != NULL)
         store_name(item->valuestring);
 
+    item = cJSON_GetObjectItemCaseSensitive(json, "join_address");
+
+    if (cJSON_IsString(item) && item->valuestring != NULL)
+        snprintf(address, sizeof(address), "%s", item->valuestring);
+
     cJSON_Delete(json);
 }
 
@@ -94,18 +100,12 @@ const char *player_name(void)
 }
 
 
-bool set_player_name(
-    const char *new_name)
+static bool save_settings(void)
 {
     cJSON *json;
     char *text;
     FILE *file;
     bool ok;
-
-    if (!loaded)
-        load_settings();
-
-    store_name(new_name != NULL ? new_name : "");
 
     json = cJSON_CreateObject();
 
@@ -113,6 +113,7 @@ bool set_player_name(
         return false;
 
     cJSON_AddStringToObject(json, "player_name", name);
+    cJSON_AddStringToObject(json, "join_address", address);
     text = cJSON_Print(json);
     cJSON_Delete(json);
 
@@ -127,4 +128,37 @@ bool set_player_name(
 
     free(text);
     return ok;
+}
+
+
+bool set_player_name(
+    const char *new_name)
+{
+    if (!loaded)
+        load_settings();
+
+    store_name(new_name != NULL ? new_name : "");
+
+    return save_settings();
+}
+
+
+const char *last_join_address(void)
+{
+    if (!loaded)
+        load_settings();
+
+    return address;
+}
+
+
+bool set_last_join_address(
+    const char *text)
+{
+    if (!loaded)
+        load_settings();
+
+    snprintf(address, sizeof(address), "%s", text != NULL ? text : "");
+
+    return save_settings();
 }

@@ -8,7 +8,9 @@
     captures emitted events.
 */
 
+#define _DEFAULT_SOURCE
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"
@@ -17,6 +19,10 @@
 #include "status.h"
 #include "effects.h"
 #include "modifiers.h"
+#include "netplay.h"
+
+#include <unistd.h>
+#include <sys/wait.h>
 
 static CardDatabase db;
 static GameState game;
@@ -144,6 +150,13 @@ static void run(
     void (*test)(void))
 {
     int before = failures;
+
+    /*
+        ONLY=<text> ./tests/test_rules: run only the tests
+        whose name contains <text>.
+    */
+    if (getenv("ONLY") != NULL && strstr(name, getenv("ONLY")) == NULL)
+        return;
 
     test();
 
@@ -909,6 +922,593 @@ static void test_ai_cycles_dead_hand(void)
 }
 
 /*
+    Replay: a game is fully decided by its seed and its
+    decisions. Record what two AIs decide in real games,
+    then replay those decisions alone (no AI) with the same
+    seed: the state must match after every turn. This is
+    what multiplayer (lockstep) relies on.
+*/
+enum { DECIDE_CAST, DECIDE_ATTACK, DECIDE_TARGET, DECIDE_RESPONSE, DECIDE_MULLIGAN, DECIDE_BOTTOM };
+
+typedef struct
+{
+    int kind;
+    int value;
+    SlotRef attacker;
+    Target target;
+} Decision;
+
+#define MAX_DECISIONS 20000
+#define MAX_REPLAY_TURNS 400
+
+static Decision decisions[MAX_DECISIONS];
+static int decision_count;
+static int decision_pos;
+static bool replaying;
+static bool replay_desync;
+static Controller replay_ai;
+
+/*
+    Recording: ask the AI and store the answer. Replaying:
+    hand back the stored answer (the kind must match, or
+    the games have drifted apart).
+*/
+static Decision *next_decision(
+    int kind)
+{
+    if (!replaying)
+    {
+        if (decision_count >= MAX_DECISIONS)
+            return NULL;
+
+        decisions[decision_count].kind = kind;
+        return &decisions[decision_count++];
+    }
+
+    if (decision_pos >= decision_count || decisions[decision_pos].kind != kind)
+    {
+        replay_desync = true;
+        return NULL;
+    }
+
+    return &decisions[decision_pos++];
+}
+
+static int replay_cast(Controller *self, GameState *g, int player)
+{
+    Decision *d = next_decision(DECIDE_CAST);
+
+    (void)self;
+
+    if (d == NULL)
+        return CHOICE_PASS;
+
+    if (!replaying)
+        d->value = replay_ai.choose_card_to_cast(&replay_ai, g, player);
+
+    return d->value;
+}
+
+static int replay_attack(Controller *self, GameState *g, int player, SlotRef *attacker, Target *target)
+{
+    Decision *d = next_decision(DECIDE_ATTACK);
+
+    (void)self;
+
+    if (d == NULL)
+        return CHOICE_PASS;
+
+    if (!replaying)
+    {
+        d->value = replay_ai.choose_attack(&replay_ai, g, player, &d->attacker, &d->target);
+    }
+
+    *attacker = d->attacker;
+    *target = d->target;
+
+    return d->value;
+}
+
+static int replay_target(Controller *self, GameState *g, int player,
+                         const Target *options, int count, const PendingEffect *effect)
+{
+    Decision *d = next_decision(DECIDE_TARGET);
+
+    (void)self;
+
+    if (d == NULL)
+        return 0;
+
+    if (!replaying)
+        d->value = replay_ai.choose_target(&replay_ai, g, player, options, count, effect);
+
+    return d->value;
+}
+
+static int replay_response(Controller *self, GameState *g, int player)
+{
+    Decision *d = next_decision(DECIDE_RESPONSE);
+
+    (void)self;
+
+    if (d == NULL)
+        return CHOICE_PASS;
+
+    if (!replaying)
+        d->value = replay_ai.choose_response(&replay_ai, g, player);
+
+    return d->value;
+}
+
+static int replay_mulligan(Controller *self, GameState *g, int player, int taken)
+{
+    Decision *d = next_decision(DECIDE_MULLIGAN);
+
+    (void)self;
+
+    if (d == NULL)
+        return 0;
+
+    if (!replaying)
+        d->value = replay_ai.choose_mulligan(&replay_ai, g, player, taken);
+
+    return d->value;
+}
+
+static int replay_bottom(Controller *self, GameState *g, int player, int left)
+{
+    Decision *d = next_decision(DECIDE_BOTTOM);
+
+    (void)self;
+
+    if (d == NULL)
+        return -1;
+
+    if (!replaying)
+        d->value = replay_ai.choose_bottom_card(&replay_ai, g, player, left);
+
+    return d->value;
+}
+
+/*
+    One game with the given decks and seed; fills `sums`
+    with the checksum after each turn. Returns the number
+    of turns played.
+*/
+static int replay_game(
+    const Deck *d1,
+    const Deck *d2,
+    uint64_t seed,
+    uint32_t *sums)
+{
+    static Controller wrapper;
+    int turns = 0;
+
+    wrapper.name = "Replay";
+    wrapper.interactive = false;
+    wrapper.choose_card_to_cast = replay_cast;
+    wrapper.choose_attack = replay_attack;
+    wrapper.choose_target = replay_target;
+    wrapper.choose_response = replay_response;
+    wrapper.choose_mulligan = replay_mulligan;
+    wrapper.choose_bottom_card = replay_bottom;
+    wrapper.data = NULL;
+
+    init_game_state_with_players(&game, "A", "B");
+    game.card_db = &db;
+    game.controllers[0] = &wrapper;
+    game.controllers[1] = &wrapper;
+
+    add_deck_to_player(&game.players[0], d1);
+    add_deck_to_player(&game.players[1], d2);
+    seed_game_random(&game, seed);
+    shuffle_remaining_deck(&game, 0);
+    shuffle_remaining_deck(&game, 1);
+
+    start_game(&game, PLAYER_ONE);
+    mulligan_phase(&game);
+    sums[turns++] = game_checksum(&game);
+
+    while (!game.game_over && turns < MAX_REPLAY_TURNS && !replay_desync)
+    {
+        play_turn(&game);
+        sums[turns++] = game_checksum(&game);
+    }
+
+    return turns;
+}
+
+static void test_replay_same_game(void)
+{
+    static DeckDatabase decks;
+    static uint32_t recorded[MAX_REPLAY_TURNS], replayed[MAX_REPLAY_TURNS];
+    int games = 0;
+
+    CHECK(load_decks(&decks, &db, "decks"));
+    replay_ai = ai_controller();
+
+    for (int d = 0; d < decks.deck_count; d++)
+    {
+        const Deck *d1 = &decks.decks[d];
+        const Deck *d2 = &decks.decks[(d + 1) % decks.deck_count];
+        uint64_t seed = 1000003ULL * (uint64_t)(d + 1);
+        int recorded_turns, replayed_turns;
+        int first_difference = -1;
+
+        replaying = false;
+        replay_desync = false;
+        decision_count = 0;
+        recorded_turns = replay_game(d1, d2, seed, recorded);
+
+        replaying = true;
+        decision_pos = 0;
+        replayed_turns = replay_game(d1, d2, seed, replayed);
+
+        for (int t = 0; t < recorded_turns && t < replayed_turns; t++)
+        {
+            if (recorded[t] != replayed[t])
+            {
+                first_difference = t;
+                break;
+            }
+        }
+
+        CHECK(!replay_desync);
+        CHECK(recorded_turns == replayed_turns);
+        CHECK(first_difference < 0);
+        CHECK(decision_pos == decision_count);   /* every decision used */
+
+        if (replay_desync || first_difference >= 0)
+            printf("  replay drifted: %s vs %s, turn %d\n", d1->name, d2->name, first_difference);
+
+        games++;
+    }
+
+    /*
+        A different seed gives a different game.
+    */
+    replaying = false;
+    replay_desync = false;
+    decision_count = 0;
+    replay_game(&decks.decks[0], &decks.decks[1], 1, recorded);
+    decision_count = 0;
+    replay_game(&decks.decks[0], &decks.decks[1], 2, replayed);
+    CHECK(recorded[0] != replayed[0]);
+
+    printf("  %d games replayed turn by turn from seed + decisions\n", games);
+}
+
+/*
+    Conceding: CHOICE_CONCEDE from a main phase, an attack
+    phase or a response window ends the game at once, and
+    a spell waiting on the stack doesn't resolve.
+*/
+static int concede_cast(Controller *self, GameState *g, int player)
+{
+    (void)self; (void)g; (void)player;
+    return CHOICE_CONCEDE;
+}
+
+static int concede_attack(Controller *self, GameState *g, int player, SlotRef *a, Target *t)
+{
+    (void)self; (void)g; (void)player; (void)a; (void)t;
+    return CHOICE_CONCEDE;
+}
+
+static int concede_response(Controller *self, GameState *g, int player)
+{
+    (void)self; (void)g; (void)player;
+    return CHOICE_CONCEDE;
+}
+
+static void test_concede(void)
+{
+    Controller quitter = { 0 };
+
+    quitter.name = "Quitter";
+    quitter.choose_card_to_cast = concede_cast;
+    quitter.choose_attack = concede_attack;
+    quitter.choose_response = concede_response;
+
+    /* main phase */
+    reset("Warrior");
+    game.controllers[0] = &quitter;
+    main_phase(&game, 0);
+    CHECK(game.game_over && game.winner == 1 && game.end_cause == GAME_END_CONCEDE);
+
+    /* attack phase */
+    reset("Warrior");
+    game.controllers[1] = &quitter;
+    attack_phase(&game, 1);
+    CHECK(game.game_over && game.winner == 0 && game.end_cause == GAME_END_CONCEDE);
+
+    /* response window: player 1 concedes when player 0 casts */
+    reset("Warrior");
+    game.controllers[1] = &quitter;
+    game.phase = PHASE_MAIN_1;
+    give(1, "Lightning Bolt");
+    CHECK(cast_card(&game, 0, give(0, "Warrior")) == ACTION_OK);
+    CHECK(game.game_over && game.winner == 0 && game.end_cause == GAME_END_CONCEDE);
+    CHECK(count_creatures(&game, 0) == 0);      /* the Warrior never resolved */
+    CHECK(game.stack_count == 0);
+}
+
+/*
+    Online play, for real: the test forks, the parent hosts
+    and the child joins over localhost, and two AIs play
+    whole games through the protocol (handshake, decks,
+    seed, every decision, a checksum after every turn).
+
+    `mode` 0: normal games. 1: the joiner's game is changed
+    on purpose (must be caught as a desync). 2: the joiner
+    disconnects after the mulligans (the host wins by
+    forfeit).
+*/
+#define NET_TEST_GAMES 3
+
+static int net_test_listener(int *port)
+{
+    for (int p = 17878 + (int)(getpid() % 500); p < 65000; p += 7)
+    {
+        int listener = net_listen(p);
+
+        if (listener >= 0)
+        {
+            *port = p;
+            return listener;
+        }
+    }
+
+    return -1;
+}
+
+typedef struct
+{
+    int finished;       // ended by the rules (or the turn limit)
+    int desyncs;
+    int forfeits;
+    int concedes;       // won by the host because the joiner conceded
+
+} NetTestResult;
+
+/*
+    The joiner's process reports its result as its exit code.
+*/
+static int net_result_code(const NetTestResult *r)
+{
+    return r->finished | r->desyncs << 2 | r->forfeits << 4 | r->concedes << 6;
+}
+
+/*
+    One side of the match. False if the handshake failed.
+*/
+static bool net_test_side(
+    NetGame *net,
+    DeckDatabase *decks,
+    int mode,
+    NetTestResult *result)
+{
+    static GameState g;
+    Controller ai = ai_controller();
+    Controller local;
+    Controller remote;
+    int first_of_last_game = -1;
+    bool host = net->host;
+
+    memset(result, 0, sizeof(*result));
+
+    if (!netplay_handshake(net, host ? "Host" : "Joiner", netplay_file_checksum("src/card_info.json")))
+        return false;
+
+    local = netplay_local_controller(net, &ai);
+    remote = netplay_remote_controller(net, false);
+
+    for (int n = 0; n < NET_TEST_GAMES && !net->lost; n++)
+    {
+        Deck mine = decks->decks[(n * 2 + (host ? 0 : 3)) % decks->deck_count];
+        Deck theirs;
+        uint64_t seed = 0;
+        int first = 0;
+        int next = 0;
+
+        if (!netplay_send_deck(net, &mine) || !netplay_receive_deck(net, &db, &theirs))
+            break;
+
+        if (host)
+        {
+            /* high bits set: a plain (int) cast would go negative */
+            seed = 0xF000000000000000ULL + 777ULL + (uint64_t)n * 31ULL;
+            first = netplay_first_player(seed, first_of_last_game);
+            first_of_last_game = first;
+            netplay_send_start(net, seed, first);
+        }
+        else if (!netplay_receive_start(net, &seed, &first))
+        {
+            break;
+        }
+
+        init_game_state_with_players(&g, host ? "Host" : net->peer_name, host ? net->peer_name : "Joiner");
+        g.card_db = &db;
+        g.controllers[net->local_player] = &local;
+        g.controllers[1 - net->local_player] = &remote;
+
+        add_deck_to_player(&g.players[net->local_player], &mine);
+        add_deck_to_player(&g.players[1 - net->local_player], &theirs);
+        seed_game_random(&g, seed);
+        shuffle_remaining_deck(&g, 0);
+        shuffle_remaining_deck(&g, 1);
+
+        if (mode == 1 && !host)
+            g.players[PLAYER_ONE].hp += 1;      /* a game that differs */
+
+        if (mode == 3 && !host)
+            ai.choose_card_to_cast = concede_cast;  /* the joiner gives up at once */
+
+        if (mode == 2 && !host)
+        {
+            netplay_begin_game(net, &g);
+            start_game(&g, first);
+            mulligan_phase(&g);
+            net_close(&net->conn);              /* pulls the plug */
+            return true;
+        }
+
+        /*
+            netplay_play_game, with a turn limit: two AIs can
+            stall forever (e.g. a 0 ATK attacker against a
+            hand of Counters).
+        */
+        netplay_begin_game(net, &g);
+        start_game(&g, first);
+        mulligan_phase(&g);
+
+        if (netplay_sync(net, &g))
+        {
+            for (int turn = 0; !g.game_over && turn < MAX_REPLAY_TURNS; turn++)
+            {
+                play_turn(&g);
+
+                if (!netplay_sync(net, &g))
+                    break;
+            }
+        }
+
+        if (!g.game_over)
+            end_game_early(&g, -1, GAME_END_RULES);     /* turn limit: a draw */
+
+        net->game = NULL;
+
+        if (g.end_cause == GAME_END_CONCEDE && g.winner == PLAYER_ONE)
+            result->concedes++;
+        else if (g.end_cause == GAME_END_DESYNC)
+            result->desyncs++;
+        else if (g.end_cause == GAME_END_FORFEIT)
+            result->forfeits++;
+        else if (g.game_over)
+            result->finished++;
+
+        if (!netplay_send_next(net, 0) || !netplay_receive_next(net, &next))
+            break;
+    }
+
+    if (!net->lost)
+        netplay_leave(net);
+
+    return true;
+}
+
+static void net_test_match(
+    int mode,
+    NetTestResult *host_result,
+    int *child_status)
+{
+    static DeckDatabase decks;
+    static NetGame net;
+    NetConnection conn;
+    int port = 0;
+    int listener;
+    pid_t child;
+
+    CHECK(load_decks(&decks, &db, "decks"));
+
+    listener = net_test_listener(&port);
+    CHECK(listener >= 0);
+
+    fflush(stdout);
+    child = fork();
+
+    if (child == 0)
+    {
+        NetTestResult r;
+
+        net_close_listener(listener);
+
+        if (net_connect_begin(&conn, "127.0.0.1", port) < 0)
+            _exit(10);
+
+        if (net_connect_wait(&conn, 5000) != 1 && !net_is_open(&conn))
+            _exit(11);
+
+        netplay_init(&net, &conn, false);
+
+        if (!net_test_side(&net, &decks, mode, &r))
+            _exit(255);
+
+        _exit(net_result_code(&r));
+    }
+
+    net_init(&conn);
+    CHECK(net_accept(listener, &conn, 5000) == 1);
+    net_close_listener(listener);
+
+    netplay_init(&net, &conn, true);
+    CHECK(net_test_side(&net, &decks, mode, host_result));
+
+    *child_status = -1;
+
+    {
+        int status = 0;
+
+        if (waitpid(child, &status, 0) == child && WIFEXITED(status))
+            *child_status = WEXITSTATUS(status);
+    }
+}
+
+static void test_net_match(void)
+{
+    NetTestResult host_result;
+    NetTestResult expected;
+    int child;
+    char host[64];
+    int port;
+
+    /* addresses */
+    CHECK(net_parse_address("192.168.1.20", host, sizeof(host), &port) &&
+          strcmp(host, "192.168.1.20") == 0 && port == NET_DEFAULT_PORT);
+    CHECK(net_parse_address(" box.local:9000 ", host, sizeof(host), &port) &&
+          strcmp(host, "box.local") == 0 && port == 9000);
+    CHECK(!net_parse_address("", host, sizeof(host), &port));
+    CHECK(!net_parse_address("host:99999", host, sizeof(host), &port));
+    CHECK(!net_parse_address("host:abc", host, sizeof(host), &port));
+
+    /* who goes first: random (never out of range), then alternating */
+    for (uint64_t s = 0; s < 64; s++)
+    {
+        uint64_t seed = s * 0x9E3779B97F4A7C15ULL;
+        int first = netplay_first_player(seed, -1);
+
+        CHECK(first == PLAYER_ONE || first == PLAYER_TWO);
+        CHECK(netplay_first_player(seed, first) == 1 - first);
+    }
+
+    /* normal games: both sides finish every game, no desync */
+    net_test_match(0, &host_result, &child);
+    expected = (NetTestResult){ .finished = NET_TEST_GAMES };
+    CHECK(memcmp(&host_result, &expected, sizeof(expected)) == 0);
+    CHECK(child == net_result_code(&expected));
+    printf("  %d online games (AI vs AI over localhost): host %d finished, joiner %d\n",
+           NET_TEST_GAMES, host_result.finished, child & 3);
+
+    /* a game that differs is caught at the first checksum */
+    net_test_match(1, &host_result, &child);
+    expected = (NetTestResult){ .desyncs = 1 };
+    CHECK(memcmp(&host_result, &expected, sizeof(expected)) == 0);
+    CHECK(child == net_result_code(&expected));
+
+    /* a lost connection: the host wins by forfeit */
+    net_test_match(2, &host_result, &child);
+    expected = (NetTestResult){ .forfeits = 1 };
+    CHECK(memcmp(&host_result, &expected, sizeof(expected)) == 0);
+    CHECK(child == 0);
+
+    /* the joiner concedes every game: both machines agree */
+    net_test_match(3, &host_result, &child);
+    expected = (NetTestResult){ .concedes = NET_TEST_GAMES };
+    CHECK(memcmp(&host_result, &expected, sizeof(expected)) == 0);
+    CHECK(child == net_result_code(&expected));
+}
+
+/*
     Two AIs play complete games with every deck in decks/.
     Checks that games end, and that the AI never tries an
     illegal action.
@@ -941,8 +1541,9 @@ static void test_ai_vs_ai_games(void)
 
             add_deck_to_player(&game.players[0], &decks.decks[d1]);
             add_deck_to_player(&game.players[1], &decks.decks[d2]);
-            shuffle_deck(&game.players[0].deck);
-            shuffle_deck(&game.players[1].deck);
+            seed_game_random(&game, (uint64_t)rand());
+            shuffle_remaining_deck(&game, 0);
+            shuffle_remaining_deck(&game, 1);
 
             recorded_count = 0;
             memset(event_totals, 0, sizeof(event_totals));
@@ -1517,7 +2118,7 @@ static void test_effect_army_and_buff(void)
         King's +1/+3 reaches the humans its Army summoned,
         not the King itself.
     */
-    CHECK(at(0, 1)->atk == 0 && at(0, 1)->hp == 3);
+    CHECK(at(0, 1)->atk == card("King")->atk && at(0, 1)->hp == card("King")->hp);
 
     for (int slot = 2; slot < BOARD_SLOTS; slot++)
     {
@@ -2465,13 +3066,40 @@ static void test_scaling_effects(void)
     resolve_pending_effects(&game);
     CHECK(at(0, 1)->atk == 2 + 1);   /* healed 1 (max HP 2) */
 
-    /* Flame Bearer: +1/+1 per Burn counter, Regeneration at 4+. */
+    /* Flame Bearer: +1/+1 per Burn counter; immune to Burn. */
     reset("Warrior");
     put(1, 1, "Leviathan");
     at(1, 1)->current_status[STATUS_BURN] = 4;
     CHECK(cast_card(&game, 0, give(0, "Flame Bearer")) == ACTION_OK);
-    CHECK(at(0, 1)->atk == 1 + 4);
-    CHECK(at(0, 1)->current_status[STATUS_REGENERATION] == 3);
+    CHECK(at(0, 1)->atk == card("Flame Bearer")->atk + 4);
+    CHECK(at(0, 1)->hp == card("Flame Bearer")->hp + 4);
+    CHECK(at(0, 1)->current_status[STATUS_REGENERATION] == 0);
+    CHECK(apply_status(&game, ref(0, 1), STATUS_BURN, 3, NOBODY) == 0);
+
+    /*
+        Plague Bearer: +1/+1 per Poison counter; with at
+        most 3 on the board, Blight 1 to all other creatures;
+        immune to Poison.
+    */
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    at(1, 1)->current_status[STATUS_POISON] = 2;
+    CHECK(cast_card(&game, 0, give(0, "Plague Bearer")) == ACTION_OK);
+    CHECK(at(0, 1)->atk == card("Plague Bearer")->atk + 2);
+    CHECK(at(0, 1)->current_status[STATUS_BLIGHT] == 0);
+    CHECK(at(1, 1)->current_status[STATUS_BLIGHT] == 1);
+    CHECK(apply_status(&game, ref(0, 1), STATUS_POISON, 3, NOBODY) == 0);
+
+    reset("Warrior");
+    put(1, 1, "Leviathan");
+    at(1, 1)->current_status[STATUS_POISON] = 4;
+    CHECK(cast_card(&game, 0, give(0, "Plague Bearer")) == ACTION_OK);
+    CHECK(at(1, 1)->current_status[STATUS_BLIGHT] == 0);      /* 4+ counters: no blight */
+
+    /* an empty board: it survives its own Blight (it isn't hit) */
+    reset("Warrior");
+    CHECK(cast_card(&game, 0, give(0, "Plague Bearer")) == ACTION_OK);
+    CHECK(count_creatures(&game, 0) == 1);
 
     /* Harvester Crab: the rocks' stored mana becomes ATK. */
     reset("Warrior");
@@ -3107,6 +3735,9 @@ int main(void)
     run("phase 9: realm of oblivion", test_realm_of_oblivion);
     run("mulligan: rules", test_mulligan_rules);
     run("ai: mulligan", test_ai_mulligan);
+    run("replay: seed + decisions = the same game", test_replay_same_game);
+    run("concede: main phase, attack, response window", test_concede);
+    run("online: games over localhost, desync, forfeit, concede", test_net_match);
     run("ai: burn combo, no Blood Pact near death", test_ai_burn_combo);
     run("cards: amnesia / mind mist target a player", test_target_player_discard);
     run("cards: soul collector", test_soul_collector);

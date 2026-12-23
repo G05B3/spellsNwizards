@@ -225,7 +225,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
   | # | Effect | Used by |
   |---|---|---|
   | 21 | Remove status S (or all; `keep_permanent`) | Purify, Antidote, Nullify, Void Zone |
-  | 22 | Multiply status counters | Plague Bearer |
+  | 22 | Multiply status counters | (none since 2026-12-23: Plague Bearer now inflicts Blight) |
   | 23 | Heal X | Heal Force |
   | 24 | Return to owner's hand (`refund`: owner gains its cost) | Tidecaller, Tidal Wave, Undertow |
   | 25 | Transform into `card` (none: a fresh copy) | Minimize, Rebirth, Leviathan Egg |
@@ -256,7 +256,7 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] Per-environment music (see above).
 - [x] Music as OGG (the author converted it), plus environment themes (the music switches from Battle1 to the environment's theme when one enters; `assets/audio/<card name slug>`) and a victory theme. Rules and the deck builder use CheckCards.
 - [x] All themes are Ogg Vorbis now (the author re-exported the Opus ones); every file in `assets/audio/` decodes.
-- [ ] Themes still missing: Snow Storm, Scorched Lands, Realm of Oblivion.
+- [x] Every environment has a theme (2026-12-23: the author added Snow Storm, Scorched Lands and Realm of Oblivion as Ogg Vorbis; all three decode).
 - [x] Copy limits on (3 creature / spell, 1 artifact / environment).
 - [x] **In-game deck builder** (`deck_editor.c`, title menu): copies per card with [-]/[+], filters, front card, rename, save at 40 cards; keyboard and mouse (wheel scrolls).
 - [x] **Godhood**: 100+ HP at the end of your own turn wins (question 27).
@@ -272,12 +272,13 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 - [x] **Mulligan** (London, `MAX_MULLIGANS` 2): before the first turn each player, player one first, may shuffle the hand back and draw 5 again; once they keep, one card per mulligan goes on the bottom of the deck (`mulligan`, `put_on_bottom` in `rules.c`; `mulligan_phase` in `game_state.c`; controller `choose_mulligan` / `choose_bottom_card`; events `EV_MULLIGAN`, `EV_CARD_TO_BOTTOM`). The human gets a pop-up box in the middle of the board (`draw_popup` in `board_art.c`: what keeping / a mulligan means, mulligans left, KEEP HAND / MULLIGAN buttons; P keeps; the hand stays inspectable), removed afterwards by redrawing the screen (`render_full`). The AI mulligans a hand without a creature costing ≤ 2 (≤ 3 after one mulligan) and bottoms its dearest cards; AI with mulligans vs without: 52.4% over 6,000 games (stricter / looser rules: within noise). `make balance` mulligans too.
 - [x] **Card changes** (author's): Blood Moon is now "each turn: 1 Void damage to all creatures; whenever a creature dies, all creatures get +1 ATK" (no more HP loss). Pyromancer / Cryomancer / Electromancer conjure their spell **before** the draw step (new trigger `before_draw`; nothing else moved): in AI games the conjured spell used to be lost to a full hand 75–86% of the time, now ~0–1%. Fireball can target players too (the burn only hits creatures; a `same_target` effect other than damage / healing skips a player, and its text says "the same creature"). Realm of Oblivion: on enter both players discard their hand; players with **1+** cards (was 2+) don't draw in the draw step; the 1-damage draw penalty stays.
 - [x] **AI: Spell Sling** (author's notes): the AI's own HP counts non-linearly (above 10 HP a point is worth 0.8, below 10 it's worth 2), so it plays Blood Pact → Lightning Bolt → Fireball on turn 1 when healthy and no longer pays 6 HP near death (Blood Pacts leaving it at ≤ 6 HP: −35%). Win rates vs the previous AI unchanged (~50%). Tried and dropped (no effect): valuing damage to a low-HP enemy more, a hold value for Mana Burst, valuing extra mana income by the hand's needs (Spirit Haven is symmetric, so the AI still almost never casts it).
+- [x] **Flame Bearer / Plague Bearer** (author, 2026-12-23: Embers + Flame Bearer made a turn-1 6/6 with Regeneration 3). Flame Bearer: Regeneration 3 at 4+ burn counters removed, now immune to Burn. Plague Bearer: "at most 3 poison counters: double all poison counters" became "Blight 1 to all other creatures" (other: on an empty board it is a 1/1, Blight 1 would kill it), and it is immune to Poison.
 - [ ] Balance pass. Tool: `make balance` → `balance_report.md` (first report: 1,248 AI games, with notes at the top). The author has started (Commander / Knight 3 HP, Nullify 2 mana).
 - [ ] **Lore**: a "Lore" page in the title menu (paged text from a hand-edited file, like the rules), written by the author. Later, flavor text on some cards as the lore grows (the cards' `description` field was meant for it).
 
 ## Later
 
-- [ ] **Multiplayer** (networked opponent). Plan agreed with the author (2026-12-22); not started. See "Multiplayer plan" below.
+- [x] **Multiplayer** (networked opponent; done 2026-12-23, not yet played by humans on two machines). Title menu → "Play online" → Host / Join. See "Multiplayer plan" below; follow-ups under "Multiplayer: next".
 - [ ] Smarter AI (lookahead).
 
 ### Multiplayer plan
@@ -287,29 +288,37 @@ Sources: CC0 asset packs (Kenney, OpenGameArt, itch.io), pixel art (Aseprite / P
 **Approach: lockstep.** Both machines run the same `play_game` with the same decks and the same random seed, and exchange **only decisions**:
 - The local player uses `human_controller`, wrapped so each choice is also sent to the peer.
 - The remote player is a `remote_controller` that implements every `Controller` function by waiting for the peer's message.
-- Messages are one text line per decision: `CAST i`, `ATTACK slot target`, `TARGET i`, `RESPOND i` / `PASS`, `MULLIGAN 0|1`, `BOTTOM i`, `ACTIVATE`. A new `Controller` function means a new message.
-- Plain POSIX TCP; one player hosts (listens on a port), the other joins by IP address.
+- Messages are one text line per decision (as built: `C i` cast / activate / pass, `A choice attacker target`, `T i`, `R i`, `M 0|1`, `B i`; the full list is in `netplay.h`). A new `Controller` function means a new message.
+- **Connection (decided 2026-12-23): direct, no server.** Plain POSIX TCP; one player hosts (listens on a fixed port, shows the address to share), the other joins by typing that address. The handshake is the session: no session codes. Over the internet: Tailscale / ZeroTier (recommended to friends: no router changes) or port forwarding. Later, optionally: "frontend" conveniences on top (e.g. copyable address, a short code encoding it, remembered recent hosts), and maybe a small relay server (`snw_relay`) with room codes. The protocol stays the same, so it can be added without touching the game. Rejected: browser-based (WebSockets / TLS in C for no gain) and NAT hole punching.
 - Rejected for now: a host-authoritative server (the client only displays and sends input). It needs serialising `GameState` (card pointers → ids, graveyard, stack) after every change. Revisit only for public games or anti-cheat.
 
 **Steps** (in order):
-1. **Same results on both machines**, the riskiest step:
+1. ✅ **Same results on both machines** (done 2026-12-23): `GameState.seed` / `rng` (splitmix64), `game_random`, `seed_game_random`, `fork_game_random` (AI simulations), `game_checksum`. `shuffle_deck` removed: games shuffle with `shuffle_remaining_deck`. Replay test: 11 games, every deck, checksums equal after every turn; with one `rand()` put back it fails. The original plan:
    - Replace the global `rand()` with a random generator stored in `GameState`, seeded per game. Covers deck shuffles (`shuffle_deck` in `session.c` too), random discards and summons, and `rand()` in AI simulations: those then stop disturbing the real game.
    - Look for any other source of difference (time, uninitialised memory, order that depends on pointers).
    - Add a **replay test**: record a game's seed + decisions, replay them, and check the end state is identical.
    - Useful without multiplayer too: a "seed + decisions" file reproduces a bug exactly.
-2. **Network layer**: `net.c` (host / join, send / receive lines, timeouts) and `remote_controller.c`. Both are rules-free, like the other controllers.
-3. **Game setup**:
+2. ✅ **Network layer** (done 2026-12-23): `net.c` (TCP host / join, non-blocking connect, lines with timeouts, local addresses) and `netplay.c` (the protocol; the local controller wraps the human's and sends each decision, the remote one reads them). Neither draws.
+3. ✅ **Game setup** (done):
    - **Version check**: a hash of `card_info.json` plus a protocol number. A mismatch refuses the game, so a balance patch means both players update.
    - **Decks**: exchange both deck lists by card names.
    - **Seed and order**: the host picks the seed and who goes first.
-4. **Menus**:
+4. ✅ **Menus** (done, `online.c`; the joiner sees their own side at the bottom: `set_board_view`, set by `renderer_attach`; first player random, then alternating; end screen: both "Play again" = same decks, either "New decks" = deck selection, "Title screen" = leave):
    - Title menu → "Play online" → Host / Join (type an IP) → deck choice → waiting screen.
    - The opponent's turn plays out on screen as their decisions arrive (like the AI's turn).
    - In the window version, waiting must keep the window responsive: poll the socket while pumping frames, like `sleep_ms`.
    - The player name from `settings.json` is sent to the peer.
-5. **Robustness**:
+5. ✅ **Robustness** (done: `end_game_early`, `GAME_END_FORFEIT` / `GAME_END_DESYNC`; test `online:` forks and plays AI-vs-AI games over localhost, a forced desync and a pulled plug):
    - **Desync check**: compare a checksum of the game state every turn and stop with an error when they differ.
    - **Disconnects**: a disconnect counts as a forfeit, or as "connection lost" before the game starts.
+
+**Multiplayer: next** (not started; ask the author first):
+- [ ] Play it for real on two machines (LAN, then Tailscale) and fix what comes up.
+- [x] A **Concede** option in a game (vs AI too; done 2026-12-23): Q or the window's CONCEDE button in a cast / attack / response prompt, confirmed in a pop-up (`CHOICE_CONCEDE` → `concede_game`, `GAME_END_CONCEDE`; online it is sent like any decision). Two players can still stall forever (no turn limit), but either can now concede.
+- [x] Fixed (2026-12-23): about half of all first games desynced at once. The host's "who goes first" could come out as -1 (`(int)` of a 64-bit seed before `%`); now `netplay_first_player`, tested with high-bit seeds.
+- [ ] A disconnect is only noticed when the game next waits for the other player (e.g. the end of your own turn).
+- [ ] Conveniences from the connection decision: a copyable address, a short code for it, recent hosts.
+- [ ] Maybe: reconnect after a dropped connection (replay the decisions so far), a relay server with room codes, spectators.
 
 **Limits**:
 - **Hidden information:** both machines hold the full state, so a player could read the opponent's hand from memory. Accepted between friends.

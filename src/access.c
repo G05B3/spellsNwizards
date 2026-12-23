@@ -143,6 +143,22 @@ int read_key(void)
 }
 
 
+int poll_key(void)
+{
+    struct pollfd fds = { STDIN_FILENO, POLLIN, 0 };
+
+    if (active_platform != NULL)
+        return active_platform->poll_key != NULL ? active_platform->poll_key() : -1;
+
+    fflush(stdout);
+
+    if (poll(&fds, 1, 0) <= 0)
+        return -1;
+
+    return terminal_read_key();
+}
+
+
 void sleep_ms(
     int ms)
 {
