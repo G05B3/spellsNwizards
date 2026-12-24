@@ -1536,6 +1536,86 @@ void draw_image(
         draw_minion(x, y, card);
         break;
 
+    // Plague Bearer
+    case 95:
+        draw_plague_bearer(x, y, card);
+        break;
+
+    // Soul Offering
+    case 96:
+        draw_soul_offering(x, y, card);
+        break;
+
+    // Soul Burst
+    case 97:
+        draw_soul_burst(x, y, card);
+        break;
+
+    // Flame Bearer
+    case 98:
+        draw_flame_bearer(x, y, card);
+        break;
+
+    // Zombie
+    case 99:
+        draw_zombie(x, y, card);
+        break;
+
+    // Ancient Treant
+    case 100:
+        draw_ancient_treant(x, y, card);
+        break;
+
+    // Blacksmith
+    case 101:
+        draw_blacksmith(x, y, card);
+        break;
+
+    // Amalgamation
+    case 102:
+        draw_amalgamation(x, y, card);
+        break;
+
+    // Deep Sea Kingdom
+    case 110:
+        draw_deep_sea_kingdom(x, y, card);
+        break;
+
+    // Undertow
+    case 111:
+        draw_undertow(x, y, card);
+        break;
+
+    // Rebirth
+    case 112:
+        draw_rebirth(x, y, card);
+        break;
+
+    // Curse Transfer
+    case 113:
+        draw_curse_transfer(x, y, card);
+        break;
+
+    // Disenchant
+    case 114:
+        draw_disenchant(x, y, card);
+        break;
+
+    // Tidecaller
+    case 107:
+        draw_tidecaller(x, y, card);
+        break;
+
+    // Ancient Hydra
+    case 109:
+        draw_ancient_hydra(x, y, card);
+        break;
+
+    // Elf General
+    case 105:
+        draw_elf_general(x, y, card);
+        break;
+
     default:
         draw_unknown(x, y, card);
         break;

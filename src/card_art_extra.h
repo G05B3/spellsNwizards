@@ -203,4 +203,84 @@ void draw_minion(
     int y,
     const Card *card);
 
+void draw_plague_bearer(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_soul_offering(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_soul_burst(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_flame_bearer(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_zombie(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_ancient_treant(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_blacksmith(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_amalgamation(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_deep_sea_kingdom(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_undertow(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_rebirth(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_curse_transfer(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_disenchant(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_tidecaller(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_ancient_hydra(
+    int x,
+    int y,
+    const Card *card);
+
+void draw_elf_general(
+    int x,
+    int y,
+    const Card *card);
+
 #endif

@@ -937,8 +937,8 @@
 				}]
 		}, {
 			"name":	"Zombie",
-			"image_id":	-1,
-			"color_palette":	["green", "gray"],
+			"image_id":	99,
+			"color_palette":	["green", "red", "gray", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	3,
 			"hp":	6,
@@ -1275,8 +1275,8 @@
 				}]
 		}, {
 			"name":	"Ancient Treant",
-			"image_id":	-1,
-			"color_palette":	["brown", "green"],
+			"image_id":	100,
+			"color_palette":	["brown", "green", "yellow", "rust"],
 			"card_type":	"creature",
 			"atk":	2,
 			"hp":	6,
@@ -1440,8 +1440,8 @@
 				}]
 		}, {
 			"name":	"Flame Bearer",
-			"image_id":	-1,
-			"color_palette":	["orange", "red"],
+			"image_id":	98,
+			"color_palette":	["orange", "red", "yellow", "brown", "light_brown", "dark_gray"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1502,8 +1502,8 @@
 			"race":	["demon"]
 		}, {
 			"name":	"Plague Bearer",
-			"image_id":	-1,
-			"color_palette":	["lime", "dark_gray"],
+			"image_id":	95,
+			"color_palette":	["lime", "dark_gray", "gray", "white"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1542,8 +1542,8 @@
 				}]
 		}, {
 			"name":	"Blacksmith",
-			"image_id":	-1,
-			"color_palette":	["orange", "gray"],
+			"image_id":	101,
+			"color_palette":	["gray", "dark_gray", "brown", "yellow", "orange"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	1,
@@ -1565,8 +1565,8 @@
 				}]
 		}, {
 			"name":	"Amalgamation",
-			"image_id":	-1,
-			"color_palette":	["purple", "green"],
+			"image_id":	102,
+			"color_palette":	["purple", "yellow", "red", "green"],
 			"card_type":	"creature",
 			"atk":	0,
 			"hp":	6,
@@ -1741,8 +1741,8 @@
 				}]
 		}, {
 			"name":	"Elf General",
-			"image_id":	-1,
-			"color_palette":	["dark_green", "gray"],
+			"image_id":	105,
+			"color_palette":	["dark_green", "dark_green", "lime", "green", "light_brown", "gray", "brown"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	4,
@@ -2023,8 +2023,8 @@
 				}]
 		}, {
 			"name":	"Tidecaller",
-			"image_id":	-1,
-			"color_palette":	["blue", "white"],
+			"image_id":	107,
+			"color_palette":	["light_brown", "white", "blue", "light_cyan", "pink"],
 			"card_type":	"creature",
 			"atk":	1,
 			"hp":	3,
@@ -2205,8 +2205,8 @@
 				}]
 		}, {
 			"name":	"Undertow",
-			"image_id":	-1,
-			"color_palette":	["blue", "dark_gray"],
+			"image_id":	111,
+			"color_palette":	["blue", "light_blue", "light_cyan", "white"],
 			"card_type":	"spell",
 			"cost":	1,
 			"effects":	[{
@@ -2217,8 +2217,8 @@
 				}]
 		}, {
 			"name":	"Deep Sea Kingdom",
-			"image_id":	-1,
-			"color_palette":	["blue", "cyan"],
+			"image_id":	110,
+			"color_palette":	["gray", "red", "light_cyan", "green", "blue", "yellow", "light_brown"],
 			"card_type":	"environment",
 			"cost":	3,
 			"effects":	[{
@@ -2333,8 +2333,8 @@
 				}]
 		}, {
 			"name":	"Disenchant",
-			"image_id":	-1,
-			"color_palette":	["light_green", "purple"],
+			"image_id":	114,
+			"color_palette":	["light_brown", "light_purple", "purple", "white"],
 			"card_type":	"spell",
 			"cost":	2,
 			"effects":	[{
@@ -2345,8 +2345,8 @@
 				}]
 		}, {
 			"name":	"Curse Transfer",
-			"image_id":	-1,
-			"color_palette":	["purple", "magenta"],
+			"image_id":	113,
+			"color_palette":	["white", "purple", "magenta", "red"],
 			"card_type":	"spell",
 			"cost":	3,
 			"effects":	[{
@@ -2361,8 +2361,8 @@
 				}]
 		}, {
 			"name":	"Rebirth",
-			"image_id":	-1,
-			"color_palette":	["light_green", "yellow"],
+			"image_id":	112,
+			"color_palette":	["brown", "light_green", "green", "gray"],
 			"card_type":	"spell",
 			"cost":	4,
 			"effects":	[{
@@ -2410,8 +2410,8 @@
 				}]
 		}, {
 			"name":	"Ancient Hydra",
-			"image_id":	-1,
-			"color_palette":	["dark_green", "lime"],
+			"image_id":	109,
+			"color_palette":	["dark_green", "yellow", "red", "olive", "lime"],
 			"card_type":	"creature",
 			"atk":	4,
 			"hp":	7,
@@ -2593,8 +2593,8 @@
 				}]
 		}, {
 			"name":	"Soul Offering",
-			"image_id":	-1,
-			"color_palette":	["white"],
+			"image_id":	96,
+			"color_palette":	["light_cyan", "white", "gray"],
 			"card_type":	"spell",
 			"cost":	2,
 			"effects":	[{
@@ -2614,8 +2614,8 @@
 				}]
 		}, {
 			"name":	"Soul Burst",
-			"image_id":	-1,
-			"color_palette":	["white"],
+			"image_id":	97,
+			"color_palette":	["light_cyan", "white", "light_yellow"],
 			"card_type":	"spell",
 			"cost":	2,
 			"effects":	[{

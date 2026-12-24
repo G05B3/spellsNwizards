@@ -2760,6 +2760,32 @@ static void test_artifact_staff_turn_usage(void)
     next_turn();
     next_turn();                             /* 6th of its owner's turns: gone */
     CHECK(!at(0, ARTIFACT_SLOT)->active);
+
+    /*
+        Decay already on the creature before the Scythe: the
+        counters stay, but do nothing while the Scythe is on
+        the board, and tick again once it is gone.
+    */
+    reset_game("Warrior");
+    begin_turn(&game);
+    game.players[0].mana = 10;
+    put(0, 1, "Skeleton");
+    at(0, 1)->hp = at(0, 1)->max_hp = 10;
+    at(0, 1)->current_status[STATUS_DECAY] = 2;
+    cast(0, "Necromancer's Scythe");
+
+    {
+        int hp = at(0, 1)->hp;
+
+        next_turn();
+        next_turn();
+        CHECK(at(0, 1)->hp == hp);                              /* dormant */
+        CHECK(at(0, 1)->current_status[STATUS_DECAY] == 2);     /* still there */
+
+        destroy_card(&game, ref(0, ARTIFACT_SLOT));
+        next_turn();
+        CHECK(at(0, 1)->hp == hp - 2);                          /* ticks again */
+    }
 }
 
 static void test_ai_activates_artifact(void)

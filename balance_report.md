@@ -1,48 +1,50 @@
 # Balance report: AI vs AI
 
-880 games: every deck against every other deck, 8 games per pairing in each seat order (16 per matchup). Same AI on both sides; responses to casts and attacks on. Fixed random seed, so a rerun gives the same games. Took 9 s.
+1056 games: every deck against every other deck, 8 games per pairing in each seat order (16 per matchup). Same AI on both sides; responses to casts and attacks on. Fixed random seed, so a rerun gives the same games. Took 7 s.
 
-**How games ended**: 878 by HP, 0 by Godhood (100 HP), 1 by deck-out, 1 hit the 400-turn cap (counted as draws). 14.7 rounds on average.
+**How games ended**: 1052 by HP, 1 by Godhood (100 HP), 0 by deck-out, 3 hit the 400-turn cap (counted as draws). 14.9 rounds on average.
 
-**Stack**: 15565 attacks, 156 stopped by a response; 478 responses to attacks, 551 responses to casts, 383 counters.
+**Stack**: 17258 attacks, 164 stopped by a response; 641 responses to attacks, 713 responses to casts, 511 counters.
 
-Read with care: each deck played only 160 games, so a win rate is about ±3.5% (one standard error). The AI is simple, so a deck that needs careful play can look weaker than it is.
+Read with care: each deck played only 176 games, so a win rate is about ±3.5% (one standard error). The AI is simple, so a deck that needs careful play can look weaker than it is.
 
 ## Decks
 
 | Deck | Games | Win % | Win % going first | Win % going second | Draws | Avg rounds |
 |---|---|---|---|---|---|---|
-| Goblin Mayhem | 160 | **84%** | 88% | 80% | 0 | 9.3 |
-| Human Swarm | 160 | **74%** | 75% | 72% | 0 | 15.6 |
-| Frost Legion | 160 | **69%** | 71% | 68% | 0 | 15.7 |
-| Arcane Menagerie | 160 | **66%** | 71% | 60% | 0 | 14.4 |
-| Dragon Nest | 160 | **53%** | 58% | 49% | 0 | 11.3 |
-| Demon Pact | 160 | **46%** | 50% | 41% | 1 | 17.5 |
-| Elven Grove | 160 | **44%** | 46% | 42% | 0 | 15.8 |
-| Sea Kingdom | 160 | **38%** | 41% | 35% | 0 | 15.0 |
-| Spell Sling | 160 | **34%** | 42% | 26% | 0 | 12.4 |
-| Undead Horde | 160 | **26%** | 31% | 21% | 0 | 19.3 |
-| Reaper Cycling | 160 | **15%** | 20% | 10% | 1 | 15.3 |
+| Goblin Mayhem | 176 | **85%** | 88% | 82% | 0 | 10.0 |
+| Arcane Menagerie | 176 | **70%** | 73% | 67% | 0 | 14.1 |
+| Human Swarm | 176 | **69%** | 76% | 61% | 0 | 14.5 |
+| Frost Legion | 176 | **68%** | 74% | 61% | 0 | 14.4 |
+| Dragon Nest | 176 | **51%** | 61% | 40% | 0 | 11.7 |
+| Undead Horde | 176 | **45%** | 41% | 49% | 0 | 19.8 |
+| Burn Counters | 176 | **43%** | 42% | 44% | 3 | 19.5 |
+| Elven Grove | 176 | **42%** | 44% | 40% | 0 | 15.6 |
+| Demon Pact | 176 | **40%** | 42% | 39% | 0 | 16.2 |
+| Sea Kingdom | 176 | **36%** | 41% | 32% | 0 | 14.6 |
+| Spell Sling | 176 | **36%** | 35% | 38% | 2 | 14.2 |
+| Reaper Cycling | 176 | **14%** | 17% | 10% | 1 | 14.1 |
 
-Going first wins 54% of games overall.
+Going first wins 53% of games overall.
 
 ## Matchups
 
 Row deck's wins out of 16 against the column deck.
 
-|  | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1. Goblin Mayhem | - | 9 | 13 | 10 | 15 | 14 | 14 | 16 | 11 | 16 | 16 |
-| 2. Human Swarm | 7 | - | 9 | 14 | 9 | 12 | 13 | 14 | 13 | 13 | 14 |
-| 3. Frost Legion | 3 | 7 | - | 12 | 9 | 14 | 13 | 13 | 11 | 14 | 15 |
-| 4. Arcane Menagerie | 6 | 2 | 4 | - | 10 | 11 | 12 | 16 | 14 | 16 | 14 |
-| 5. Dragon Nest | 1 | 7 | 7 | 6 | - | 7 | 11 | 7 | 15 | 13 | 11 |
-| 6. Demon Pact | 2 | 4 | 2 | 5 | 9 | - | 9 | 14 | 8 | 6 | 14 |
-| 7. Elven Grove | 2 | 3 | 3 | 4 | 5 | 7 | - | 9 | 9 | 15 | 14 |
-| 8. Sea Kingdom | 0 | 2 | 3 | 0 | 9 | 2 | 7 | - | 13 | 13 | 12 |
-| 9. Spell Sling | 5 | 3 | 5 | 2 | 1 | 8 | 7 | 3 | - | 8 | 13 |
-| 10. Undead Horde | 0 | 3 | 2 | 0 | 3 | 10 | 1 | 3 | 8 | - | 12 |
-| 11. Reaper Cycling | 0 | 2 | 1 | 2 | 5 | 1 | 2 | 4 | 3 | 4 | - |
+|  | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1. Goblin Mayhem | - | 10 | 11 | 13 | 13 | 14 | 13 | 15 | 15 | 15 | 14 | 16 |
+| 2. Arcane Menagerie | 6 | - | 6 | 5 | 12 | 15 | 13 | 13 | 7 | 16 | 14 | 16 |
+| 3. Human Swarm | 5 | 10 | - | 7 | 8 | 8 | 13 | 15 | 12 | 16 | 11 | 16 |
+| 4. Frost Legion | 3 | 11 | 9 | - | 9 | 9 | 12 | 14 | 13 | 13 | 12 | 14 |
+| 5. Dragon Nest | 3 | 4 | 8 | 7 | - | 13 | 4 | 10 | 9 | 9 | 11 | 11 |
+| 6. Undead Horde | 2 | 1 | 8 | 7 | 3 | - | 12 | 6 | 11 | 7 | 12 | 10 |
+| 7. Burn Counters | 3 | 3 | 3 | 4 | 12 | 4 | - | 5 | 11 | 9 | 8 | 14 |
+| 8. Elven Grove | 1 | 3 | 1 | 2 | 6 | 10 | 11 | - | 8 | 8 | 11 | 13 |
+| 9. Demon Pact | 1 | 9 | 4 | 3 | 7 | 5 | 5 | 8 | - | 9 | 4 | 16 |
+| 10. Sea Kingdom | 1 | 0 | 0 | 3 | 7 | 9 | 7 | 8 | 7 | - | 9 | 13 |
+| 11. Spell Sling | 2 | 2 | 5 | 4 | 5 | 4 | 6 | 5 | 12 | 7 | - | 12 |
+| 12. Reaper Cycling | 0 | 0 | 0 | 2 | 5 | 6 | 1 | 3 | 0 | 3 | 4 | - |
 
 ## Cards: win rate when cast
 
@@ -50,153 +52,157 @@ For each card cast in 10+ player-games: how often the player who cast it won tha
 
 | Card | Type | Cost | In decks | Times cast | Player-games cast | Win % when cast | Deck's win % | Difference | Damage dealt |
 |---|---|---|---|---|---|---|---|---|---|
-| Kraken | Creature | 6 | 1 | 14 | 11 | 91% | 38% | **+53** | 80 |
-| Sea King's Trident | Spell | 3 | 1 | 39 | 33 | 79% | 38% | **+41** | 0 |
-| Orym, the Keen Eye | Creature | 4 | 1 | 14 | 13 | 85% | 44% | **+40** | 177 |
-| Sea King | Creature | 5 | 1 | 34 | 30 | 73% | 38% | **+35** | 434 |
-| Goblin Horn | Spell | 4 | 2 | 55 | 52 | 87% | 54% | **+32** | 0 |
-| Demonic Vex | Creature | 4 | 1 | 77 | 64 | 77% | 46% | **+31** | 774 |
-| Amalgamation | Creature | 4 | 1 | 12 | 12 | 75% | 46% | **+29** | 0 |
-| Bone Dragon | Creature | 5 | 2 | 61 | 55 | 56% | 30% | **+27** | 1233 |
-| Hoomus | Creature | 4 | 1 | 30 | 28 | 71% | 46% | **+26** | 220 |
-| Antidote | Spell | 1 | 2 | 15 | 15 | 67% | 41% | **+25** | 0 |
-| Electromancer | Creature | 4 | 3 | 129 | 122 | 71% | 47% | **+24** | 830 |
-| Amnesia | Spell | 2 | 2 | 41 | 34 | 41% | 17% | **+24** | 0 |
-| Elf Veteran | Creature | 3 | 1 | 72 | 60 | 62% | 44% | **+17** | 313 |
-| Blood Pact | Spell | 0 | 5 | 321 | 291 | 59% | 44% | **+16** | 0 |
-| Paladin's Sword | Spell | 1 | 4 | 346 | 267 | 59% | 44% | **+15** | 0 |
-| Elf Monk | Creature | 3 | 1 | 45 | 34 | 59% | 44% | **+14** | 133 |
-| Elf General | Creature | 3 | 1 | 96 | 74 | 57% | 44% | **+12** | 343 |
-| Dragonslayer | Creature | 4 | 2 | 43 | 36 | 83% | 71% | **+12** | 336 |
-| Big Goblin | Creature | 4 | 1 | 26 | 25 | 96% | 84% | **+12** | 427 |
-| Book of Wisdom | Spell | 2 | 3 | 79 | 68 | 35% | 24% | **+12** | 0 |
-| Harvester Crab | Creature | 3 | 1 | 46 | 37 | 49% | 38% | **+11** | 61 |
-| Knight | Creature | 3 | 2 | 194 | 157 | 82% | 72% | **+10** | 1711 |
-| Hobgoblin | Creature | 3 | 1 | 77 | 67 | 94% | 84% | **+10** | 980 |
-| Commander | Creature | 4 | 2 | 86 | 71 | 82% | 72% | **+10** | 496 |
-| Brainstorm | Spell | 1 | 2 | 163 | 127 | 32% | 22% | **+10** | 0 |
-| Mana Coiler | Creature | 3 | 1 | 92 | 69 | 75% | 66% | **+10** | 570 |
-| Necromancer's Scythe | Artifact | 6 | 1 | 14 | 14 | 36% | 26% | **+9** | 0 |
-| Collector Crab | Creature | 2 | 1 | 142 | 103 | 47% | 38% | **+8** | 373 |
-| Goblin Chieftain | Creature | 3 | 1 | 60 | 52 | 90% | 84% | **+7** | 307 |
-| Void Staff | Artifact | 3 | 1 | 25 | 25 | 52% | 46% | **+6** | 0 |
-| Realm of Oblivion | Environment | 3 | 1 | 19 | 19 | 21% | 15% | **+6** | 11 |
-| Zombie | Creature | 3 | 1 | 102 | 78 | 32% | 26% | **+6** | 484 |
-| Shoal Fish | Creature | 1 | 1 | 149 | 110 | 44% | 38% | **+6** | 779 |
-| Fire Elemental | Creature | 2 | 1 | 118 | 90 | 71% | 66% | **+5** | 574 |
-| Darkling | Creature | 3 | 1 | 129 | 95 | 51% | 46% | **+5** | 667 |
-| Elf Mage | Creature | 3 | 1 | 111 | 84 | 49% | 44% | **+4** | 790 |
-| Cursed Grove | Environment | 3 | 5 | 75 | 75 | 44% | 40% | **+4** | 0 |
-| Skeleton | Creature | 1 | 1 | 154 | 112 | 30% | 26% | **+4** | 933 |
-| Batgoyle | Creature | 3 | 1 | 60 | 49 | 69% | 66% | **+4** | 334 |
-| Magic Spirit | Creature | 2 | 1 | 139 | 100 | 69% | 66% | **+3** | 922 |
-| Dragon Egg | Creature | 2 | 1 | 156 | 131 | 56% | 53% | **+3** | 8 |
-| Thought Reaper | Creature | 2 | 1 | 209 | 131 | 18% | 15% | **+3** | 1117 |
-| Heal Force | Spell | 1 | 1 | 22 | 21 | 48% | 44% | **+3** | 0 |
-| Warrior | Creature | 2 | 2 | 254 | 193 | 75% | 72% | **+3** | 1365 |
-| Ice Elemental | Creature | 2 | 1 | 134 | 99 | 69% | 66% | **+3** | 574 |
-| Disenchant | Spell | 2 | 3 | 18 | 18 | 39% | 36% | **+3** | 0 |
-| Skeleton Mage | Creature | 2 | 1 | 159 | 106 | 29% | 26% | **+3** | 66 |
-| Mermaid | Creature | 3 | 1 | 99 | 78 | 41% | 38% | **+3** | 204 |
-| Minion | Creature | 1 | 1 | 106 | 93 | 48% | 46% | **+3** | 443 |
-| Blue Mage | Creature | 2 | 2 | 224 | 179 | 74% | 72% | **+3** | 1173 |
-| Counter | Spell | 2 | 6 | 384 | 316 | 41% | 39% | **+3** | 0 |
-| Lightning Bolt | Spell | 1 | 5 | 852 | 540 | 54% | 51% | **+3** | 3316 |
-| Thief | Creature | 3 | 1 | 62 | 46 | 76% | 74% | **+2** | 106 |
-| Flame Bearer | Creature | 3 | 1 | 89 | 71 | 48% | 46% | **+2** | 477 |
-| Paladin's Shield | Artifact | 1 | 3 | 152 | 152 | 31% | 29% | **+2** | 0 |
-| Elf Warrior | Creature | 1 | 1 | 174 | 122 | 46% | 44% | **+2** | 1060 |
-| Blighted Skeleton | Creature | 2 | 1 | 160 | 109 | 28% | 26% | **+1** | 415 |
-| Archer | Creature | 2 | 2 | 274 | 199 | 73% | 72% | **+1** | 1241 |
-| Fireball | Spell | 3 | 3 | 249 | 200 | 48% | 47% | **+1** | 1368 |
-| Necromance | Spell | 3 | 1 | 100 | 73 | 27% | 26% | **+1** | 0 |
-| Arachna | Creature | 2 | 1 | 80 | 72 | 67% | 66% | **+1** | 0 |
-| Elf Druid | Creature | 3 | 1 | 94 | 71 | 45% | 44% | **+1** | 108 |
-| Mana Hoarder | Creature | 3 | 1 | 26 | 25 | 84% | 84% | **+0** | 123 |
-| Shield Bearer | Creature | 3 | 1 | 127 | 81 | 15% | 15% | **-0** | 85 |
-| Slime | Creature | 1 | 1 | 128 | 92 | 65% | 66% | **-0** | 275 |
-| White Mage | Creature | 2 | 2 | 261 | 191 | 71% | 72% | **-0** | 122 |
-| Life Shield | Spell | 0 | 2 | 121 | 107 | 48% | 48% | **-1** | 0 |
-| Azroth | Creature | 4 | 1 | 20 | 18 | 44% | 46% | **-1** | 78 |
-| Spear Goblin | Creature | 2 | 1 | 112 | 86 | 83% | 84% | **-1** | 1081 |
-| Bloodmoon Vampire | Creature | 5 | 1 | 45 | 36 | 25% | 26% | **-1** | 225 |
-| Healing Spirit | Creature | 2 | 1 | 110 | 81 | 64% | 66% | **-1** | 78 |
-| Remora | Creature | 2 | 1 | 80 | 71 | 37% | 38% | **-2** | 168 |
-| Tidecaller | Creature | 3 | 1 | 67 | 52 | 37% | 38% | **-2** | 281 |
-| Deep Sea Rock | Creature | 1 | 1 | 78 | 78 | 14% | 16% | **-2** | 12 |
-| Nature's Blessing | Spell | 2 | 3 | 364 | 267 | 64% | 66% | **-2** | 0 |
-| Cryomancer | Creature | 4 | 3 | 42 | 35 | 46% | 48% | **-2** | 213 |
-| Ballista | Artifact | 1 | 2 | 77 | 77 | 56% | 58% | **-2** | 864 |
-| Soldier | Creature | 1 | 2 | 234 | 179 | 69% | 72% | **-3** | 643 |
-| Nullify | Spell | 2 | 2 | 40 | 31 | 16% | 19% | **-3** | 0 |
-| Magic Pumpkin | Creature | 3 | 2 | 147 | 95 | 20% | 23% | **-3** | 313 |
-| Reflecting Shield | Artifact | 3 | 2 | 43 | 43 | 42% | 45% | **-3** | 0 |
-| Frostbite | Spell | 1 | 1 | 132 | 94 | 41% | 45% | **-4** | 0 |
-| Goblin | Creature | 1 | 1 | 125 | 92 | 79% | 84% | **-4** | 542 |
-| Blight Imp | Creature | 3 | 1 | 88 | 68 | 41% | 46% | **-4** | 217 |
-| Mind Mist | Spell | 4 | 1 | 55 | 48 | 10% | 15% | **-5** | 0 |
-| Goblin Shaman | Creature | 2 | 1 | 109 | 79 | 78% | 83% | **-5** | 597 |
-| Embers | Spell | 1 | 3 | 372 | 279 | 56% | 61% | **-5** | 0 |
-| Draining Song | Spell | 2 | 1 | 84 | 71 | 32% | 38% | **-6** | 328 |
-| Mana Burst | Spell | 0 | 2 | 260 | 185 | 41% | 48% | **-6** | 358 |
-| Pyromancer | Creature | 4 | 3 | 89 | 81 | 38% | 45% | **-7** | 278 |
-| Fated Meteor | Spell | 5 | 3 | 12 | 12 | 33% | 40% | **-7** | 180 |
-| Minimize | Spell | 3 | 2 | 67 | 63 | 30% | 38% | **-7** | 0 |
-| Plague Bearer | Creature | 3 | 1 | 78 | 63 | 37% | 46% | **-9** | 170 |
-| Blood Moon | Environment | 3 | 1 | 20 | 20 | 60% | 69% | **-9** | 301 |
-| Mana Furnace | Artifact | 1 | 1 | 57 | 57 | 53% | 66% | **-13** | 0 |
-| Plague | Spell | 3 | 3 | 147 | 134 | 19% | 32% | **-14** | 0 |
-| Dragonsbane | Spell | 2 | 1 | 52 | 47 | 38% | 53% | **-15** | 150 |
-| Leviathan Egg | Creature | 3 | 1 | 80 | 59 | 20% | 38% | **-18** | 45 |
-| Tidal Wave | Spell | 3 | 2 | 124 | 106 | 17% | 36% | **-19** | 0 |
+| Antidote | Spell | 1 | 2 | 21 | 18 | 83% | 40% | **+43** | 0 |
+| Flaming Dragon | Creature | 7 | 2 | 18 | 18 | 83% | 43% | **+40** | 501 |
+| Orym, the Keen Eye | Creature | 4 | 1 | 18 | 16 | 75% | 42% | **+33** | 199 |
+| Sea King's Trident | Spell | 3 | 1 | 44 | 42 | 69% | 36% | **+33** | 0 |
+| Wyvern | Creature | 6 | 1 | 13 | 11 | 82% | 51% | **+31** | 380 |
+| Kraken | Creature | 6 | 1 | 16 | 15 | 67% | 36% | **+30** | 78 |
+| Goblin Horn | Spell | 4 | 2 | 61 | 57 | 82% | 52% | **+30** | 0 |
+| Sea King | Creature | 5 | 1 | 31 | 29 | 66% | 36% | **+29** | 432 |
+| Demonic Vex | Creature | 4 | 1 | 63 | 57 | 68% | 40% | **+28** | 590 |
+| Hoomus | Creature | 4 | 1 | 37 | 35 | 60% | 40% | **+20** | 249 |
+| Heal Force | Spell | 1 | 1 | 27 | 23 | 61% | 42% | **+19** | 0 |
+| Harvester Crab | Creature | 3 | 1 | 48 | 42 | 55% | 36% | **+18** | 87 |
+| Electromancer | Creature | 4 | 3 | 132 | 129 | 64% | 46% | **+18** | 868 |
+| Dragonslayer | Creature | 4 | 2 | 31 | 29 | 86% | 68% | **+18** | 244 |
+| Commander | Creature | 4 | 2 | 87 | 74 | 85% | 68% | **+17** | 512 |
+| Elf Veteran | Creature | 3 | 1 | 89 | 67 | 58% | 42% | **+16** | 352 |
+| Elf Monk | Creature | 3 | 1 | 38 | 31 | 58% | 42% | **+16** | 66 |
+| Big Goblin | Creature | 4 | 1 | 24 | 23 | 100% | 85% | **+15** | 380 |
+| Vampire | Creature | 3 | 1 | 96 | 82 | 60% | 45% | **+15** | 827 |
+| Knight | Creature | 3 | 2 | 154 | 127 | 82% | 68% | **+14** | 1276 |
+| Paladin's Sword | Spell | 1 | 4 | 377 | 295 | 56% | 43% | **+13** | 0 |
+| Elf General | Creature | 3 | 1 | 95 | 78 | 54% | 42% | **+12** | 313 |
+| Blood Pact | Spell | 0 | 6 | 452 | 407 | 55% | 43% | **+12** | 0 |
+| Bone Dragon | Creature | 5 | 2 | 57 | 52 | 56% | 46% | **+10** | 1151 |
+| Amnesia | Spell | 2 | 2 | 44 | 37 | 27% | 17% | **+10** | 0 |
+| Amalgamation | Creature | 4 | 1 | 17 | 16 | 50% | 40% | **+10** | 0 |
+| Necromance | Spell | 3 | 1 | 127 | 94 | 53% | 45% | **+8** | 0 |
+| Azroth | Creature | 4 | 2 | 86 | 75 | 51% | 42% | **+8** | 317 |
+| Collector Crab | Creature | 2 | 1 | 149 | 104 | 44% | 36% | **+8** | 380 |
+| Nullify | Spell | 2 | 3 | 51 | 48 | 38% | 30% | **+7** | 0 |
+| Brainstorm | Spell | 1 | 3 | 233 | 192 | 34% | 28% | **+7** | 0 |
+| Bloodmoon Vampire | Creature | 5 | 1 | 41 | 33 | 52% | 45% | **+7** | 252 |
+| Batgoyle | Creature | 3 | 1 | 77 | 58 | 76% | 70% | **+6** | 419 |
+| Hobgoblin | Creature | 3 | 1 | 90 | 73 | 90% | 85% | **+6** | 940 |
+| Mana Coiler | Creature | 3 | 1 | 105 | 82 | 76% | 70% | **+6** | 638 |
+| Flame Bearer | Creature | 3 | 2 | 251 | 193 | 48% | 42% | **+6** | 1485 |
+| Book of Wisdom | Spell | 2 | 3 | 55 | 55 | 38% | 33% | **+5** | 0 |
+| Magic Spirit | Creature | 2 | 1 | 153 | 108 | 75% | 70% | **+5** | 1104 |
+| Counter | Spell | 2 | 7 | 514 | 430 | 47% | 42% | **+5** | 0 |
+| Elf Warrior | Creature | 1 | 1 | 184 | 137 | 47% | 42% | **+5** | 1088 |
+| Skeleton | Creature | 1 | 1 | 191 | 130 | 49% | 45% | **+4** | 1270 |
+| Goblin Chieftain | Creature | 3 | 1 | 75 | 63 | 89% | 85% | **+4** | 346 |
+| Fireball | Spell | 3 | 4 | 358 | 298 | 50% | 46% | **+4** | 2046 |
+| Shoal Fish | Creature | 1 | 1 | 168 | 127 | 39% | 36% | **+3** | 869 |
+| Archer | Creature | 2 | 2 | 269 | 194 | 71% | 68% | **+3** | 1242 |
+| Life Shield | Spell | 0 | 3 | 177 | 158 | 47% | 44% | **+3** | 0 |
+| Blighted Skeleton | Creature | 2 | 1 | 163 | 115 | 48% | 45% | **+3** | 443 |
+| Blight Imp | Creature | 3 | 2 | 214 | 163 | 45% | 42% | **+3** | 470 |
+| Elf Druid | Creature | 3 | 1 | 112 | 85 | 45% | 42% | **+3** | 128 |
+| Elf Mage | Creature | 3 | 1 | 120 | 94 | 45% | 42% | **+3** | 853 |
+| Fire Elemental | Creature | 2 | 1 | 145 | 109 | 72% | 70% | **+3** | 600 |
+| Warrior | Creature | 2 | 2 | 239 | 181 | 71% | 68% | **+2** | 1320 |
+| Thought Reaper | Creature | 2 | 1 | 221 | 150 | 16% | 14% | **+2** | 1300 |
+| Blue Mage | Creature | 2 | 2 | 267 | 204 | 71% | 68% | **+2** | 1447 |
+| Realm of Oblivion | Environment | 3 | 1 | 19 | 19 | 16% | 14% | **+2** | 13 |
+| Lightning Bolt | Spell | 1 | 6 | 1109 | 727 | 55% | 53% | **+2** | 4284 |
+| Darkling | Creature | 3 | 1 | 125 | 97 | 42% | 40% | **+2** | 598 |
+| Zombie | Creature | 3 | 1 | 137 | 97 | 46% | 45% | **+2** | 605 |
+| Dragon Egg | Creature | 2 | 1 | 175 | 148 | 52% | 51% | **+1** | 4 |
+| Spear Goblin | Creature | 2 | 1 | 150 | 113 | 86% | 85% | **+1** | 1356 |
+| Cryomancer | Creature | 4 | 3 | 56 | 51 | 47% | 47% | **+0** | 270 |
+| Soldier | Creature | 1 | 2 | 253 | 194 | 69% | 68% | **+0** | 759 |
+| Reflecting Shield | Artifact | 3 | 3 | 72 | 72 | 44% | 44% | **+0** | 0 |
+| Arachna | Creature | 2 | 1 | 74 | 63 | 70% | 70% | **-0** | 2 |
+| Skeleton Mage | Creature | 2 | 1 | 170 | 116 | 45% | 45% | **-0** | 33 |
+| Thief | Creature | 3 | 1 | 66 | 51 | 69% | 69% | **-0** | 132 |
+| Ice Elemental | Creature | 2 | 1 | 143 | 105 | 70% | 70% | **-0** | 514 |
+| Goblin Shaman | Creature | 2 | 1 | 127 | 98 | 84% | 85% | **-1** | 572 |
+| Nature's Blessing | Spell | 2 | 3 | 375 | 285 | 62% | 63% | **-1** | 0 |
+| Deep Sea Rock | Creature | 1 | 2 | 251 | 209 | 31% | 32% | **-1** | 18 |
+| Ballista | Artifact | 1 | 2 | 90 | 90 | 53% | 55% | **-1** | 1048 |
+| Mana Hoarder | Creature | 3 | 1 | 38 | 36 | 83% | 85% | **-1** | 204 |
+| White Mage | Creature | 2 | 2 | 288 | 212 | 67% | 68% | **-2** | 132 |
+| Embers | Spell | 1 | 4 | 576 | 420 | 51% | 53% | **-2** | 0 |
+| Paladin's Shield | Artifact | 1 | 4 | 238 | 238 | 32% | 34% | **-2** | 0 |
+| Goblin | Creature | 1 | 1 | 146 | 102 | 82% | 84% | **-2** | 612 |
+| Mermaid | Creature | 3 | 1 | 124 | 87 | 34% | 36% | **-2** | 233 |
+| Minion | Creature | 1 | 1 | 133 | 110 | 38% | 40% | **-2** | 476 |
+| Healing Spirit | Creature | 2 | 1 | 120 | 87 | 67% | 70% | **-3** | 86 |
+| Slime | Creature | 1 | 1 | 145 | 105 | 67% | 70% | **-3** | 278 |
+| Mana Furnace | Artifact | 1 | 1 | 60 | 60 | 67% | 70% | **-3** | 0 |
+| Mana Burst | Spell | 0 | 2 | 304 | 218 | 47% | 51% | **-3** | 419 |
+| Draining Song | Spell | 2 | 1 | 80 | 69 | 32% | 36% | **-4** | 288 |
+| Remora | Creature | 2 | 1 | 95 | 82 | 32% | 36% | **-5** | 147 |
+| Pyromancer | Creature | 4 | 4 | 173 | 147 | 39% | 45% | **-5** | 517 |
+| Fated Meteor | Spell | 5 | 4 | 17 | 16 | 38% | 43% | **-6** | 290 |
+| Dragonsbane | Spell | 2 | 1 | 71 | 62 | 44% | 51% | **-7** | 195 |
+| Shield Bearer | Creature | 3 | 1 | 127 | 92 | 7% | 14% | **-7** | 101 |
+| Leviathan Egg | Creature | 3 | 1 | 88 | 72 | 29% | 36% | **-7** | 43 |
+| Mind Mist | Spell | 4 | 1 | 55 | 48 | 6% | 14% | **-7** | 0 |
+| Frostbite | Spell | 1 | 1 | 132 | 100 | 34% | 43% | **-9** | 0 |
+| Magic Pumpkin | Creature | 3 | 2 | 137 | 98 | 15% | 25% | **-10** | 160 |
+| Tidecaller | Creature | 3 | 1 | 66 | 53 | 26% | 36% | **-10** | 320 |
+| Plague Bearer | Creature | 3 | 1 | 100 | 79 | 30% | 40% | **-10** | 217 |
+| Disenchant | Spell | 2 | 3 | 15 | 15 | 20% | 32% | **-12** | 0 |
+| Void Staff | Artifact | 3 | 1 | 28 | 28 | 29% | 40% | **-12** | 0 |
+| Cursed Grove | Environment | 3 | 5 | 77 | 77 | 34% | 47% | **-13** | 0 |
+| Blood Moon | Environment | 3 | 2 | 37 | 37 | 38% | 53% | **-15** | 373 |
+| Plague | Spell | 3 | 3 | 131 | 117 | 24% | 41% | **-17** | 0 |
+| Tidal Wave | Spell | 3 | 2 | 135 | 115 | 18% | 36% | **-18** | 0 |
+| Minimize | Spell | 3 | 2 | 64 | 62 | 15% | 37% | **-23** | 0 |
 
 ## Most cast
 
 | Card | Times cast | Damage dealt |
 |---|---|---|
-| Lightning Bolt | 852 | 3316 |
-| Counter | 384 | 0 |
-| Embers | 372 | 0 |
-| Nature's Blessing | 364 | 0 |
-| Paladin's Sword | 346 | 0 |
-| Blood Pact | 321 | 0 |
-| Archer | 274 | 1241 |
-| White Mage | 261 | 122 |
-| Mana Burst | 260 | 358 |
-| Warrior | 254 | 1365 |
-| Fireball | 249 | 1368 |
-| Soldier | 234 | 643 |
-| Blue Mage | 224 | 1173 |
-| Thought Reaper | 209 | 1117 |
-| Knight | 194 | 1711 |
-| Elf Warrior | 174 | 1060 |
-| Brainstorm | 163 | 0 |
-| Blighted Skeleton | 160 | 415 |
-| Skeleton Mage | 159 | 66 |
-| Dragon Egg | 156 | 8 |
+| Lightning Bolt | 1109 | 4284 |
+| Embers | 576 | 0 |
+| Counter | 514 | 0 |
+| Blood Pact | 452 | 0 |
+| Paladin's Sword | 377 | 0 |
+| Nature's Blessing | 375 | 0 |
+| Fireball | 358 | 2046 |
+| Mana Burst | 304 | 419 |
+| White Mage | 288 | 132 |
+| Archer | 269 | 1242 |
+| Blue Mage | 267 | 1447 |
+| Soldier | 253 | 759 |
+| Flame Bearer | 251 | 1485 |
+| Deep Sea Rock | 251 | 18 |
+| Warrior | 239 | 1320 |
+| Paladin's Shield | 238 | 0 |
+| Brainstorm | 233 | 0 |
+| Thought Reaper | 221 | 1300 |
+| Blight Imp | 214 | 470 |
+| Skeleton | 191 | 1270 |
 
 ## In a deck but never or rarely cast (under 5 times)
 
-- King (6 mana, in 2 decks): cast 3 times
+- King (6 mana, in 2 decks): cast 2 times
 - Snow Storm (4 mana, in 2 decks): cast 0 times
-- Vampiric Rite (3 mana, in 1 deck): cast 0 times
-- Armored Dragon (7 mana, in 2 decks): cast 0 times
-- Flaming Dragon (7 mana, in 1 deck): cast 0 times
-- Wise Dragon (7 mana, in 1 deck): cast 0 times
+- Graveyard (3 mana, in 1 deck): cast 4 times
+- Vampiric Rite (3 mana, in 2 decks): cast 4 times
+- Armored Dragon (7 mana, in 2 decks): cast 1 times
+- Wise Dragon (7 mana, in 1 deck): cast 1 times
 - Ancient Dragon (7 mana, in 1 deck): cast 2 times
-- Spirit Haven (4 mana, in 3 decks): cast 2 times
-- Underworld Wasteland (4 mana, in 2 decks): cast 0 times
+- Spirit Haven (4 mana, in 3 decks): cast 3 times
+- Underworld Wasteland (4 mana, in 2 decks): cast 1 times
 - Dragon's Den (3 mana, in 1 deck): cast 1 times
-- Scorched Lands (4 mana, in 3 decks): cast 3 times
+- Scorched Lands (4 mana, in 4 decks): cast 4 times
 - Grand Wizard (6 mana, in 1 deck): cast 3 times
-- Swamp King (6 mana, in 1 deck): cast 1 times
-- Purify (2 mana, in 1 deck): cast 1 times
-- Ancient Treant (5 mana, in 1 deck): cast 2 times
-- Void Zone (5 mana, in 1 deck): cast 1 times
+- Swamp King (6 mana, in 1 deck): cast 0 times
+- Purify (2 mana, in 1 deck): cast 0 times
+- Cursed Statue (6 mana, in 1 deck): cast 3 times
+- Ancient Treant (5 mana, in 1 deck): cast 4 times
+- Void Zone (5 mana, in 1 deck): cast 0 times
 - Dragon King (7 mana, in 1 deck): cast 0 times
-- Curse Transfer (3 mana, in 1 deck): cast 0 times
+- Deep Sea Kingdom (3 mana, in 1 deck): cast 2 times
+- Curse Transfer (3 mana, in 1 deck): cast 2 times
 - Rebirth (4 mana, in 1 deck): cast 4 times
 
 ## Not in any deck (no data)
 
-Vampire, Royal Guard, Blacksmith, Kraken's Tentacle, Leviathan, Undertow, Minotaur, Ancient Hydra, Scare, Soul Collector, Guardian Angel, Soul Offering, Soul Burst
+Royal Guard, Blacksmith, Kraken's Tentacle, Leviathan, Undertow, Minotaur, Ancient Hydra, Scare, Soul Collector, Guardian Angel, Soul Offering, Soul Burst
